@@ -14,10 +14,12 @@ import {
   getDocs,
   onSnapshot,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
   where,
+  writeBatch,
   Timestamp,
 } from 'firebase/firestore';
 import {
@@ -59,19 +61,17 @@ import {
 import { BRAND_IDENTITY, BUSINESS_INFO } from './config/businessInfo';
 import { BrandLogo } from './components/BrandLogo';
 import {
-  DEFAULT_STAFF_PIN,
   formatFriendlyAuthError,
   FriendlyAuthErrorDetails,
   generateContactMessageId,
   generateOrderNumber,
   INITIAL_EXAM_RADAR_ITEMS,
-  isDuplicateSubmission,
   MOBILE_DOCK_SHORTCUTS,
+  normalizeServiceId,
   resolveVisualTheme,
   sanitizeString,
   toggleVisualTheme,
   validateQuickCustomerSignIn,
-  verifyStaffAdminPin,
 } from './utils/rules';
 import { Navbar } from './components/Navbar';
 import { CatalogViews } from './components/CatalogViews';
@@ -350,7 +350,7 @@ export default function App() {
         const saved = window.localStorage.getItem('aoc_exam_radar_items');
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          if (Array.isArray(parsed)) return parsed;
         }
       }
     } catch {
@@ -394,7 +394,7 @@ export default function App() {
         if (typeof window !== 'undefined') {
           const serviceId = new URLSearchParams(window.location.search).get('service');
           if (serviceId) {
-            const match = INITIAL_SERVICES.find((s) => s.id === serviceId);
+            const match = INITIAL_SERVICES.find((s) => s.id === normalizeServiceId(serviceId));
             if (match) return match;
           }
         }
@@ -444,25 +444,27 @@ export default function App() {
     }
   }, [orderHistory, fbUser]);
 
-  const handleSaveExamRadarItems = (nextItems: ExamRadarItem[]) => {
-    setExamRadarItems(nextItems);
-    try {
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(
-          'aoc_exam_radar_items',
-          JSON.stringify(nextItems)
-        );
-      }
-    } catch {
-      // Ignore storage quota errors
-    }
-  };
+  React.useEffect(() => {
+    return onSnapshot(
+      doc(db, 'settings', 'exam_radar'),
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        const itemsJson = snapshot.data()?.itemsJson;
+        if (snapshot.metadata.hasPendingWrites || typeof itemsJson !== 'string') return;
+        try {
+          const items: unknown = JSON.parse(itemsJson);
+          if (Array.isArray(items)) setExamRadarItems(items);
+        } catch {
+          // Keep the catalog available if an older publication cannot be read.
+        }
+      },
+      () => {
+        // The built-in notices still work before the shared rules are deployed.
+      },
+    );
+  }, []);
 
-  // Duplicate submission guard state
-  const lastSubmissionRef = React.useRef<{
-    signature: string | null;
-    timestampMs: number | null;
-  }>({ signature: null, timestampMs: null });
+  const submittingOrderRef = React.useRef(false);
 
   const isLiveAdmin = Boolean(
     fbUser &&
@@ -473,6 +475,19 @@ export default function App() {
 
   const isAuthorizedAdmin =
     isLiveAdmin || isPinAdminUnlocked || sandboxRole === 'admin';
+
+  const handleSaveExamRadarItems = async (nextItems: ExamRadarItem[]) => {
+    const itemsJson = JSON.stringify(nextItems);
+    if (isLiveAdmin) {
+      await setDoc(doc(db, 'settings', 'exam_radar'), {
+        itemsJson,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      window.localStorage.setItem('aoc_exam_radar_items', itemsJson);
+    }
+    setExamRadarItems(nextItems);
+  };
 
   // 1. Listen to Firebase Auth State & Ensure User Profile Document
   React.useEffect(() => {
@@ -522,7 +537,11 @@ export default function App() {
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             };
-            await setDoc(userRef, newProfilePayload);
+            await runTransaction(db, async (transaction) => {
+              if (!(await transaction.get(userRef)).exists()) {
+                transaction.set(userRef, newProfilePayload);
+              }
+            });
             setUserProfile({
               uid: user.uid,
               displayName: newProfilePayload.displayName,
@@ -813,8 +832,14 @@ export default function App() {
 
     const unsubscribe = onSnapshot(
       q,
+      { includeMetadataChanges: true },
       (snapshot) => {
-        const fetchedOrders: ServiceOrder[] = snapshot.docs.map((docSnap) => {
+        const pendingOrderIds = new Set(
+          snapshot.docs.filter((document) => document.metadata.hasPendingWrites).map((document) => document.id)
+        );
+        const fetchedOrders: ServiceOrder[] = snapshot.docs.filter(
+          (document) => !pendingOrderIds.has(document.id)
+        ).map((docSnap) => {
           const d = docSnap.data();
           return {
             id: docSnap.id,
@@ -847,9 +872,13 @@ export default function App() {
           };
         });
         fetchedOrders.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-        setOrders(fetchedOrders);
-        if (fetchedOrders.length > 0 && !selectedOrderNumber) {
-          setSelectedOrderNumber(fetchedOrders[0].orderNumber);
+        // A local pending create is not yet an order the center has received.
+        setOrders((previous) => [
+          ...fetchedOrders,
+          ...previous.filter((order) => pendingOrderIds.has(order.id)),
+        ].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+        if (fetchedOrders.length > 0) {
+          setSelectedOrderNumber((number) => number || fetchedOrders[0].orderNumber);
         }
       },
       (error) => {
@@ -1009,6 +1038,15 @@ export default function App() {
       }
       setAuthModalOpen(false);
     } catch (err) {
+      if (currentView === 'order-form') {
+        const details = formatFriendlyAuthError(err, window.location.hostname, ACTIVE_FIREBASE_PROJECT_ID);
+        setAuthError(details.isDomainError
+          ? lang === 'en'
+            ? 'Google sign-in is unavailable here. Contact the center for help with your order.'
+            : 'यहाँ Google लॉगिन उपलब्ध नहीं है। ऑर्डर की मदद के लिए सेंटर से संपर्क करें।'
+          : lang === 'en' ? details.messageEn : details.messageHi);
+        return;
+      }
       // If user already entered valid Name & 10-digit Phone, sign them in seamlessly!
       const prefilledCheck = validateQuickCustomerSignIn({
         displayName: quickAuthName,
@@ -1067,212 +1105,137 @@ export default function App() {
     voiceNoteDataUrl?: string;
     paymentMode?: string;
   }) => {
-    const signature = `${payload.service.id}|${payload.customerPhone}|${payload.customerName}|${payload.formResponsesSummary}`;
-    const nowMs = Date.now();
-
-    if (
-      isDuplicateSubmission(
-        lastSubmissionRef.current.signature,
-        lastSubmissionRef.current.timestampMs,
-        signature,
-        nowMs,
-        60000
-      )
-    ) {
-      throw new Error(
-        lang === 'en'
-          ? 'Duplicate order prevented: You just submitted this exact order within the last minute.'
-          : 'डुप्लिकेट ऑर्डर रोका गया: आपने अभी यही ऑर्डर सबमिट किया है।'
-      );
+    const customer = auth.currentUser;
+    if (!customer?.emailVerified) {
+      throw new Error(lang === 'en'
+        ? 'Sign in with Google to send your order to the center.'
+        : 'सेंटर को ऑर्डर भेजने के लिए Google से लॉगिन करें।');
+    }
+    if (submittingOrderRef.current) return;
+    if (payload.uploads.length > 12) {
+      throw new Error(lang === 'en'
+        ? 'You can attach up to 12 files per order.'
+        : 'एक ऑर्डर में अधिकतम 12 फ़ाइलें जोड़ सकते हैं।');
     }
 
+    submittingOrderRef.current = true;
     setIsSubmittingOrder(true);
     try {
-      const orderNumber = generateOrderNumber(new Date());
-      const nowIso = new Date().toISOString();
-      const customerUid =
-        fbUser && fbUser.emailVerified ? fbUser.uid : 'guest-customer-kateya';
+      const userRef = doc(db, 'users', customer.uid);
+      await runTransaction(db, async (transaction) => {
+        if ((await transaction.get(userRef)).exists()) return;
+        transaction.set(userRef, {
+          uid: customer.uid,
+          displayName: sanitizeString(payload.customerName, 100),
+          email: sanitizeString(customer.email || payload.customerEmail, 150),
+          phone: sanitizeString(payload.customerPhone, 20),
+          villageOrTown: sanitizeString(payload.customerLocation, 120),
+          preferredLanguage: lang,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      });
 
-      const baseOrderFields = {
+      const orderNumber = generateOrderNumber();
+      const orderRef = doc(db, 'orders', orderNumber);
+      const nowIso = new Date().toISOString();
+      const orderFields = {
         orderNumber,
-        customerId: customerUid,
+        customerId: customer.uid,
         customerName: sanitizeString(payload.customerName, 100),
         customerPhone: sanitizeString(payload.customerPhone, 20),
-        customerEmail: sanitizeString(
-          fbUser?.email || payload.customerEmail || 'customer@example.com',
-          150
-        ),
+        customerEmail: sanitizeString(customer.email || payload.customerEmail, 150),
         customerLocation: sanitizeString(payload.customerLocation, 120),
         serviceId: payload.service.id,
         serviceTitleEn: sanitizeString(payload.service.titleEn, 120),
         serviceTitleHi: sanitizeString(payload.service.titleHi, 120),
         serviceCategory: payload.service.category,
         priceInr: Number(payload.service.priceInr) || 0,
-        estimatedCompletion: sanitizeString(
-          payload.service.estimatedTimeEn,
-          80
-        ),
-        formResponsesSummary: sanitizeString(
-          payload.formResponsesSummary,
-          2500
-        ),
+        estimatedCompletion: sanitizeString(payload.service.estimatedTimeEn, 80),
+        formResponsesSummary: sanitizeString(payload.formResponsesSummary, 2500),
         customerNotes: sanitizeString(payload.customerNotes, 1000),
-        status: 'Submitted' as OrderStatus,
-        paymentStatus: 'Unpaid' as PaymentStatus,
+        status: 'Submitted' as const,
+        paymentStatus: 'Unpaid' as const,
         paymentUtr: '',
         adminNote: '',
         missingInfoRequest: '',
         customerInfoReply: '',
         uploadedFileCount: payload.uploads.length,
         hasDeliverable: false,
-        voiceNoteDataUrl: payload.voiceNoteDataUrl || undefined,
-        paymentMode: payload.paymentMode || 'Dynamic UPI QR / Instant Transfer',
+        ...(payload.voiceNoteDataUrl && { voiceNoteDataUrl: payload.voiceNoteDataUrl }),
+        ...(payload.paymentMode && { paymentMode: payload.paymentMode }),
       };
 
-      if (fbUser && fbUser.emailVerified) {
-        // Ensure customer profile exists first for relational rule verification
-        const userRef = doc(db, 'users', fbUser.uid);
-        const userSnap = await getDoc(userRef);
-        if (!userSnap.exists()) {
-          await setDoc(userRef, {
-            uid: fbUser.uid,
-            displayName: sanitizeString(payload.customerName, 100),
-            email: sanitizeString(
-              fbUser.email || payload.customerEmail || 'user@example.com',
-              150
-            ),
-            phone: sanitizeString(payload.customerPhone, 20),
-            villageOrTown: sanitizeString(payload.customerLocation, 120),
-            preferredLanguage: lang,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
+      const batch = writeBatch(db);
+      batch.set(orderRef, {
+        ...orderFields,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
 
-        const orderRef = doc(db, 'orders', orderNumber);
-        const firestoreOrderData = {
-          ...baseOrderFields,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
+      const files: OrderFile[] = payload.uploads.map((upload) => {
+        const fileRef = doc(collection(orderRef, 'files'));
+        const fileFields = {
+          fileId: fileRef.id,
+          orderId: orderNumber,
+          customerId: customer.uid,
+          uploadedByRole: 'customer' as const,
+          fileCategory: 'customer_document' as const,
+          documentTypeId: sanitizeString(upload.documentTypeId || 'doc-general', 128),
+          documentLabelEn: sanitizeString(upload.documentLabelEn || 'Supporting Document', 120),
+          documentLabelHi: sanitizeString(upload.documentLabelHi || 'सहायक दस्तावेज़', 120),
+          fileName: sanitizeString(upload.fileName, 150) || 'Document',
+          mimeType: upload.mimeType,
+          sizeBytes: upload.sizeBytes,
+          dataUrl: upload.dataUrl,
         };
+        batch.set(fileRef, { ...fileFields, createdAt: serverTimestamp() });
+        return { ...fileFields, createdAt: nowIso };
+      });
 
-        try {
-          await setDoc(orderRef, firestoreOrderData);
-        } catch (err) {
-          handleFirestoreError(
-            err,
-            OperationType.CREATE,
-            `orders/${orderNumber}`
-          );
-        }
+      const historyRef = doc(collection(orderRef, 'history'));
+      const historyFields = {
+        historyId: historyRef.id,
+        orderId: orderNumber,
+        customerId: customer.uid,
+        status: 'Submitted' as const,
+        note: 'Order and supporting documents received by the center.',
+        actorUid: customer.uid,
+        actorRole: 'customer' as const,
+        actorName: orderFields.customerName,
+      };
+      batch.set(historyRef, { ...historyFields, createdAt: serverTimestamp() });
 
-        // Upload private files to subcollection
-        for (const up of payload.uploads) {
-          const fileId = up.id.replace(/[^a-zA-Z0-9_\-]/g, '');
-          const fileRef = doc(db, 'orders', orderNumber, 'files', fileId);
-          try {
-            await setDoc(fileRef, {
-              fileId,
-              orderId: orderNumber,
-              customerId: fbUser.uid,
-              uploadedByRole: 'customer',
-              fileCategory: 'customer_document',
-              documentTypeId: up.documentTypeId || 'doc-general',
-              documentLabelEn: up.documentLabelEn || 'Supporting Document',
-              documentLabelHi: up.documentLabelHi || 'सहायक दस्तावेज़',
-              fileName: sanitizeString(up.fileName, 150),
-              mimeType: up.mimeType,
-              sizeBytes: up.sizeBytes,
-              dataUrl: up.dataUrl,
-              createdAt: serverTimestamp(),
-            });
-          } catch (err) {
-            handleFirestoreError(
-              err,
-              OperationType.CREATE,
-              `orders/${orderNumber}/files/${fileId}`
-            );
-          }
-        }
+      // Wait for Firestore to acknowledge the complete order before offering payment.
+      await batch.commit();
+      if (auth.currentUser?.uid !== customer.uid) return;
 
-        // Record initial status event
-        const histId = `hist-${Date.now()}`;
-        const histRef = doc(db, 'orders', orderNumber, 'history', histId);
-        try {
-          await setDoc(histRef, {
-            historyId: histId,
-            orderId: orderNumber,
-            customerId: fbUser.uid,
-            status: 'Submitted',
-            note: 'Order created and submitted by customer.',
-            actorUid: fbUser.uid,
-            actorRole: 'customer',
-            actorName: sanitizeString(payload.customerName, 100),
-            createdAt: serverTimestamp(),
-          });
-        } catch (err) {
-          handleFirestoreError(
-            err,
-            OperationType.CREATE,
-            `orders/${orderNumber}/history/${histId}`
-          );
-        }
-      }
-
-      const createdUiOrder: ServiceOrder = {
+      const createdOrder: ServiceOrder = {
         id: orderNumber,
-        ...baseOrderFields,
+        ...orderFields,
         createdAt: nowIso,
         updatedAt: nowIso,
       };
-
-      const localFilesList: OrderFile[] = payload.uploads.map((up) => ({
-        fileId: up.id.replace(/[^a-zA-Z0-9_\-]/g, ''),
-        orderId: orderNumber,
-        customerId: customerUid,
-        uploadedByRole: 'customer',
-        fileCategory: 'customer_document',
-        documentTypeId: up.documentTypeId || 'doc-general',
-        documentLabelEn: up.documentLabelEn || 'Supporting Document',
-        documentLabelHi: up.documentLabelHi || 'सहायक दस्तावेज़',
-        fileName: sanitizeString(up.fileName, 150),
-        mimeType: up.mimeType,
-        sizeBytes: up.sizeBytes,
-        dataUrl: up.dataUrl,
-        createdAt: nowIso,
-      }));
-
-      const initialHistEvent: OrderStatusEvent = {
-        historyId: `hist-${Date.now()}`,
-        orderId: orderNumber,
-        customerId: customerUid,
-        status: 'Submitted',
-        note: 'Order created and submitted by customer.',
-        actorUid: customerUid,
-        actorRole: 'customer',
-        actorName: sanitizeString(payload.customerName, 100),
-        createdAt: nowIso,
-      };
-
-      setOrders((prev) => [
-        createdUiOrder,
-        ...prev.filter((o) => o.orderNumber !== orderNumber),
+      setOrders((previous) => [
+        createdOrder,
+        ...previous.filter((order) => order.orderNumber !== orderNumber),
       ]);
-      setOrderFiles((prev) => ({
-        ...prev,
-        [orderNumber]: localFilesList,
+      setOrderFiles((previous) => ({ ...previous, [orderNumber]: files }));
+      setOrderHistory((previous) => ({
+        ...previous,
+        [orderNumber]: [{ ...historyFields, createdAt: nowIso }],
       }));
-      setOrderHistory((prev) => ({
-        ...prev,
-        [orderNumber]: [initialHistEvent],
-      }));
-
-      setConfirmedOrder(createdUiOrder);
+      setConfirmedOrder(createdOrder);
       setSelectedOrderNumber(orderNumber);
-
-      lastSubmissionRef.current = { signature, timestampMs: nowMs };
       setCurrentView('order-confirmation');
+      window.scrollTo({ top: 0 });
+    } catch (error) {
+      console.error('Order submission failed', error instanceof Error ? error.name : 'Unknown error');
+      throw new Error(lang === 'en'
+        ? 'We could not confirm receipt of your order. Check your connection and try again. Please wait for an Order ID before paying.'
+        : 'ऑर्डर मिलने की पुष्टि नहीं हो सकी। इंटरनेट कनेक्शन जांचकर फिर कोशिश करें। ऑर्डर आईडी मिलने के बाद ही भुगतान करें।');
     } finally {
+      submittingOrderRef.current = false;
       setIsSubmittingOrder(false);
     }
   };
@@ -1319,99 +1282,58 @@ export default function App() {
       dataUrl: string;
     }
   ) => {
+    const customer = auth.currentUser;
+    if (!customer?.emailVerified || customer.uid !== order.customerId) {
+      throw new Error(lang === 'en'
+        ? 'Sign in with the account used to place this order.'
+        : 'जिस खाते से ऑर्डर किया था, उसी से लॉगिन करें।');
+    }
+
     const cleanUtr = sanitizeString(utr, 60);
-    const nowIso = new Date().toISOString();
+    const orderRef = doc(db, 'orders', order.id);
+    try {
+      const batch = writeBatch(db);
+      batch.update(orderRef, {
+        paymentUtr: cleanUtr,
+        paymentStatus: 'Pending Verification',
+        status: 'Payment Verification',
+        updatedAt: serverTimestamp(),
+      });
 
-    if (fbUser && fbUser.emailVerified) {
-      const orderRef = doc(db, 'orders', order.id);
-      try {
-        await updateDoc(orderRef, {
-          paymentUtr: cleanUtr,
-          paymentStatus: 'Pending Verification',
-          status: 'Payment Verification',
-          updatedAt: serverTimestamp(),
-        });
-
-        if (receiptFile) {
-          const rId = `rcpt-${Date.now()}`;
-          await setDoc(doc(db, 'orders', order.id, 'files', rId), {
-            fileId: rId,
-            orderId: order.id,
-            customerId: fbUser.uid,
-            uploadedByRole: 'customer',
-            fileCategory: 'payment_receipt',
-            fileName: sanitizeString(receiptFile.fileName, 150),
-            mimeType: receiptFile.mimeType,
-            sizeBytes: receiptFile.sizeBytes,
-            dataUrl: receiptFile.dataUrl,
-            createdAt: serverTimestamp(),
-          });
-        }
-
-        const histId = `hist-${Date.now()}`;
-        await setDoc(doc(db, 'orders', order.id, 'history', histId), {
-          historyId: histId,
-          orderId: order.id,
-          customerId: fbUser.uid,
-          status: 'Payment Verification',
-          note: `Customer submitted UPI UTR reference: ${cleanUtr}`,
-          actorUid: fbUser.uid,
-          actorRole: 'customer',
-          actorName: order.customerName,
-          createdAt: serverTimestamp(),
-        });
-      } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`);
-      }
-    } else {
-      setOrders((prev) =>
-        prev.map((o) =>
-          o.id === order.id
-            ? {
-                ...o,
-                paymentUtr: cleanUtr,
-                paymentStatus: 'Pending Verification',
-                status: 'Payment Verification',
-                updatedAt: nowIso,
-              }
-            : o
-        )
-      );
       if (receiptFile) {
-        const newFile: OrderFile = {
-          fileId: `rcpt-${Date.now()}`,
-          orderId: order.orderNumber,
-          customerId: order.customerId,
+        const receiptRef = doc(collection(orderRef, 'files'));
+        batch.set(receiptRef, {
+          fileId: receiptRef.id,
+          orderId: order.id,
+          customerId: customer.uid,
           uploadedByRole: 'customer',
           fileCategory: 'payment_receipt',
-          fileName: receiptFile.fileName,
+          fileName: sanitizeString(receiptFile.fileName, 150),
           mimeType: receiptFile.mimeType,
           sizeBytes: receiptFile.sizeBytes,
           dataUrl: receiptFile.dataUrl,
-          createdAt: nowIso,
-        };
-        setOrderFiles((prev) => ({
-          ...prev,
-          [order.orderNumber]: [...(prev[order.orderNumber] || []), newFile],
-        }));
+          createdAt: serverTimestamp(),
+        });
       }
-      setOrderHistory((prev) => ({
-        ...prev,
-        [order.orderNumber]: [
-          ...(prev[order.orderNumber] || []),
-          {
-            historyId: `hist-${Date.now()}`,
-            orderId: order.orderNumber,
-            customerId: order.customerId,
-            status: 'Payment Verification',
-            note: `Customer submitted UPI UTR reference: ${cleanUtr}`,
-            actorUid: order.customerId,
-            actorRole: 'customer',
-            actorName: order.customerName,
-            createdAt: nowIso,
-          },
-        ],
-      }));
+
+      const historyRef = doc(collection(orderRef, 'history'));
+      batch.set(historyRef, {
+        historyId: historyRef.id,
+        orderId: order.id,
+        customerId: customer.uid,
+        status: 'Payment Verification',
+        note: 'Customer submitted an UPI transaction reference.',
+        actorUid: customer.uid,
+        actorRole: 'customer',
+        actorName: order.customerName,
+        createdAt: serverTimestamp(),
+      });
+
+      await batch.commit();
+    } catch {
+      throw new Error(lang === 'en'
+        ? 'We could not submit your transaction reference. Please try again without paying again.'
+        : 'ट्रांजेक्शन नंबर जमा नहीं हो सका। दोबारा भुगतान किए बिना फिर से कोशिश करें।');
     }
   };
 
@@ -2036,6 +1958,14 @@ export default function App() {
             userProfile={userProfile}
             confirmedOrder={confirmedOrder}
             isSubmitting={isSubmittingOrder}
+            canSubmitOnline={Boolean(fbUser?.emailVerified)}
+            settings={settings}
+            onSignInForOrder={() => {
+              setAuthError(null);
+              setFriendlyAuthDetails(null);
+              setAuthModalTab('customer');
+              setAuthModalOpen(true);
+            }}
             onCreateOrder={handleCreateOrder}
             onNavigate={setCurrentView}
             onTrackSpecificOrder={(ordNum) => {
@@ -2056,6 +1986,7 @@ export default function App() {
             selectedOrderNumber={selectedOrderNumber}
             onSelectOrderNumber={setSelectedOrderNumber}
             userProfile={userProfile}
+            verifiedCustomerId={fbUser?.emailVerified ? fbUser.uid : undefined}
             settings={settings}
             onSaveProfile={handleSaveProfile}
             onSubmitUpiPayment={handleSubmitUpiPayment}
@@ -2158,7 +2089,24 @@ export default function App() {
               </button>
             </div>
 
-            {fbUser || userProfile ? (
+            {currentView === 'order-form' && !fbUser?.emailVerified ? (
+              <div className="space-y-3 text-sm text-[#4A463E]">
+                <p>{lang === 'en'
+                  ? 'Sign in to send your order and view your documents later. Your form details will stay here while you sign in.'
+                  : 'अपना ऑर्डर भेजने और बाद में दस्तावेज़ देखने के लिए लॉगिन करें। लॉगिन करते समय फॉर्म की जानकारी यहीं रहेगी।'}</p>
+                {authError && <p role="alert" className="text-[#A52B15]">{authError}</p>}
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  className="w-full min-h-[44px] rounded-xl bg-[#101014] px-4 py-2.5 font-bold text-white"
+                >
+                  {lang === 'en' ? 'Sign in with Google' : 'Google से लॉगिन करें'}
+                </button>
+                <a href={BUSINESS_INFO.whatsappUrl} className="inline-flex min-h-[44px] items-center font-semibold text-emerald-800 underline">
+                  {lang === 'en' ? 'Contact the center on WhatsApp' : 'WhatsApp पर सेंटर से संपर्क करें'}
+                </a>
+              </div>
+            ) : fbUser || userProfile ? (
               <div className="space-y-4">
                 <div
                   data-testid="signed-in-account-card"
@@ -2171,8 +2119,8 @@ export default function App() {
                           ? 'VERIFIED GOOGLE ACCOUNT'
                           : 'सत्यापित गूगल खाता'
                         : lang === 'en'
-                        ? 'VERIFIED MOBILE SESSION'
-                        : 'सत्यापित मोबाइल खाता'}
+                        ? 'LOCAL PROFILE'
+                        : 'इस डिवाइस का प्रोफ़ाइल'}
                     </span>
                     <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px]">
                       {lang === 'en' ? 'ACTIVE' : 'सक्रिय'}
@@ -2961,8 +2909,8 @@ export default function App() {
             <div>
               © {new Date().getFullYear()} {BUSINESS_INFO.businessName} ({BUSINESS_INFO.addressEn}).{' '}
               {lang === 'en'
-                ? '100% Private & Safe Document Vault · Complete Data Privacy Guarantee.'
-                : '100% सुरक्षित एवं गोपनीय दस्तावेज़ वॉल्ट · पूर्ण डेटा गोपनीयता गारंटी।'}
+                ? 'Private account access for order documents.'
+                : 'निजी एवं गोपनीय दस्तावेज़ वॉल्ट · पूर्ण डेटा गोपनीयता गारंटी।'}
             </div>
             <div className="text-[#6B6459]">
               {lang === 'en'
@@ -2983,7 +2931,7 @@ export default function App() {
             ? `WhatsApp Quick Support ${BUSINESS_INFO.whatsappDisplay}`
             : `व्हाट्सएप सहायता ${BUSINESS_INFO.whatsappDisplay}`
         }
-        className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-40 group flex items-center gap-2.5 pl-3.5 pr-4 py-2.5 rounded-full bg-[#101014]/90 hover:bg-[#101014] text-white border border-emerald-500/50 hover:border-emerald-400 shadow-[0_12px_30px_-6px_rgba(16,185,129,0.45)] backdrop-blur-md transition-all duration-300 hover:-translate-y-1"
+        className="fixed bottom-6 right-6 z-40 group hidden lg:flex items-center gap-2.5 pl-3.5 pr-4 py-2.5 rounded-full bg-[#101014]/90 hover:bg-[#101014] text-white border border-emerald-500/50 hover:border-emerald-400 shadow-[0_12px_30px_-6px_rgba(16,185,129,0.45)] backdrop-blur-md transition-all duration-300 hover:-translate-y-1"
       >
         <span className="relative flex h-3 w-3">
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />

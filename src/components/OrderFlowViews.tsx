@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   AppView,
+  CenterSettings,
   DigitalService,
   DocumentLibraryItem,
   Language,
@@ -12,7 +13,6 @@ import {
   buildDynamicUpiUri,
   buildOrderWhatsAppDispatchUrl,
   cleanDocumentLabel,
-  createSampleVoiceNoteWavDataUrl,
   generateQrMatrix,
   getAcceptAttributeForFormats,
   getServiceDocumentRequirements,
@@ -23,10 +23,6 @@ import {
   validateServiceDocumentChecklistUploads,
   validateUploadedFile,
 } from '../utils/rules';
-import {
-  DEFAULT_CENTER_SETTINGS,
-  SAMPLE_DELIVERABLE_DATA_URL,
-} from '../data/initialCatalog';
 import { BUSINESS_INFO } from '../config/businessInfo';
 import { BrandLogo } from './BrandLogo';
 import {
@@ -69,6 +65,9 @@ interface OrderFlowViewsProps {
   userProfile: UserProfile | null;
   confirmedOrder: ServiceOrder | null;
   isSubmitting: boolean;
+  canSubmitOnline: boolean;
+  settings: CenterSettings;
+  onSignInForOrder: () => void;
   onCreateOrder: (payload: {
     service: DigitalService;
     customerName: string;
@@ -93,6 +92,9 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
   userProfile,
   confirmedOrder,
   isSubmitting,
+  canSubmitOnline,
+  settings,
+  onSignInForOrder,
   onCreateOrder,
   onNavigate,
   onTrackSpecificOrder,
@@ -115,9 +117,10 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
   );
   const [customerNotes, setCustomerNotes] = React.useState('');
 
-  // Voice Note Recorder State (30-second MediaRecorder + sample WAV fallback)
+  // Voice Note Recorder State (30-second MediaRecorder)
   const [voiceNoteDataUrl, setVoiceNoteDataUrl] = React.useState<string>('');
   const [isRecordingVoice, setIsRecordingVoice] = React.useState(false);
+  const [isPreparingVoice, setIsPreparingVoice] = React.useState(false);
   const [recordingSeconds, setRecordingSeconds] = React.useState(0);
   const [voiceStatusMsg, setVoiceStatusMsg] = React.useState<string | null>(null);
   const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
@@ -182,13 +185,10 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
       !navigator.mediaDevices.getUserMedia ||
       typeof MediaRecorder === 'undefined'
     ) {
-      const fallbackWav = createSampleVoiceNoteWavDataUrl();
-      setVoiceNoteDataUrl(fallbackWav);
-      setRecordingSeconds(3);
       setVoiceStatusMsg(
         lang === 'en'
-          ? 'Microphone unavailable in this browser environment — attached 3-second studio voice note preview.'
-          : 'माइक्रोफ़ोन उपलब्ध नहीं है — 3-सेकंड का सैंपल वॉइस नोट जोड़ दिया गया है।'
+          ? 'Microphone unavailable. You can type your instructions below.'
+          : 'माइक्रोफ़ोन उपलब्ध नहीं है। आप अपने निर्देश लिख सकते हैं।'
       );
       return;
     }
@@ -197,7 +197,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       mediaStreamRef.current = stream;
       const chunks: BlobPart[] = [];
-      const recorder = new MediaRecorder(stream);
+      const recorder = new MediaRecorder(stream, { audioBitsPerSecond: 96000 });
       mediaRecorderRef.current = recorder;
 
       recorder.ondataavailable = (ev) => {
@@ -207,21 +207,34 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
       };
 
       recorder.onstop = () => {
-        const blob = new Blob(chunks, {
-          type: recorder.mimeType || 'audio/webm',
-        });
+        const mimeType = (recorder.mimeType || 'audio/webm').split(';')[0];
+        const blob = new Blob(chunks, { type: mimeType });
+        if (
+          !/^audio\/(webm|ogg|mp4|mpeg|aac|wav)$/.test(mimeType) ||
+          blob.size === 0 ||
+          blob.size > 500 * 1024
+        ) {
+          setIsPreparingVoice(false);
+          setVoiceStatusMsg(lang === 'en'
+            ? 'This recording could not be attached. Try a shorter recording or type your instructions.'
+            : 'रिकॉर्डिंग जोड़ नहीं सके। छोटी रिकॉर्डिंग करें या निर्देश लिखें।');
+          return;
+        }
         const reader = new FileReader();
         reader.onload = () => {
           setVoiceNoteDataUrl(String(reader.result || ''));
         };
+        reader.onerror = () => {
+          setVoiceStatusMsg(lang === 'en'
+            ? 'We could not read the recording. Please try again.'
+            : 'रिकॉर्डिंग पढ़ नहीं सके। फिर से कोशिश करें।');
+        };
+        reader.onloadend = () => setIsPreparingVoice(false);
         reader.readAsDataURL(blob);
-        if (mediaStreamRef.current) {
-          mediaStreamRef.current.getTracks().forEach((t) => t.stop());
-          mediaStreamRef.current = null;
-        }
       };
 
       recorder.start();
+      setIsPreparingVoice(true);
       setIsRecordingVoice(true);
       setRecordingSeconds(0);
 
@@ -235,27 +248,14 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
         });
       }, 1000);
     } catch {
-      const fallbackWav = createSampleVoiceNoteWavDataUrl();
-      setVoiceNoteDataUrl(fallbackWav);
-      setRecordingSeconds(3);
+      stopActiveVoiceRecording();
+      setIsPreparingVoice(false);
       setVoiceStatusMsg(
         lang === 'en'
-          ? 'Microphone permission declined or unavailable — attached 3-second studio voice note preview.'
-          : 'माइक्रोफ़ोन अनुमति उपलब्ध नहीं — 3-सेकंड का सैंपल वॉइस नोट जोड़ दिया गया है।'
+          ? 'Microphone permission was unavailable. You can type your instructions below.'
+          : 'माइक्रोफ़ोन की अनुमति नहीं मिली। आप अपने निर्देश लिख सकते हैं।'
       );
     }
-  };
-
-  const handleAttachSampleVoiceNote = () => {
-    stopActiveVoiceRecording();
-    const wavUrl = createSampleVoiceNoteWavDataUrl();
-    setVoiceNoteDataUrl(wavUrl);
-    setRecordingSeconds(3);
-    setVoiceStatusMsg(
-      lang === 'en'
-        ? '3-second Hindi/Bhojpuri sample voice instruction attached for playback.'
-        : '3-सेकंड का हिंदी/भोजपुरी वॉइस निर्देश सैंपल जोड़ दिया गया है।'
-    );
   };
 
   React.useEffect(() => {
@@ -266,7 +266,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
         setCustomerPhone(userProfile.phone);
       if (!customerEmail && userProfile.email)
         setCustomerEmail(userProfile.email);
-      if (userProfile.villageOrTown)
+      if (!customerLocation && userProfile.villageOrTown)
         setCustomerLocation(userProfile.villageOrTown);
     }
   }, [userProfile]);
@@ -343,13 +343,14 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
   // MODE: ORDER CONFIRMATION CERTIFICATE
   // ============================================================================
   if (mode === 'order-confirmation' && confirmedOrder) {
-    const confirmUpiUri = buildDynamicUpiUri({
-      upiId: DEFAULT_CENTER_SETTINGS.upiId || '6206800799@ybl',
-      payeeName: DEFAULT_CENTER_SETTINGS.payeeName,
+    const confirmUpiUri = confirmedOrder.paymentMode !== 'Pay at Shop Counter' ? buildDynamicUpiUri({
+      upiId: settings.upiId,
+      payeeName: settings.payeeName,
       amountInr: confirmedOrder.priceInr,
       orderNumber: confirmedOrder.orderNumber,
-    });
-    const confirmQrMatrix = generateQrMatrix(confirmUpiUri, 25);
+    }) : '';
+    const showUpi = Boolean(confirmUpiUri);
+    const confirmQrMatrix = confirmUpiUri ? generateQrMatrix(confirmUpiUri) : [];
     const confirmWhatsAppUrl = buildOrderWhatsAppDispatchUrl({
       whatsappNumber: BUSINESS_INFO.whatsappNumber,
       orderNumber: confirmedOrder.orderNumber,
@@ -374,7 +375,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                 <CheckCircle2 className="w-4 h-4 text-[#FF5C35]" />
                 <span>
                   {lang === 'en'
-                    ? 'ORDER CONFIRMED · WORK STARTED'
+                    ? 'ORDER RECEIVED · AWAITING REVIEW'
                     : 'ऑर्डर सफलतापूर्वक दर्ज हो गया है'}
                 </span>
               </div>
@@ -388,8 +389,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
 
             <p className="text-sm sm:text-base text-[#D8D3C8] max-w-2xl leading-relaxed">
               {lang === 'en'
-                ? 'Your order and supporting documents have been securely queued for review at Aditya Online Center, Kateya. Scan the dynamic UPI QR below or send your order receipt directly on WhatsApp.'
-                : 'आपका ऑर्डर और दस्तावेज़ आदित्य ऑनलाइन सेंटर में समीक्षा के लिए प्राप्त हो गए हैं। नीचे दिए गए डायनामिक UPI QR को स्कैन करें या व्हाट्सएप पर ऑर्डर रसीद भेजें।'}
+                ? 'Aditya Online Center has received your order and documents. Use your order number to track its status or contact the center.'
+                : 'आदित्य ऑनलाइन सेंटर को आपका ऑर्डर और दस्तावेज़ मिल गए हैं। स्थिति देखने या सेंटर से संपर्क करने के लिए ऑर्डर नंबर का उपयोग करें।'}
             </p>
 
             {/* Glassmorphic Architectural Order Number Monolith */}
@@ -421,10 +422,10 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
         <section className="max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-8">
           {/* Dynamic UPI QR + WhatsApp Dispatch Card on Confirmation */}
           <div className="rounded-2xl bg-[#101014] text-[#F7F3EA] border border-[#272732] p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-            <div className="md:col-span-4 flex flex-col items-center justify-center bg-white p-4 rounded-xl border-2 border-[#FFB547]">
+            {showUpi && <div className="md:col-span-4 flex flex-col items-center justify-center bg-white p-4 rounded-xl border-2 border-[#FFB547]">
               <svg
                 data-testid="confirmed-dynamic-upi-qr-svg"
-                viewBox={`0 0 ${confirmQrMatrix.length} ${confirmQrMatrix.length}`}
+                viewBox={`-4 -4 ${confirmQrMatrix.length + 8} ${confirmQrMatrix.length + 8}`}
                 className="w-40 h-40"
                 shapeRendering="crispEdges"
                 role="img"
@@ -448,26 +449,26 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
               <div className="mt-2 text-center font-mono-tabular text-[11px] font-bold text-[#101014]">
                 SCAN & PAY ₹{confirmedOrder.priceInr}
               </div>
-            </div>
+            </div>}
 
-            <div className="md:col-span-8 space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono-tabular text-[11px] font-bold">
+            <div className={showUpi ? 'md:col-span-8 space-y-4' : 'md:col-span-12 space-y-4'}>
+              {showUpi && <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono-tabular text-[11px] font-bold">
                 <QrCode className="w-3.5 h-3.5" />
                 <span>
                   {lang === 'en'
                     ? `DYNAMIC UPI QR · ₹${confirmedOrder.priceInr} LOCKED`
                     : `डायनामिक UPI QR · ₹${confirmedOrder.priceInr} निर्धारित`}
                 </span>
-              </div>
+              </div>}
               <h2 className="font-display text-xl sm:text-2xl font-extrabold text-white">
                 {lang === 'en'
-                  ? 'Instant WhatsApp Order & Receipt Dispatch'
-                  : 'व्हाट्सएप पर ऑर्डर और रसीद तुरंत भेजें'}
+                  ? 'Payment and order support'
+                  : 'भुगतान और ऑर्डर सहायता'}
               </h2>
               <p className="text-xs sm:text-sm text-[#D8D3C8] leading-relaxed">
                 {lang === 'en'
-                  ? 'Click the WhatsApp button below to send your pre-filled Order ID, selected service, total price, and payment mode directly to Aditya Online Center (6206800799).'
-                  : 'नीचे दिए गए व्हाट्सएप बटन पर क्लिक करके अपना ऑर्डर आईडी, चयनित सेवा, कुल शुल्क और भुगतान माध्यम सीधे आदित्य ऑनलाइन सेंटर (6206800799) को भेजें।'}
+                  ? (showUpi ? 'Pay the exact fee with UPI and submit your transaction reference on the tracking page.' : 'Contact the center with your order number for payment instructions.')
+                  : (showUpi ? 'UPI से तय शुल्क दें और ट्रैकिंग पेज पर अपना ट्रांजेक्शन नंबर जमा करें।' : 'भुगतान की जानकारी के लिए अपना ऑर्डर नंबर लेकर सेंटर से संपर्क करें।')}
               </p>
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <a
@@ -479,18 +480,18 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                   <MessageCircle className="w-4 h-4" />
                   <span>
                     {lang === 'en'
-                      ? 'Send Order & Receipt on WhatsApp'
-                      : 'व्हाट्सएप पर ऑर्डर और रसीद भेजें'}
+                      ? 'Contact on WhatsApp'
+                      : 'WhatsApp पर संपर्क करें'}
                   </span>
                 </a>
-                <a
+                {showUpi && <a
                   href={confirmUpiUri}
                   className="min-h-[48px] px-4 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-mono-tabular text-xs font-bold flex items-center gap-2 transition-colors"
                 >
                   <span>
                     {lang === 'en' ? 'Open UPI App ↗' : 'UPI ऐप खोलें ↗'}
                   </span>
-                </a>
+                </a>}
               </div>
             </div>
           </div>
@@ -724,32 +725,6 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
     e.target.value = '';
   };
 
-  const handleAttachSampleDocument = (req?: StructuredDocRequirement) => {
-    setErrorMsg(null);
-    const targetDocId = req ? req.docId : 'doc-additional-supporting';
-    const sampleItem: PendingUploadItem = {
-      id: `sample-${Date.now()}`,
-      fileName: req
-        ? `${req.labelEn.replace(/[^a-zA-Z0-9]/g, '_')}_Sample.pdf`
-        : 'Sample_Supporting_Document.pdf',
-      mimeType: 'application/pdf',
-      sizeBytes: 42180,
-      dataUrl: SAMPLE_DELIVERABLE_DATA_URL,
-      documentTypeId: targetDocId,
-      documentLabelEn: req?.labelEn || 'Sample Supporting Document',
-      documentLabelHi: req?.labelHi || 'सैंपल सहायक दस्तावेज़',
-    };
-
-    if (req) {
-      setUploadsByDocId((prev) => ({
-        ...prev,
-        [req.docId]: [sampleItem],
-      }));
-    } else {
-      setAdditionalUploads((prev) => [...prev, sampleItem]);
-    }
-  };
-
   const handleProceedToReview = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -787,7 +762,14 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
       return;
     }
 
+    if (allFlattenedUploads.length > 12) {
+      setErrorMsg(lang === 'en'
+        ? 'Remove some attachments. An order can contain up to 12 files.'
+        : 'कुछ अटैचमेंट हटाएँ। एक ऑर्डर में अधिकतम 12 फ़ाइलें हो सकती हैं।');
+      return;
+    }
     setStep('review');
+    window.scrollTo({ top: 0 });
   };
 
   const formattedResponsesSummary = customFields
@@ -798,6 +780,10 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
     .join(' | ');
 
   const handleConfirmSubmit = async () => {
+    if (!canSubmitOnline) {
+      onSignInForOrder();
+      return;
+    }
     setErrorMsg(null);
     try {
       await onCreateOrder({
@@ -805,7 +791,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
         customerName: sanitizeString(customerName, 100),
         customerPhone: sanitizeString(customerPhone, 20),
         customerEmail: sanitizeString(
-          customerEmail || 'customer@example.com',
+          customerEmail,
           150
         ),
         customerLocation: sanitizeString(customerLocation, 120),
@@ -828,27 +814,6 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
       );
     }
   };
-
-  const step2UpiUri = buildDynamicUpiUri({
-    upiId: DEFAULT_CENTER_SETTINGS.upiId || '6206800799@ybl',
-    payeeName: DEFAULT_CENTER_SETTINGS.payeeName,
-    amountInr: service.priceInr,
-    orderNumber: `AOC-${service.id.toUpperCase().slice(0, 8)}`,
-  });
-  const step2QrMatrix = React.useMemo(
-    () => generateQrMatrix(step2UpiUri, 25),
-    [step2UpiUri]
-  );
-  const step2WhatsAppUrl = buildOrderWhatsAppDispatchUrl({
-    whatsappNumber: BUSINESS_INFO.whatsappNumber,
-    orderNumber: `PENDING-${service.id.toUpperCase().slice(0, 6)}`,
-    customerName: customerName || 'Kateya Customer',
-    customerPhone: customerPhone || '',
-    serviceTitle: lang === 'en' ? service.titleEn : service.titleHi,
-    totalTariffInr: service.priceInr,
-    paymentMode,
-    hasVoiceNote: Boolean(voiceNoteDataUrl),
-  });
 
   return (
     <div className="bg-[#F7F3EA] min-h-screen">
@@ -934,7 +899,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                   </div>
                   <div className="text-xs sm:text-sm font-bold truncate">
                     {lang === 'en'
-                      ? 'Check Details & Payment'
+                      ? 'Review and submit'
                       : 'दस्तावेज़ जांच और UPI सारांश'}
                   </div>
                 </div>
@@ -1213,22 +1178,11 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                   </h2>
                   <p className="text-xs text-[#5C5852] mt-1">
                     {lang === 'en'
-                      ? 'Upload each required document in its dedicated slot below.'
-                      : 'प्रत्येक आवश्यक दस्तावेज़ को उसके निर्धारित स्थान में अपलोड करें।'}
+                      ? 'Attach only what this service needs. Optional files can be left blank. You can attach up to 12 files.'
+                      : 'केवल इस सेवा के लिए ज़रूरी दस्तावेज़ जोड़ें। वैकल्पिक फ़ाइलें छोड़ सकते हैं। अधिकतम 12 फ़ाइलें जोड़ सकते हैं।'}
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-                  <button
-                    type="button"
-                    onClick={() => handleAttachSampleDocument(docRequirements[0])}
-                    className="min-h-[38px] px-3.5 py-1.5 text-xs font-mono-tabular font-bold uppercase tracking-wider text-[#101014] bg-[#FFFDF9] hover:bg-[#EFE9DC] border border-[#101014] transition-colors whitespace-nowrap"
-                  >
-                    {lang === 'en'
-                      ? '+ Attach Sample Test Document'
-                      : '+ टेस्ट दस्तावेज़ जोड़ें'}
-                  </button>
-                </div>
               </div>
 
               {/* Architectural Progress Strip */}
@@ -1513,7 +1467,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                     </h3>
                     <p className="text-xs text-[#4A463E] mt-0.5">
                       {lang === 'en'
-                        ? 'Have an extra marksheet, bank statement, or certificate not listed above? Attach it here.'
+                        ? 'Attach another document only if the center needs it for this service. Use a masked ID where the official portal accepts it.'
                         : 'कोई अन्य मार्कशीट, बैंक पासबुक या अतिरिक्त दस्तावेज़ यहाँ जोड़ सकते हैं।'}
                     </p>
                   </div>
@@ -1657,16 +1611,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                       </button>
                     )}
 
-                    <button
-                      type="button"
-                      data-testid="voice-note-sample-btn"
-                      onClick={handleAttachSampleVoiceNote}
-                      className="min-h-[42px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-[#FFB547] font-mono-tabular text-xs font-bold transition-colors"
-                    >
-                      {lang === 'en'
-                        ? '+ Sample Voice Note (3s)'
-                        : '+ सैंपल वॉइस नोट (3s)'}
-                    </button>
+
                   </div>
                 </div>
 
@@ -1733,7 +1678,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
 
               <button
                 type="submit"
-                className="min-h-[48px] px-7 py-3.5 bg-[#FF5C35] hover:bg-[#E54922] text-white font-bold text-sm transition-colors flex items-center gap-2 w-full sm:w-auto justify-center"
+                disabled={isPreparingVoice}
+                className="min-h-[48px] px-7 py-3.5 bg-[#FF5C35] hover:bg-[#E54922] disabled:opacity-60 text-white font-bold text-sm transition-colors flex items-center gap-2 w-full sm:w-auto justify-center"
               >
                 <span>
                   {lang === 'en'
@@ -1806,7 +1752,10 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                     ? 'Attached Document Breakdown'
                     : 'संलग्न दस्तावेज़ों की सूची'}
                 </div>
-                <div className="divide-y divide-[#DCD4C6] border border-[#DCD4C6] bg-[#FFFDF9]">
+                {allFlattenedUploads.length === 0 && (
+                  <p>{lang === 'en' ? 'No files attached.' : 'कोई फ़ाइल संलग्न नहीं है।'}</p>
+                )}
+                {allFlattenedUploads.length > 0 && <div className="divide-y divide-[#DCD4C6] border border-[#DCD4C6] bg-[#FFFDF9]">
                   {allFlattenedUploads.map((up) => (
                     <div
                       key={up.id}
@@ -1828,7 +1777,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                       </span>
                     </div>
                   ))}
-                </div>
+                </div>}
               </div>
 
               <div className="py-4 text-sm">
@@ -1841,162 +1790,49 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
               </div>
             </div>
 
-            {/* Framed Dynamic UPI QR & WhatsApp Dispatch Card */}
-            <div
-              data-testid="upi-payment-summary-card"
-              className="rounded-2xl bg-[#101014] text-[#F7F3EA] border border-[#272732] p-6 sm:p-7 space-y-6 shadow-[0_20px_40px_-15px_rgba(16,16,20,0.45)]"
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
-                <div className="space-y-1">
-                  <div className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.2em] text-[#FF5C35]">
-                    {lang === 'en'
-                      ? 'PAY BY UPI QR OR ORDER ON WHATSAPP'
-                      : 'UPI QR से भुगतान करें या व्हाट्सएप पर ऑर्डर करें'}
-                  </div>
-                  <h3 className="font-display text-lg sm:text-xl font-extrabold text-white">
-                    {lang === 'en'
-                      ? 'Scan the QR to Pay, or Order on WhatsApp'
-                      : 'सटीक शुल्क QR स्कैन करें या व्हाट्सएप पर भेजें'}
-                  </h3>
-                </div>
-                <div className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#FF5C35]/20 to-[#FFB547]/20 border border-[#FFB547]/40 sm:text-right">
-                  <div className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#FFB547]">
-                    {lang === 'en' ? 'PAYABLE TARIFF' : 'देय शुल्क'}
-                  </div>
-                  <div className="font-mono-tabular text-2xl font-extrabold text-white">
-                    ₹{service.priceInr}
-                  </div>
-                </div>
+            <div data-testid="upi-payment-summary-card" className="rounded-2xl border border-[#272732] bg-[#101014] p-5 text-white sm:p-7">
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <h3 className="font-display text-xl font-extrabold">
+                  {lang === 'en' ? 'Service fee' : 'सेवा शुल्क'}
+                </h3>
+                <span className="font-mono-tabular text-2xl font-extrabold">₹{service.priceInr}</span>
               </div>
-
-              {/* Payment Mode Selector + Dynamic QR Matrix */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-                <div className="md:col-span-4 flex flex-col items-center justify-center bg-white p-4 rounded-xl border-2 border-[#FFB547]">
-                  <svg
-                    data-testid="dynamic-upi-qr-svg"
-                    viewBox={`0 0 ${step2QrMatrix.length} ${step2QrMatrix.length}`}
-                    className="w-40 h-40"
-                    shapeRendering="crispEdges"
-                    role="img"
-                    aria-label={`Dynamic UPI QR Code for ₹${service.priceInr}`}
-                  >
-                    {step2QrMatrix.map((row, rIdx) =>
-                      row.map((cell, cIdx) =>
-                        cell ? (
-                          <rect
-                            key={`${rIdx}-${cIdx}`}
-                            x={cIdx}
-                            y={rIdx}
-                            width={1}
-                            height={1}
-                            fill="#101014"
-                          />
-                        ) : null
-                      )
-                    )}
-                  </svg>
-                  <div className="mt-2 font-mono-tabular text-[11px] font-extrabold text-[#101014] text-center">
-                    UPI://PAY · ₹{service.priceInr}
-                  </div>
-                </div>
-
-                <div className="md:col-span-8 space-y-4">
-                  <div>
-                    <label className="block font-mono-tabular text-[11px] uppercase tracking-wider text-[#FFB547] mb-2">
-                      {lang === 'en'
-                        ? 'SELECT PREFERRED PAYMENT MODE'
-                        : 'भुगतान माध्यम चुनें'}
+              <p className="mt-2 text-sm text-[#D8D3C8]">
+                {lang === 'en'
+                  ? 'Submit your order first. Payment options appear after the center receives your order and gives you an Order ID.'
+                  : 'पहले ऑर्डर भेजें। सेंटर को ऑर्डर मिलने और ऑर्डर आईडी बनने के बाद भुगतान विकल्प दिखेंगे।'}
+              </p>
+              <fieldset className="mt-4">
+                <legend className="mb-2 text-xs font-bold text-[#FFB547]">
+                  {lang === 'en' ? 'Preferred payment method' : 'पसंदीदा भुगतान माध्यम'}
+                </legend>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    ['UPI QR Instant Scan', 'UPI QR', 'UPI QR'],
+                    ['UPI ID / Manual UTR', 'UPI app', 'UPI ऐप'],
+                    ['Pay at Shop Counter', 'Pay at the center', 'सेंटर पर भुगतान'],
+                  ].map(([value, labelEn, labelHi]) => (
+                    <label key={value} className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-white/25 px-3 py-2 text-sm">
+                      <input type="radio" name="payment-mode" value={value} checked={paymentMode === value} onChange={() => setPaymentMode(value)} className="accent-[#FF5C35]" />
+                      {lang === 'en' ? labelEn : labelHi}
                     </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      {[
-                        {
-                          id: 'UPI QR Instant Scan',
-                          labelEn: 'UPI QR Scan',
-                          labelHi: 'UPI QR स्कैन',
-                        },
-                        {
-                          id: 'UPI ID / Manual UTR',
-                          labelEn: 'UPI / 12-Digit UTR',
-                          labelHi: 'UPI / 12-अंकीय UTR',
-                        },
-                        {
-                          id: 'Pay at Shop Counter',
-                          labelEn: 'Pay at Kateya Shop',
-                          labelHi: 'दुकान पर भुगतान',
-                        },
-                      ].map((pm) => (
-                        <button
-                          key={pm.id}
-                          type="button"
-                          onClick={() => setPaymentMode(pm.id)}
-                          className={`min-h-[40px] px-3 py-2 rounded-xl font-mono-tabular text-xs font-bold border text-left transition-all ${
-                            paymentMode === pm.id
-                              ? 'bg-[#FF5C35] text-white border-[#FF5C35]'
-                              : 'bg-white/[0.04] text-[#D8D3C8] border-white/15 hover:border-white/35'
-                          }`}
-                        >
-                          {lang === 'en' ? pm.labelEn : pm.labelHi}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10">
-                      <div className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#9E988E]">
-                        {lang === 'en' ? 'VERIFIED PAYEE' : 'प्राप्तकर्ता का नाम'}
-                      </div>
-                      <div className="font-bold text-sm text-white mt-0.5">
-                        {DEFAULT_CENTER_SETTINGS.payeeName}
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10">
-                      <div className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#9E988E]">
-                        {lang === 'en' ? 'ESTIMATED DELIVERY' : 'अनुमानित समय'}
-                      </div>
-                      <div className="font-mono-tabular text-sm font-bold text-emerald-400 mt-0.5">
-                        {lang === 'en'
-                          ? service.estimatedTimeEn
-                          : service.estimatedTimeHi}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <a
-                      href={step2WhatsAppUrl}
-                      rel="noopener noreferrer"
-                      data-testid="step2-whatsapp-dispatch-btn"
-                      className="min-h-[44px] px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition-all flex items-center gap-2 shadow-sm"
-                    >
-                      <MessageCircle className="w-4 h-4" />
-                      <span>
-                        {lang === 'en'
-                          ? 'Send Order & Receipt on WhatsApp'
-                          : 'व्हाट्सएप पर ऑर्डर और रसीद भेजें'}
-                      </span>
-                    </a>
-                    <span className="font-mono-tabular text-[11px] text-[#9E988E]">
-                      WhatsApp: {BUSINESS_INFO.whatsappNumber}
-                    </span>
-                  </div>
+                  ))}
                 </div>
-              </div>
-
-              <div className="pt-1 flex items-start gap-3 text-xs text-[#D8D3C8]">
-                <ShieldCheck className="w-5 h-5 text-[#FFB547] shrink-0 mt-0.5" />
-                <span>
-                  {lang === 'en'
-                    ? 'Security Notice: We never ask for bank passwords, UPI PINs, or OTPs. Place your order below to generate your official Order ID, then scan the UPI QR or dispatch on WhatsApp.'
-                    : 'सुरक्षा सूचना: हम कभी भी बैंक पासवर्ड, UPI पिन या OTP नहीं मांगते हैं। अपना यूनिक ऑर्डर नंबर प्राप्त करने के लिए नीचे सबमिट करें।'}
-                </span>
-              </div>
+              </fieldset>
             </div>
+            {!canSubmitOnline && (
+              <p className="text-sm text-[#4A463E]">
+                {lang === 'en'
+                  ? 'A verified Google sign-in is required so you can securely return to this order later.'
+                  : 'Google से लॉगिन करें ताकि आप बाद में अपना ऑर्डर और दस्तावेज़ देख सकें।'}
+              </p>
+            )}
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => setStep('details')}
+                disabled={isSubmitting}
                 className="min-h-[48px] px-5 py-3 bg-[#FFFDF9] hover:bg-[#EFE9DC] border border-[#101014] text-[#101014] font-semibold text-sm transition-colors"
               >
                 ←{' '}
@@ -2017,6 +1853,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                     ? lang === 'en'
                       ? 'Submitting Order...'
                       : 'ऑर्डर सबमिट हो रहा है...'
+                    : !canSubmitOnline
+                    ? lang === 'en' ? 'Sign in to send order' : 'ऑर्डर भेजने के लिए लॉगिन करें'
                     : lang === 'en'
                     ? 'Confirm & Place Order'
                     : 'पुष्टि करें और ऑर्डर सबमिट करें'}

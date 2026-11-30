@@ -61,19 +61,13 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://aditya-online-centre-jk87.vercel.app/?view=service-detail&amp;service=srv-official-letters</loc>
+    <loc>https://aditya-online-centre-jk87.vercel.app/?view=service-detail&amp;service=srv-hindi-english-typing</loc>
     <lastmod>2026-10-24</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://aditya-online-centre-jk87.vercel.app/?view=service-detail&amp;service=srv-pdf-merge-compress</loc>
-    <lastmod>2026-10-24</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://aditya-online-centre-jk87.vercel.app/?view=service-detail&amp;service=srv-passport-photo-sign</loc>
+    <loc>https://aditya-online-centre-jk87.vercel.app/?view=service-detail&amp;service=srv-pdf-resize-merge</loc>
     <lastmod>2026-10-24</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
@@ -85,13 +79,13 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://aditya-online-centre-jk87.vercel.app/?view=service-detail&amp;service=srv-scholarship-form</loc>
+    <loc>https://aditya-online-centre-jk87.vercel.app/?view=service-detail&amp;service=srv-scholarship-admission</loc>
     <lastmod>2026-10-24</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://aditya-online-centre-jk87.vercel.app/?view=service-detail&amp;service=srv-citizen-cert-form</loc>
+    <loc>https://aditya-online-centre-jk87.vercel.app/?view=service-detail&amp;service=srv-citizen-form-support</loc>
     <lastmod>2026-10-24</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>

@@ -277,6 +277,8 @@ export interface ExamRadarItem {
   badgeEn?: string;
   badgeHi?: string;
   isActive?: boolean;
+  officialNoticeUrl?: string;
+  verifiedOn?: string;
 }
 
 export type ShopTimeSlotKey = 'morning' | 'afternoon' | 'evening';

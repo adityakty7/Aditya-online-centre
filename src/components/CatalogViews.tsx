@@ -100,15 +100,18 @@ const CinematicHeroBackdrop: React.FC<{ isPaused?: boolean }> = ({
 }) => {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
-  const [prefersReducedMotion, setPrefersReducedMotion] = React.useState(false);
+  const staticMediaQuery = '(prefers-reduced-motion: reduce), (max-width: 639px)';
+  const [showStaticBackdrop, setShowStaticBackdrop] = React.useState(() =>
+    typeof window !== 'undefined' && window.matchMedia(staticMediaQuery).matches
+  );
   const [videoFailed, setVideoFailed] = React.useState(false);
 
   React.useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setPrefersReducedMotion(mq.matches);
+    const mq = window.matchMedia(staticMediaQuery);
+    setShowStaticBackdrop(mq.matches);
     const onChange = (e: MediaQueryListEvent) =>
-      setPrefersReducedMotion(e.matches);
+      setShowStaticBackdrop(e.matches);
     mq.addEventListener?.('change', onChange);
     return () => mq.removeEventListener?.('change', onChange);
   }, []);
@@ -116,14 +119,14 @@ const CinematicHeroBackdrop: React.FC<{ isPaused?: boolean }> = ({
   React.useEffect(() => {
     const vid = videoRef.current;
     if (!vid) return;
-    if (prefersReducedMotion || isPaused) {
+    if (showStaticBackdrop || isPaused) {
       vid.pause();
     } else {
       vid.play().catch(() => {
         // Autoplay blocked or unsupported — fallback poster/canvas remains active
       });
     }
-  }, [prefersReducedMotion, isPaused]);
+  }, [showStaticBackdrop, isPaused]);
 
   React.useEffect(() => {
     const canvas = canvasRef.current;
@@ -210,7 +213,7 @@ const CinematicHeroBackdrop: React.FC<{ isPaused?: boolean }> = ({
 
       // 3. Rising 3D Bokeh Ember & Amber Nodes
       for (const p of particles) {
-        if (!prefersReducedMotion && !isPaused) {
+        if (!showStaticBackdrop && !isPaused) {
           p.y -= p.speedY;
           p.x += p.speedX * Math.sin(tick * 0.02 + p.phase);
           if (p.y < -0.05) p.y = 1.05;
@@ -236,7 +239,7 @@ const CinematicHeroBackdrop: React.FC<{ isPaused?: boolean }> = ({
         ctx.fill();
       }
 
-      if (!prefersReducedMotion && !isPaused) {
+      if (!showStaticBackdrop && !isPaused) {
         tick += 0.022;
         animId = window.requestAnimationFrame(renderFrame);
       }
@@ -248,7 +251,7 @@ const CinematicHeroBackdrop: React.FC<{ isPaused?: boolean }> = ({
       window.removeEventListener('resize', handleResize);
       if (animId) window.cancelAnimationFrame(animId);
     };
-  }, [isPaused, prefersReducedMotion]);
+  }, [isPaused, showStaticBackdrop]);
 
   return (
     <div
@@ -262,7 +265,7 @@ const CinematicHeroBackdrop: React.FC<{ isPaused?: boolean }> = ({
       />
 
       {/* Genuine Optimized Local Looping Video (Muted, Decorative, Reduced-Motion Aware) */}
-      {!prefersReducedMotion && !videoFailed && (
+      {!showStaticBackdrop && !videoFailed && (
         <video
           ref={videoRef}
           data-testid="hero-cinematic-video"
@@ -603,10 +606,10 @@ const EditorialEmberSculpture: React.FC<{
           >
             <div className="flex items-center gap-1.5 font-mono-tabular text-[11px] text-[#FFB547] font-bold">
               <Lock className="w-3 h-3 text-[#FF5C35]" />
-              <span>03 · YOUR FILES ARE 100% SAFE</span>
+              <span>03 · PRIVATE ORDER DOCUMENTS</span>
             </div>
             <div className="text-xs font-display font-bold text-white">
-              {lang === 'en' ? 'Complete Data Privacy Guarantee' : '100% सुरक्षित निजी फ़ाइलें'}
+              {lang === 'en' ? 'Account-protected files' : 'खाते से सुरक्षित फ़ाइलें'}
             </div>
           </div>
         </div>
@@ -725,7 +728,7 @@ const OwnerIntroSection: React.FC<{ lang: Language }> = ({ lang }) => {
       titleEn: 'Documents Stay Private',
       titleHi: 'दस्तावेज़ पूरी तरह सुरक्षित',
       descEn:
-        'Your files are used only for your own work — never shared with anyone else.',
+        'Your documents are used to complete your order. You can ask the center to remove your files.',
       descHi:
         'आपकी फ़ाइलें सिर्फ़ आपके काम में इस्तेमाल होती हैं — किसी और के साथ साझा नहीं होतीं।',
     },
@@ -2023,11 +2026,11 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
           {/* Live 3D Canvas Perspective Grid & Volumetric Ember Plumes */}
           <CinematicHeroBackdrop isPaused={isPageHidden} />
 
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 lg:py-16 relative z-10">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-9 lg:py-12 relative z-10">
             {/* Open Two-Column Floating 3D Glassmorphic Stage */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
               {/* Left Column (6 Cols on Desktop): Floating Translucent Glass Command Monolith */}
-              <div className="lg:col-span-6 rounded-3xl glass-obsidian-panel p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-7 relative overflow-hidden animate-hero-reveal">
+              <div className="lg:col-span-6 rounded-3xl glass-obsidian-panel p-5 sm:p-7 lg:p-9 flex flex-col justify-between gap-6 relative overflow-hidden animate-hero-reveal">
                 {/* Ambient Internal Specular Glow (Ember + Electric Indigo + Cyan) */}
                 <div
                   aria-hidden="true"
@@ -2038,42 +2041,27 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                   className="absolute -bottom-20 right-4 w-56 h-56 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none"
                 />
 
-                <div className="space-y-6 relative z-10">
-                  {/* Intentional Hero Brand Identity Lockup + Glowing Glass Issue Capsule */}
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <BrandLogo variant="hero" lang={lang} />
-                    <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.07] border border-white/20 backdrop-blur-xl">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_#34D399]" />
-                      <span className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.16em] text-[#FFB547]">
-                        00. KATEYA 3D STUDIO
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Required Split Hero Headline with Luminous Multi-Stop Gradient */}
-                  <h1 className="font-display text-[2.25rem] sm:text-5xl lg:text-[3.7rem] font-extrabold tracking-tight leading-[1.03] text-white">
+                <div className="relative z-10 space-y-4">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#FFB547]">
+                    {lang === 'en' ? 'Kateya, Gopalganj' : 'कटेया, गोपालगंज'}
+                  </p>
+                  <h1 className="font-display text-3xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-4xl lg:text-5xl">
                     {lang === 'en' ? (
                       <>
-                        Your Digital World,{' '}
-                        <span className="bg-gradient-to-r from-[#FF5C35] via-[#FFB547] to-[#38BDF8] bg-clip-text text-transparent block sm:inline">
-                          Simplified.
-                        </span>
+                        Resume, biodata &amp;{' '}
+                        <span className="text-[#FFB547]">online form help</span>
                       </>
                     ) : (
                       <>
-                        आपकी डिजिटल दुनिया,{' '}
-                        <span className="bg-gradient-to-r from-[#FFB547] via-[#FF5C35] to-[#38BDF8] bg-clip-text text-transparent block sm:inline">
-                          अब और सरल।
-                        </span>
+                        रिज़्यूमे, बायोडाटा और{' '}
+                        <span className="text-[#FFB547]">ऑनलाइन फॉर्म सहायता</span>
                       </>
                     )}
                   </h1>
-
-                  {/* Concise Supporting Copy — Crisp White/Cream on Frosted Glass */}
-                  <p className="text-sm sm:text-base lg:text-lg text-[#EAE5DA] leading-relaxed max-w-xl font-normal">
+                  <p className="max-w-lg text-sm leading-relaxed text-[#EAE5DA] sm:text-base">
                     {lang === 'en'
-                      ? 'ATS resumes, marriage biodata, government & scholarship form submissions, and PDF formatting for Kateya and Gopalganj—delivered online with a 100% Private & Safe Document Vault and Complete Data Privacy Guarantee.'
-                      : 'कटेया और गोपालगंज के नागरिकों के लिए घर बैठे ATS रिज़्यूमे, शादी बायोडाटा, सरकारी व छात्रवृत्ति फॉर्म सहायता और PDF सुधार—100% सुरक्षित प्राइवेट डॉक्यूमेंट वॉल्ट और पारदर्शी शुल्क के साथ।'}
+                      ? 'Get help with job and scholarship forms, make a resume, or format a PDF. See the fee and delivery time before ordering.'
+                      : 'नौकरी और छात्रवृत्ति के फॉर्म, रिज़्यूमे और PDF में मदद पाएँ। ऑर्डर से पहले शुल्क और समय देखें।'}
                   </p>
 
                   {/* Primary & Secondary Glassmorphic Actions */}
@@ -2090,7 +2078,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                           onNavigate('services');
                         }
                       }}
-                      className="awwwards-cta-stamp min-h-[48px] px-6 py-3 rounded-xl bg-gradient-to-r from-[#FF5C35] to-[#E54922] hover:from-[#FF6B47] hover:to-[#FF5C35] text-white font-bold text-sm transition-all flex items-center gap-2.5 shadow-[0_8px_28px_rgba(255,92,53,0.45)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFB547]"
+                      className="awwwards-cta-stamp min-h-[48px] px-4 py-3 sm:px-6 rounded-xl bg-[#B63821] hover:bg-[#9E2F1B] text-white font-bold text-sm transition-all flex items-center gap-2.5 shadow-[0_8px_28px_rgba(255,92,53,0.45)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFB547]"
                     >
                       <span>
                         {lang === 'en' ? 'Explore Services' : 'सेवाएं देखें'}
@@ -2101,7 +2089,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                     <button
                       type="button"
                       onClick={() => onNavigate('track-order')}
-                      className="awwwards-secondary-cta min-h-[48px] px-6 py-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] text-white border border-white/25 hover:border-[#FFB547] font-semibold text-sm transition-all flex items-center gap-2 backdrop-blur-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5C35]"
+                      className="awwwards-secondary-cta min-h-[48px] px-4 py-3 sm:px-6 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] text-white border border-white/25 hover:border-[#FFB547] font-semibold text-sm transition-all flex items-center gap-2 backdrop-blur-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5C35]"
                     >
                       <span>
                         {lang === 'en' ? 'Track Order' : 'ऑर्डर ट्रैक करें'}
@@ -2230,10 +2218,10 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                     </div>
                     <div>
                       <div className="font-mono-tabular text-base sm:text-lg xl:text-xl font-extrabold text-emerald-400 whitespace-nowrap">
-                        100%
+                        {lang === 'en' ? 'Private' : 'निजी'}
                       </div>
                       <div className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#D8D3C8] mt-0.5">
-                        {lang === 'en' ? 'Files Safe' : 'दस्तावेज़ सुरक्षित'}
+                        {lang === 'en' ? 'Order files' : 'ऑर्डर फ़ाइलें'}
                       </div>
                     </div>
                   </div>
@@ -2943,17 +2931,17 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
               {/* Left 5 Columns: Privacy & Security Manifesto */}
               <div className="lg:col-span-5 rounded-3xl glass-cream-panel p-6 sm:p-8 space-y-6">
                 <div className="font-mono-tabular text-xs font-bold uppercase tracking-[0.2em] text-[#C83713]">
-                  04. YOUR DOCUMENTS ARE 100% SAFE
+                  DOCUMENT PRIVACY
                 </div>
                 <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#101014] tracking-tight leading-[1.08]">
                   {lang === 'en'
-                    ? 'Complete Data Privacy Guarantee.'
-                    : 'ग्राहक के निजी दस्तावेज़ों की 100% सुरक्षा गारंटी।'}
+                    ? 'Who can access your documents?'
+                    : 'आपके दस्तावेज़ कौन देख सकता है?'}
                 </h2>
                 <p className="text-sm text-[#4A463E] leading-relaxed">
                   {lang === 'en'
-                    ? 'Unlike informal cyber cafes where files linger on shared desktops, Aditya Online Center protects every order inside a 100% Private & Safe Document Vault with a Complete Data Privacy Guarantee.'
-                    : 'आदित्य ऑनलाइन सेंटर में आपके आधार, मार्कशीट और फोटो 100% सुरक्षित प्राइवेट डॉक्यूमेंट वॉल्ट में केवल आपके खाते तक ही सीमित रहते हैं।'}
+                    ? 'Sign in to view your files and track your order. You can contact the center to request deletion or ask how long your files will be kept.'
+                    : 'अपनी फ़ाइलें और ऑर्डर देखने के लिए लॉगिन करें। फ़ाइलें हटवाने या यह जानने के लिए कि वे कितने समय तक रखी जाएँगी, सेंटर से संपर्क करें।'}
                 </p>
 
                 <div className="border-t border-[#DCD4C6] divide-y divide-[#DCD4C6]">
@@ -2962,13 +2950,13 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                     <div>
                       <h3 className="text-sm font-bold text-[#101014]">
                         {lang === 'en'
-                          ? '100% Private & Safe Document Vault'
+                          ? 'Private order files'
                           : 'केवल स्वयं के ऑर्डर और फ़ाइलों तक पहुँच'}
                       </h3>
                       <p className="text-xs text-[#4A463E] mt-0.5 leading-relaxed">
                         {lang === 'en'
-                          ? 'Customers can only read or download files linked to their own private account.'
-                          : 'कोई भी अन्य उपयोगकर्ता आपके द्वारा अपलोड किए गए दस्तावेज़ नहीं देख सकता।'}
+                          ? 'Signed-in customers can access their own orders. Authorized center staff can access files to complete the service.'
+                          : 'लॉगिन करने पर ग्राहक अपने ऑर्डर देख सकते हैं। अधिकृत कर्मचारी सेवा पूरी करने के लिए फ़ाइलें देख सकते हैं।'}
                       </p>
                     </div>
                   </div>

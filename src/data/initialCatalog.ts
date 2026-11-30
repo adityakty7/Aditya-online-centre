@@ -396,23 +396,23 @@ export const INITIAL_SERVICES: DigitalService[] = [
     minPriceInr: 60,
     maxPriceInr: 120,
     instructionsEn:
-      'Upload clear photos or PDF scans of your marksheets and any technical certificates (ADCA, Tally, ITI). Mention your preferred language and target job role carefully.',
+      'Enter your education, preferred language, and target role. Attach a certificate or photo only if you want us to use it for your resume.',
     instructionsHi:
-      'अपनी मार्कशीट और तकनीकी प्रमाणपत्र (ADCA, Tally, ITI) की साफ फोटो या PDF अपलोड करें। वांछित पद और भाषा का स्पष्ट उल्लेख करें।',
+      'अपनी पढ़ाई, पसंदीदा भाषा और वांछित पद लिखें। कोई प्रमाणपत्र या फोटो तभी जोड़ें जब आप उसे रिज़्यूमे में इस्तेमाल करवाना चाहते हैं।',
     estimatedTimeEn: '2 to 4 Hours',
     estimatedTimeHi: '2 से 4 घंटे',
     requiredDocs:
-      '10th Marksheet / Matric Certificate, 12th / Intermediate Marksheet (Optional), Passport-size Photo (Optional), Handwritten Draft / Supporting Notes (Optional)',
+      '10th Marksheet / Matric Certificate (Optional), 12th / Intermediate Marksheet (Optional), Passport-size Photo (Optional), Handwritten Draft / Supporting Notes (Optional)',
     documentRequirementsJson: JSON.stringify([
       {
         docId: 'doc-10th-marksheet',
         labelEn: '10th Marksheet / Matric Certificate',
         labelHi: '10वीं (मैट्रिक) मार्कशीट',
-        required: true,
+        required: false,
         acceptedFormats: ['pdf', 'jpg', 'png'],
         maxSizeKb: 500,
-        instructionsEn: 'Required for accurate spelling of name, parents name, DOB, and matric passing details.',
-        instructionsHi: 'नाम, जन्म तिथि और मैट्रिक विवरण के लिए 10वीं की मार्कशीट अपलोड करें।',
+        instructionsEn: 'Optional. You can enter your education details in the form.',
+        instructionsHi: 'वैकल्पिक। शैक्षणिक जानकारी फॉर्म में लिख सकते हैं।',
         order: 0,
       },
       {
