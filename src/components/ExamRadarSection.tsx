@@ -4,7 +4,9 @@ import {
   EXAM_RADAR_CATEGORY_PILLS,
   ExamRadarCategoryKey,
   ExamRadarItemConfig,
-  calculateExamDaysLeft,
+  EXAM_RADAR_PORTALS,
+  getExamRadarAvailability,
+  normalizeServiceId,
   filterExamRadarItems,
 } from '../utils/rules';
 import {
@@ -15,6 +17,7 @@ import {
   ArrowRight,
   Sparkles,
   FileCheck2,
+  ExternalLink,
   IndianRupee,
 } from 'lucide-react';
 
@@ -38,15 +41,11 @@ export const ExamRadarSection: React.FC<ExamRadarSectionProps> = ({
     return filterExamRadarItems(items, selectedCat);
   }, [items, selectedCat]);
 
-  const handleBookExamSlot = (item: ExamRadarItemConfig) => {
-    const matched =
-      services.find((s) => s.id === item.linkedServiceId) ||
-      services.find((s) => s.category === 'govt_job_assistance') ||
-      services[0];
-    if (matched) {
-      onBookSlot(matched);
-    }
-  };
+  const [now, setNow] = React.useState(() => new Date());
+  React.useEffect(() => {
+    const update = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(update);
+  }, []);
 
   return (
     <section
@@ -68,15 +67,15 @@ export const ExamRadarSection: React.FC<ExamRadarSectionProps> = ({
             <Radio className="w-4 h-4 text-[#FF5C35]" />
             <span className="font-mono-tabular text-xs font-extrabold uppercase tracking-wider text-[#FFB547]">
               {lang === 'en'
-                ? 'LIVE BIHAR & CENTRAL PORTAL RADAR'
-                : 'लाइव बिहार एवं केंद्रीय पोर्टल अलर्ट'}
+                ? 'BIHAR & CENTRAL PORTALS'
+                : 'बिहार और केंद्रीय पोर्टल'}
             </span>
           </div>
 
           <div className="text-xs sm:text-sm text-[#EAE5DA] font-medium truncate">
             {lang === 'en'
-              ? 'Active Portals: Bihar Post-Matric Scholarship · Bihar Police / BSSC / SSC GD · Bihar Board (BSEB) 11th/12th · Service Plus RTPS'
-              : 'सक्रिय फॉर्म: बिहार पोस्ट-मैट्रिक छात्रवृत्ति · बिहार पुलिस / BSSC / SSC · बिहार बोर्ड 11वीं/12वीं · RTPS जाति/आय/निवास'}
+              ? 'Scholarships, recruitment, Bihar Board and RTPS'
+              : 'छात्रवृत्ति, भर्ती, बिहार बोर्ड और RTPS'}
           </div>
         </div>
 
@@ -87,14 +86,14 @@ export const ExamRadarSection: React.FC<ExamRadarSectionProps> = ({
               <Sparkles className="w-3.5 h-3.5 text-[#FF5C35]" />
               <span>
                 {lang === 'en'
-                  ? '01.B · LIVE BIHAR EXAM, SCHOLARSHIP & JOB FORM RADAR'
-                  : '01.B · लाइव बिहार परीक्षा, छात्रवृत्ति एवं नौकरी फॉर्म रडार'}
+                  ? 'EXAM & FORM RADAR'
+                  : 'परीक्षा और फॉर्म की जानकारी'}
               </span>
             </div>
             <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-white tracking-tight leading-[1.06]">
               {lang === 'en'
-                ? 'Active Deadlines, Required Documents & Instant Slot Booking'
-                : 'सक्रिय फॉर्म की अंतिम तिथि, आवश्यक दस्तावेज़ और तुरंत स्लॉट बुकिंग'}
+                ? 'Application dates and official notices'
+                : 'आवेदन की तारीखें और आधिकारिक सूचनाएँ'}
             </h2>
           </div>
 
@@ -134,12 +133,15 @@ export const ExamRadarSection: React.FC<ExamRadarSectionProps> = ({
           data-testid="exam-radar-card-grid"
           className="grid grid-cols-1 md:grid-cols-2 gap-6"
         >
+          {filteredItems.length === 0 && (
+            <p className="text-sm text-[#EAE5DA]">
+              {lang === 'en' ? 'No listings in this category.' : 'इस श्रेणी में अभी कोई सूचना नहीं है।'}
+            </p>
+          )}
           {filteredItems.map((item) => {
-            const countdown = calculateExamDaysLeft(
-              item.lastDate,
-              new Date(),
-              item.isRolling
-            );
+            const countdown = getExamRadarAvailability(item, now);
+            const service = services.find((candidate) => candidate.id === normalizeServiceId(item.linkedServiceId || item.matchedServiceId || '') && candidate.isActive);
+            const portals = EXAM_RADAR_PORTALS[item.category] || [];
             const docs =
               lang === 'en' ? item.requiredDocsEn : item.requiredDocsHi;
 
@@ -163,7 +165,9 @@ export const ExamRadarSection: React.FC<ExamRadarSectionProps> = ({
                           ? 'bg-red-500/20 border border-red-400/50 text-red-300'
                           : countdown.status === 'open_rolling'
                           ? 'bg-cyan-500/20 border border-cyan-400/50 text-cyan-300'
-                          : 'bg-emerald-500/20 border border-emerald-400/50 text-emerald-300'
+                          : countdown.status === 'active'
+                          ? 'bg-emerald-500/20 border border-emerald-400/50 text-emerald-300'
+                          : 'bg-white/10 border border-white/25 text-[#EAE5DA]'
                       }`}
                     >
                       <Clock className="w-3.5 h-3.5" />
@@ -209,7 +213,7 @@ export const ExamRadarSection: React.FC<ExamRadarSectionProps> = ({
                       </div>
                       <div className="text-emerald-400 font-extrabold mt-0.5 flex items-center">
                         <IndianRupee className="w-3 h-3" />
-                        <span>{item.feeInr}</span>
+                        <span>{service?.priceInr ?? item.feeInr}</span>
                       </div>
                     </div>
                   </div>
@@ -238,20 +242,41 @@ export const ExamRadarSection: React.FC<ExamRadarSectionProps> = ({
                   </div>
                 </div>
 
-                {/* Book Slot Now CTA */}
-                <button
-                  type="button"
-                  data-testid={`exam-radar-book-${item.id}`}
-                  onClick={() => handleBookExamSlot(item)}
-                  className="w-full min-h-[46px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#FF5C35] via-[#E54922] to-[#C83713] hover:from-[#FF6B47] hover:to-[#FF5C35] text-white font-bold text-xs sm:text-sm shadow-[0_6px_20px_rgba(255,92,53,0.35)] transition-all flex items-center justify-center gap-2"
-                >
-                  <span>
-                    {lang === 'en'
-                      ? `Book Slot Now (₹${item.feeInr}) →`
-                      : `अभी स्लॉट बुक करें (₹${item.feeInr}) →`}
-                  </span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-[#FFB547]">
+                    {countdown.officialNoticeUrl && (
+                      <a href={countdown.officialNoticeUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4">
+                        {lang === 'en' ? 'Official notice' : 'आधिकारिक सूचना'}
+                        <ExternalLink className="size-3" />
+                      </a>
+                    )}
+                    {portals.map(({ name, url }) => (
+                      <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4">
+                        {name}<ExternalLink className="size-3" />
+                      </a>
+                    ))}
+                  </div>
+                  {countdown.canBook && item.verifiedOn && (
+                    <p className="text-xs text-[#EAE5DA]">
+                      {lang === 'en' ? 'Notice checked on' : 'सूचना जाँच की तारीख'} {item.verifiedOn}
+                    </p>
+                  )}
+                  {countdown.canBook && service && (
+                    <button
+                      type="button"
+                      data-testid={`exam-radar-book-${item.id}`}
+                      onClick={() => {
+                        const currentTime = new Date();
+                        if (getExamRadarAvailability(item, currentTime).canBook) onBookSlot(service);
+                        else setNow(currentTime);
+                      }}
+                      className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#BB3A20] px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#A3311A] sm:text-sm"
+                    >
+                      {lang === 'en' ? `Request form assistance (₹${service.priceInr})` : `फॉर्म सहायता लें (₹${service.priceInr})`}
+                      <ArrowRight className="size-4" />
+                    </button>
+                  )}
+                </div>
               </article>
             );
           })}

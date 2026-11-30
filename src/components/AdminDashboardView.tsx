@@ -20,6 +20,8 @@ import {
   EXAM_RADAR_CATEGORY_PILLS,
   ExamRadarCategoryKey,
   ExamRadarItemConfig,
+  getOfficialExamUrl,
+  normalizeServiceId,
   INITIAL_EXAM_RADAR_ITEMS,
   ORDER_WORKFLOW_STEPS,
   AllowedDocFormat,
@@ -140,7 +142,7 @@ interface AdminDashboardViewProps {
   ) => Promise<void>;
   onAdminDeleteContactMessage: (messageId: string) => Promise<void>;
   examRadarItems?: ExamRadarItemConfig[];
-  onSaveExamRadarItems?: (items: ExamRadarItemConfig[]) => void;
+  onSaveExamRadarItems?: (items: ExamRadarItemConfig[]) => Promise<void>;
 }
 
 const SERVICES_PER_PAGE = 6;
@@ -974,14 +976,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     'बिहार सरकार पोर्टल'
   );
   const [radarCategory, setRadarCategory] =
-    React.useState<Exclude<ExamRadarCategoryKey, 'all'>>('job_exam');
+    React.useState<Exclude<ExamRadarCategoryKey, 'all'>>('recruitment');
   const [radarStartDate, setRadarStartDate] =
-    React.useState<string>('2026-10-01');
+    React.useState<string>('');
   const [radarLastDate, setRadarLastDate] =
-    React.useState<string>('2026-12-15');
-  const [radarFeeInr, setRadarFeeInr] = React.useState<number>(80);
+    React.useState<string>('');
   const [radarServiceId, setRadarServiceId] = React.useState<string>(
-    services[0]?.id || 'srv-job-exam-form'
+    services.find((service) => service.isActive)?.id || ''
   );
   const [radarDocsInput, setRadarDocsInput] = React.useState<string>(
     'Aadhaar Card, 10th/12th Marksheet, Passport Photo & Signature'
@@ -989,9 +990,34 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [radarBadgeEn, setRadarBadgeEn] =
     React.useState<string>('LIVE PORTAL OPEN');
 
-  const handleSaveRadarItemForm = (e: React.FormEvent) => {
+  const [radarNoticeUrl, setRadarNoticeUrl] = React.useState('');
+  const [radarVerified, setRadarVerified] = React.useState(false);
+  const [radarRolling, setRadarRolling] = React.useState(false);
+  const [radarSaving, setRadarSaving] = React.useState(false);
+
+  const handleSaveRadarItemForm = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!radarTitleEn.trim()) return;
+    if (!radarTitleEn.trim() || !onSaveExamRadarItems || radarSaving) return;
+    const officialNoticeUrl = getOfficialExamUrl(radarNoticeUrl);
+    if ((radarNoticeUrl.trim() && !officialNoticeUrl) || ((radarVerified || radarRolling) && !officialNoticeUrl)) {
+      setStatusMessage({ type: 'error', text: lang === 'en'
+        ? 'Enter a valid HTTPS link to the official notice before verifying dates.'
+        : 'तारीखों की पुष्टि करने से पहले आधिकारिक सूचना का सही HTTPS लिंक दें।' });
+      return;
+    }
+    if (!radarRolling && (!radarStartDate || !radarLastDate || radarLastDate < radarStartDate)) {
+      setStatusMessage({ type: 'error', text: lang === 'en'
+        ? 'Enter a start date and a deadline on or after it.'
+        : 'प्रारंभ तिथि और उसी दिन या उसके बाद की अंतिम तिथि दें।' });
+      return;
+    }
+    const linkedService = services.find((service) => service.id === radarServiceId && service.isActive);
+    if (!linkedService) {
+      setStatusMessage({ type: 'error', text: lang === 'en'
+        ? 'Select an active service for this listing.'
+        : 'इस सूचना के लिए एक सक्रिय सेवा चुनें।' });
+      return;
+    }
     const docsEn = radarDocsInput
       .split(',')
       .map((d) => d.trim())
@@ -1011,35 +1037,46 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       titleHi: sanitizeString(radarTitleHi || radarTitleEn, 120),
       authorityEn: sanitizeString(radarAuthorityEn, 100),
       authorityHi: sanitizeString(radarAuthorityHi || radarAuthorityEn, 100),
-      startDate: radarStartDate || '2026-10-01',
-      lastDate: radarLastDate || '2026-12-15',
+      startDate: radarStartDate,
+      lastDate: radarLastDate,
       requiredDocsEn: docsEn.length > 0 ? docsEn : ['Aadhaar Card', 'Photo'],
       requiredDocsHi: docsEn.length > 0 ? docsEn : ['आधार कार्ड', 'फोटो'],
-      feeInr: Math.max(0, Number(radarFeeInr) || 60),
-      linkedServiceId: radarServiceId || 'srv-govt-job-form',
-      matchedServiceId: radarServiceId || 'srv-govt-job-form',
+      feeInr: linkedService.priceInr,
+      linkedServiceId: linkedService.id,
+      matchedServiceId: linkedService.id,
       badgeEn: sanitizeString(radarBadgeEn || 'LIVE PORTAL', 40),
       badgeHi: sanitizeString(radarBadgeEn || 'लाइव पोर्टल', 40),
       isActive: true,
+      isRolling: radarRolling,
+      ...(officialNoticeUrl && { officialNoticeUrl }),
+      ...(radarVerified && {
+        verifiedOn: new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10),
+      }),
     };
 
     const nextList = radarEditId
       ? examRadarItems.map((it) => (it.id === radarEditId ? newItem : it))
       : [newItem, ...examRadarItems];
 
-    if (onSaveExamRadarItems) {
-      onSaveExamRadarItems(nextList);
+    setRadarSaving(true);
+    try {
+      await onSaveExamRadarItems(nextList);
+      setRadarEditId('');
+      setRadarTitleEn('');
+      setRadarTitleHi('');
+      setRadarNoticeUrl('');
+      setRadarVerified(false);
+      setRadarRolling(false);
+      setStatusMessage({ type: 'success', text: lang === 'en'
+        ? isLiveAdmin ? 'Exam Radar updated for visitors.' : 'Exam Radar saved in this browser preview.'
+        : isLiveAdmin ? 'परीक्षा रडार वेबसाइट पर अपडेट हो गया।' : 'परीक्षा रडार इस ब्राउज़र के पूर्वावलोकन में सहेजा गया।' });
+    } catch {
+      setStatusMessage({ type: 'error', text: lang === 'en'
+        ? 'Could not save the Exam Radar. Please try again.'
+        : 'परीक्षा रडार सहेजा नहीं जा सका। फिर से कोशिश करें।' });
+    } finally {
+      setRadarSaving(false);
     }
-    setRadarEditId('');
-    setRadarTitleEn('');
-    setRadarTitleHi('');
-    setStatusMessage({
-      type: 'success',
-      text:
-        lang === 'en'
-          ? `Saved "${newItem.titleEn}" to Section 01.B Live Exam & Scholarship Radar.`
-          : `"${newItem.titleHi}" को सेक्शन 01.B लाइव परीक्षा रडार में सहेजा गया।`,
-    });
   };
 
   React.useEffect(() => {
@@ -3485,7 +3522,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       id="radar-start-date"
                       type="date"
                       value={radarStartDate}
-                      onChange={(e) => setRadarStartDate(e.target.value)}
+                      onChange={(e) => { setRadarStartDate(e.target.value); setRadarVerified(false); }}
                       className="w-full min-h-[40px] px-3 py-1.5 bg-[#FFFDF9] border border-[#101014] text-xs font-mono-tabular text-[#101014]"
                     />
                   </div>
@@ -3502,24 +3539,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       data-testid="admin-radar-last-date-input"
                       type="date"
                       value={radarLastDate}
-                      onChange={(e) => setRadarLastDate(e.target.value)}
-                      className="w-full min-h-[40px] px-3 py-1.5 bg-[#FFFDF9] border border-[#101014] text-xs font-mono-tabular text-[#101014]"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="radar-fee-input"
-                      className="block font-mono-tabular text-xs font-bold text-[#101014] mb-1"
-                    >
-                      Center Assistance Fee (₹)
-                    </label>
-                    <input
-                      id="radar-fee-input"
-                      data-testid="admin-radar-fee-input"
-                      type="number"
-                      value={radarFeeInr}
-                      onChange={(e) => setRadarFeeInr(Number(e.target.value))}
+                      onChange={(e) => { setRadarLastDate(e.target.value); setRadarVerified(false); }}
                       className="w-full min-h-[40px] px-3 py-1.5 bg-[#FFFDF9] border border-[#101014] text-xs font-mono-tabular text-[#101014]"
                     />
                   </div>
@@ -3529,7 +3549,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       htmlFor="radar-service-link"
                       className="block font-mono-tabular text-xs font-bold text-[#101014] mb-1"
                     >
-                      Pre-Selected Order Service
+                      Order service and center fee
                     </label>
                     <select
                       id="radar-service-link"
@@ -3537,13 +3557,33 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       onChange={(e) => setRadarServiceId(e.target.value)}
                       className="w-full min-h-[40px] px-3 py-1.5 bg-[#FFFDF9] border border-[#101014] text-xs text-[#101014]"
                     >
-                      {services.map((s) => (
+                      <option value="">{lang === 'en' ? 'Choose an active service' : 'सक्रिय सेवा चुनें'}</option>
+                      {services.filter((service) => service.isActive).map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.titleEn} (₹{s.priceInr})
                         </option>
                       ))}
                     </select>
                   </div>
+                </div>
+
+                <div className="space-y-3">
+                  <div>
+                    <label htmlFor="radar-notice-url" className="mb-1 block text-xs font-bold">
+                      {lang === 'en' ? 'Official notice URL' : 'आधिकारिक सूचना का लिंक'}
+                    </label>
+                    <input id="radar-notice-url" type="url" value={radarNoticeUrl}
+                      onChange={(event) => { setRadarNoticeUrl(event.target.value); setRadarVerified(false); }}
+                      className="min-h-[40px] w-full border border-[#101014] bg-[#FFFDF9] px-3 text-sm" />
+                  </div>
+                  <label className="flex min-h-[35px] items-center gap-2 text-xs font-semibold">
+                    <input type="checkbox" checked={radarVerified} onChange={(event) => setRadarVerified(event.target.checked)} />
+                    {lang === 'en' ? 'I checked these dates against the official notice.' : 'मैंने इन तारीखों को आधिकारिक सूचना से जाँचा है।'}
+                  </label>
+                  <label className="flex min-h-[35px] items-center gap-2 text-xs font-semibold">
+                    <input type="checkbox" checked={radarRolling} onChange={(event) => setRadarRolling(event.target.checked)} />
+                    {lang === 'en' ? 'Applications are open year-round.' : 'आवेदन पूरे साल खुले हैं।'}
+                  </label>
                 </div>
 
                 <div>
@@ -3565,6 +3605,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 <button
                   type="submit"
                   data-testid="admin-save-radar-item-btn"
+                  disabled={radarSaving}
                   className="min-h-[42px] px-5 py-2 bg-[#FF5C35] hover:bg-[#E04823] text-white text-xs font-bold transition-colors flex items-center gap-2"
                 >
                   <Plus className="w-4 h-4" />
@@ -3624,8 +3665,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                               setRadarCategory(item.category);
                               setRadarStartDate(item.startDate);
                               setRadarLastDate(item.lastDate);
-                              setRadarFeeInr(item.feeInr);
-                              setRadarServiceId(item.linkedServiceId || item.matchedServiceId || 'srv-govt-job-form');
+                              setRadarNoticeUrl(item.officialNoticeUrl || '');
+                              setRadarVerified(false);
+                              setRadarRolling(Boolean(item.isRolling));
+                              setRadarServiceId(normalizeServiceId(item.linkedServiceId || item.matchedServiceId || ''));
                               setRadarDocsInput(item.requiredDocsEn.join(', '));
                               setRadarBadgeEn(item.badgeEn || item.portalBadgeEn);
                             }}
@@ -3635,11 +3678,19 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
-                              if (!onSaveExamRadarItems) return;
-                              onSaveExamRadarItems(
-                                examRadarItems.filter((x) => x.id !== item.id)
-                              );
+                            disabled={radarSaving}
+                            onClick={async () => {
+                              if (!onSaveExamRadarItems || radarSaving) return;
+                              setRadarSaving(true);
+                              try {
+                                await onSaveExamRadarItems(examRadarItems.filter((entry) => entry.id !== item.id));
+                              } catch {
+                                setStatusMessage({ type: 'error', text: lang === 'en'
+                                  ? 'Could not remove this listing.'
+                                  : 'यह सूचना हटाई नहीं जा सकी।' });
+                              } finally {
+                                setRadarSaving(false);
+                              }
                             }}
                             className="px-2.5 py-1 bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-bold"
                           >

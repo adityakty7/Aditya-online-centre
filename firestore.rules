@@ -207,7 +207,8 @@ service cloud.firestore {
         'customerLocation', 'serviceId', 'serviceTitleEn', 'serviceTitleHi', 'serviceCategory',
         'priceInr', 'estimatedCompletion', 'formResponsesSummary', 'customerNotes',
         'status', 'paymentStatus', 'paymentUtr', 'adminNote', 'missingInfoRequest',
-        'customerInfoReply', 'uploadedFileCount', 'hasDeliverable', 'createdAt', 'updatedAt'
+        'customerInfoReply', 'uploadedFileCount', 'hasDeliverable', 'createdAt', 'updatedAt',
+        'voiceNoteDataUrl', 'paymentMode'
       ]) &&
       data.orderNumber is string && data.orderNumber == orderId &&
       data.orderNumber.size() >= 4 && data.orderNumber.size() <= 40 && data.orderNumber.matches('^[a-zA-Z0-9_\\-]+$') &&
@@ -232,6 +233,14 @@ service cloud.firestore {
       data.customerInfoReply is string && data.customerInfoReply.size() <= 1000 &&
       data.uploadedFileCount is number && data.uploadedFileCount >= 0 && data.uploadedFileCount <= 20 &&
       data.hasDeliverable is bool &&
+      (!('paymentMode' in data) || (
+        data.paymentMode is string && data.paymentMode.size() <= 80
+      )) &&
+      (!('voiceNoteDataUrl' in data) || (
+        data.voiceNoteDataUrl is string &&
+        data.voiceNoteDataUrl.size() <= 700000 &&
+        data.voiceNoteDataUrl.matches('^data:audio/(webm|ogg|mp4|mpeg|aac|wav);base64,[A-Za-z0-9+/=]+$')
+      )) &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
     }
@@ -396,12 +405,19 @@ service cloud.firestore {
 
     // 4. Center & UPI Payment Settings
     match /settings/{settingId} {
-      allow get: if settingId == 'payment_config';
+      allow get: if settingId == 'payment_config' || settingId == 'exam_radar';
       allow list: if isBootstrappedAdmin();
       allow create, update: if isAdmin() &&
-        settingId == 'payment_config' &&
-        isValidCenterSettings(incoming()) &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time &&
+        (
+          (settingId == 'payment_config' && isValidCenterSettings(incoming())) ||
+          (
+            settingId == 'exam_radar' &&
+            incoming().keys().hasOnly(['itemsJson', 'updatedAt']) &&
+            incoming().itemsJson is string &&
+            incoming().itemsJson.size() <= 100000
+          )
+        );
       allow delete: if false;
     }
 
@@ -494,6 +510,11 @@ service cloud.firestore {
         );
       allow delete: if false;
 
+      // Use the final parent state so a new order and its children can commit together.
+      function orderAfterWrite() {
+        return getAfter(/databases/$(database)/documents/orders/$(orderId)).data;
+      }
+
       // 6. Order Files Subcollection (Master Gate)
       match /files/{fileId} {
         allow get: if isValidId(orderId) && isValidId(fileId) && (
@@ -513,7 +534,7 @@ service cloud.firestore {
           isValidId(fileId) &&
           isValidOrderFile(incoming(), orderId, fileId) &&
           incoming().createdAt == request.time &&
-          exists(/databases/$(database)/documents/orders/$(orderId)) &&
+          existsAfter(/databases/$(database)/documents/orders/$(orderId)) &&
           (
             (
               isAdmin() &&
@@ -523,9 +544,9 @@ service cloud.firestore {
               incoming().customerId == request.auth.uid &&
               incoming().uploadedByRole == 'customer' &&
               (incoming().fileCategory == 'customer_document' || incoming().fileCategory == 'payment_receipt') &&
-              get(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid &&
-              get(/databases/$(database)/documents/orders/$(orderId)).data.status != 'Delivered' &&
-              get(/databases/$(database)/documents/orders/$(orderId)).data.status != 'Cancelled'
+              orderAfterWrite().customerId == request.auth.uid &&
+              orderAfterWrite().status != 'Delivered' &&
+              orderAfterWrite().status != 'Cancelled'
             )
           );
         allow update, delete: if false;
@@ -550,13 +571,13 @@ service cloud.firestore {
           isValidId(historyId) &&
           isValidOrderStatusEvent(incoming(), orderId, historyId) &&
           incoming().createdAt == request.time &&
-          exists(/databases/$(database)/documents/orders/$(orderId)) &&
+          existsAfter(/databases/$(database)/documents/orders/$(orderId)) &&
           (
             (isAdmin() && incoming().actorRole == 'admin') ||
             (
               incoming().customerId == request.auth.uid &&
               incoming().actorRole == 'customer' &&
-              get(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid
+              orderAfterWrite().customerId == request.auth.uid
             )
           );
         allow update, delete: if false;

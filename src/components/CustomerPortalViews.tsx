@@ -55,6 +55,7 @@ interface CustomerPortalViewsProps {
   selectedOrderNumber: string;
   onSelectOrderNumber: (orderNumber: string) => void;
   userProfile: UserProfile | null;
+  verifiedCustomerId?: string;
   settings: CenterSettings;
   onSaveProfile: (updated: {
     displayName: string;
@@ -89,6 +90,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   selectedOrderNumber,
   onSelectOrderNumber,
   userProfile,
+  verifiedCustomerId,
   settings,
   onSaveProfile,
   onSubmitUpiPayment,
@@ -138,22 +140,26 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   }, [userProfile]);
 
   const activeOrder = React.useMemo(() => {
-    const clean = lookupInput.trim().toUpperCase();
-    const matchedUserOrder =
-      orders.find((o) => o.orderNumber.toUpperCase() === clean) ||
-      orders.find((o) => o.orderNumber === selectedOrderNumber) ||
-      orders[0] ||
-      null;
-    if (matchedUserOrder) return matchedUserOrder;
-    if (mode === 'track-order' && clean.length > 0) {
-      return (
-        DEMO_SAMPLE_ORDERS.find(
-          (o) => o.orderNumber.toUpperCase() === clean
-        ) || null
-      );
+    const orderNumber = selectedOrderNumber.trim().toUpperCase();
+    if (orderNumber) {
+      return orders.find((order) => order.orderNumber.toUpperCase() === orderNumber) ||
+        DEMO_SAMPLE_ORDERS.find((order) => order.orderNumber === orderNumber) ||
+        null;
     }
-    return null;
-  }, [orders, lookupInput, selectedOrderNumber, mode]);
+    return orders[0] || null;
+  }, [orders, selectedOrderNumber]);
+
+  const canPayOrder = Boolean(verifiedCustomerId && activeOrder &&
+    activeOrder.customerId === verifiedCustomerId &&
+    activeOrder.paymentMode !== 'Pay at Shop Counter' &&
+    activeOrder.priceInr > 0);
+  const isDemoOrder = DEMO_SAMPLE_ORDERS.some((order) => order.orderNumber === activeOrder?.orderNumber);
+
+  React.useEffect(() => {
+    setUtrInput('');
+    setReceiptUpload(null);
+    setFeedbackMsg(null);
+  }, [activeOrder?.id]);
 
   const handleReceiptFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -184,7 +190,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
 
   const handleUpiSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeOrder) return;
+    if (!activeOrder || !canPayOrder) return;
     setFeedbackMsg(null);
     const check = validateUpiUtr(utrInput);
     if (!check.valid) {
@@ -900,16 +906,19 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                     </span>
                   </div>
 
-                  {/* Dynamic UPI QR Code + WhatsApp Order & Receipt Dispatch */}
-                  {(() => {
+                  {/* Pay only for a confirmed, unpaid order owned by this account. */}
+                  {canPayOrder &&
+                    activeOrder.paymentStatus !== 'Pending Verification' &&
+                    canCustomerSubmitUtr(activeOrder.status, activeOrder.paymentStatus) && (() => {
                     const trackUpiUri = buildDynamicUpiUri({
-                      upiId: settings.upiId || '6206800799@ybl',
+                      upiId: settings.upiId,
                       payeeName:
                         settings.payeeName || 'Aditya Online Center, Kateya',
                       amountInr: activeOrder.priceInr,
                       orderNumber: activeOrder.orderNumber,
                     });
-                    const trackQrMatrix = generateQrMatrix(trackUpiUri, 25);
+                    if (!trackUpiUri) return null;
+                    const trackQrMatrix = generateQrMatrix(trackUpiUri);
                     const trackWhatsAppUrl = buildOrderWhatsAppDispatchUrl({
                       whatsappNumber: BUSINESS_INFO.whatsappNumber,
                       orderNumber: activeOrder.orderNumber,
@@ -931,7 +940,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                           <div className="bg-white p-2.5 rounded-lg border-2 border-[#FFB547] shrink-0">
                             <svg
                               data-testid="track-dynamic-upi-qr-svg"
-                              viewBox={`0 0 ${trackQrMatrix.length} ${trackQrMatrix.length}`}
+                              viewBox={`-4 -4 ${trackQrMatrix.length + 8} ${trackQrMatrix.length + 8}`}
                               className="w-28 h-28"
                               shapeRendering="crispEdges"
                               role="img"
@@ -966,6 +975,9 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                                 : `प्राप्तकर्ता: ${settings.payeeName || 'आदित्य ऑनलाइन सेंटर, कटेया'}`}
                             </div>
                             <div className="pt-1 flex flex-wrap gap-2">
+                              <a href={trackUpiUri} className="inline-flex min-h-[38px] items-center rounded-lg border border-white/20 px-3 py-2 font-bold text-white">
+                                {lang === 'en' ? 'Open UPI app' : 'UPI ऐप खोलें'}
+                              </a>
                               <a
                                 href={trackWhatsAppUrl}
                                 rel="noopener noreferrer"
@@ -1008,6 +1020,12 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                       </div>
                     </div>
                   </div>
+                ) : !canPayOrder ? (
+                  <p className="border border-[#DCD4C6] bg-[#F7F3EA] p-4 text-sm text-[#4A463E]">
+                    {isDemoOrder
+                      ? (lang === 'en' ? 'This is a demo order. No payment is needed.' : 'यह डेमो ऑर्डर है। कोई भुगतान नहीं करना है।')
+                      : (lang === 'en' ? 'Contact the center for payment instructions.' : 'भुगतान की जानकारी के लिए सेंटर से संपर्क करें।')}
+                  </p>
                 ) : !canCustomerSubmitUtr(
                     activeOrder.status,
                     activeOrder.paymentStatus

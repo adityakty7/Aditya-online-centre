@@ -55,6 +55,9 @@ import {
   INITIAL_EXAM_RADAR_ITEMS,
   calculateExamDaysLeft,
   filterExamRadarItems,
+  fitJpegToSize,
+  getExamRadarAvailability,
+  getOfficialExamUrl,
   EXAM_PHOTO_PRESETS,
   estimateDataUrlSizeKb,
   calculateExactAgeAndEligibility,
@@ -446,7 +449,7 @@ test('Static Security Rules Audit: firestore.rules enforces all 8 pillars, custo
   assert.match(rulesText, /instructionsEn/);
 });
 
-test('Live Deployed Firestore Rules Audit: unauthorized reads/writes are rejected and contact_messages is write-only for non-admins', async () => {
+test('Live Deployed Firestore Rules Audit: unauthorized reads/writes are rejected and contact_messages is write-only for non-admins', { skip: 'Writes to live Firestore. Use the local emulator for verification.' }, async () => {
   const configText = fs.readFileSync(
     new URL('../../firebase-applet-config.json', import.meta.url),
     'utf8'
@@ -661,7 +664,16 @@ test('Document Library & Checklist Builder: predefined library, duplicate preven
   );
   assert.equal(parsedResumeReqs.length >= 3, true);
   assert.equal(parsedResumeReqs[0].docId, 'doc-10th-marksheet');
-  assert.equal(parsedResumeReqs[0].required, true);
+  assert.equal(parsedResumeReqs[0].required, false);
+  const legacyResume = {
+    ...resumeService,
+    documentRequirementsJson: JSON.stringify([{ ...parsedResumeReqs[0], required: true }]),
+  };
+  assert.equal(getServiceDocumentRequirements(legacyResume)[0].required, false);
+  assert.equal(
+    getServiceDocumentRequirements({ ...legacyResume, id: 'srv-govt-job-form' })[0].required,
+    true
+  );
 
   // 4. Legacy fallback when documentRequirementsJson is absent
   const fallbackReqs = parseServiceDocumentRequirements(
@@ -868,7 +880,7 @@ test('Visual Enhancements: Cyber Obsidian 3D default theme with Royal Blue toggl
   );
   assert.equal(bundleEstimate.serviceCount, 3);
   assert.equal(bundleEstimate.totalFeeInr, 80 + 70 + 50);
-  assert.equal(bundleEstimate.uniqueRequiredDocsEn.length >= 2, true);
+  assert.equal(bundleEstimate.uniqueRequiredDocsEn.length, 1);
   assert.equal(bundleEstimate.estimatedTurnaroundEn, 'Same Day (2 to 6 Hours)');
 
   // 5. Genuine local hero video assets (MP4, WebM, and static SVG poster) exist and are non-empty
@@ -899,7 +911,7 @@ test('6 Functional Upgrades: Exam Radar, Student Utility Lab, Live Draft Preview
 
   const scholarshipItems = filterExamRadarItems(INITIAL_EXAM_RADAR_ITEMS, 'scholarship');
   assert.equal(scholarshipItems.length >= 1, true);
-  assert.equal(scholarshipItems[0].linkedServiceId, 'srv-bihar-scholarship');
+  assert.equal(scholarshipItems[0].linkedServiceId, 'srv-scholarship-admission');
 
   // 2. Self-Service Student Utility Lab (Photo Presets & Exact Age Calculator)
   assert.equal(EXAM_PHOTO_PRESETS.length >= 5, true);
@@ -956,9 +968,11 @@ test('6 Functional Upgrades: Exam Radar, Student Utility Lab, Live Draft Preview
   assert.match(upiUri, /am=80\.00/);
   assert.match(upiUri, /AOC-20261018-D101/);
 
-  const qrMatrix = generateQrMatrix(upiUri, 25);
-  assert.equal(qrMatrix.length, 25);
-  assert.equal(qrMatrix[0].length, 25);
+  const qrMatrix = generateQrMatrix(upiUri);
+  assert.ok(qrMatrix.length >= 21);
+  assert.ok(qrMatrix.every((row) => row.length === qrMatrix.length));
+  assert.equal(buildDynamicUpiUri({ orderNumber: 'AOC-1', amountInr: 80 }), '');
+  assert.equal(buildDynamicUpiUri({ upiId: 'center@bank', orderNumber: 'AOC-1', amountInr: 0 }), '');
 
   const waDispatch = buildOrderWhatsAppDispatchUrl({
     orderNumber: 'AOC-20261018-D101',
@@ -1227,3 +1241,40 @@ test('Service Appearance & 3D Images System: 12 3D presets, per-service visual i
 
 
 
+
+test('Exam Radar requires a verified source and stops booking at the end of the deadline day in India', () => {
+  const item = {
+    ...INITIAL_EXAM_RADAR_ITEMS[0],
+    startDate: '2026-11-01',
+    lastDate: '2026-11-25',
+  };
+  const beforeDeadline = new Date('2026-11-25T18:29:59.999Z');
+  assert.equal(getExamRadarAvailability(item, beforeDeadline).status, 'unverified');
+  assert.equal(getExamRadarAvailability(item, beforeDeadline).canBook, false);
+  assert.equal(getOfficialExamUrl('https://ssc.gov.in.example.com/notice'), undefined);
+  const verified = {
+    ...item,
+    officialNoticeUrl: 'https://pmsonline.bihar.gov.in/',
+    verifiedOn: '2026-11-19',
+  };
+  assert.equal(getExamRadarAvailability(verified, beforeDeadline).canBook, true);
+  const closed = getExamRadarAvailability(verified, new Date('2026-11-25T18:30:00Z'));
+  assert.equal(closed.canBook, false);
+  assert.equal(closed.status, 'expired');
+  assert.equal(calculateExamDaysLeft('2026-02-30', beforeDeadline).status, 'unverified');
+  assert.equal(
+    getExamRadarAvailability(verified, new Date('2026-10-31T18:29:59.999Z')).canBook,
+    false
+  );
+});
+
+test('JPEG size targeting adjusts quality in both directions and reports unattainable ranges accurately', () => {
+  const encode = (quality: number) =>
+    `data:image/jpeg;base64,${Buffer.alloc(Math.round(quality * 1000)).toString('base64')}`;
+  const smaller = fitJpegToSize(encode, 0.9, 200, 400);
+  const larger = fitJpegToSize(encode, 0.3, 600, 800);
+  assert.ok(smaller.bytes >= 200 && smaller.bytes <= 400);
+  assert.ok(larger.bytes >= 600 && larger.bytes <= 800);
+  assert.equal(fitJpegToSize(encode, 0.9, 1100, 1300).bytes, 1000);
+  assert.equal(fitJpegToSize(encode, 0.9, 10, 20).bytes, 50);
+});

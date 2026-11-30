@@ -1,3 +1,6 @@
+import qrcode from 'qrcode-generator';
+import type { ExamRadarCategory, ExamRadarItem } from '../types';
+
 export const ORDER_WORKFLOW_STEPS = [
   'Submitted',
   'Under Review',
@@ -1133,6 +1136,7 @@ export function parseServiceDocumentRequirements(
 
 export function getServiceDocumentRequirements(
   service: {
+    id?: string;
     documentRequirementsJson?: string;
     requiredDocs?: string;
     requiredDocsEn?: string[];
@@ -1167,12 +1171,28 @@ export function getServiceDocumentRequirements(
         .filter(Boolean);
     }
   }
-  return parseServiceDocumentRequirements(
+  const requirements = parseServiceDocumentRequirements(
     service.documentRequirementsJson,
     fallbackEn,
     fallbackHi,
     libraryItems
   );
+  if (service.id !== 'srv-modern-resume') return requirements;
+
+  // Older published versions of the resume still mark this file as required.
+  return requirements.map((requirement) => (
+    requirement.required && (
+      requirement.docId === 'doc-10th-marksheet' ||
+      requirement.labelEn === '10th Marksheet / Matric Certificate'
+    )
+      ? {
+          ...requirement,
+          required: false,
+          instructionsEn: 'Optional. You can enter your education details in the form.',
+          instructionsHi: 'वैकल्पिक। शैक्षणिक जानकारी फॉर्म में लिख सकते हैं।',
+        }
+      : requirement
+  ));
 }
 
 export function syncLegacyRequiredDocsFromRequirements(
@@ -1593,35 +1613,23 @@ export const CUSTOMER_TESTIMONIALS: CustomerTestimonialItem[] = [
 // UPGRADE 1: LIVE BIHAR EXAM, SCHOLARSHIP & JOB FORM RADAR (SECTION 01.B)
 // ============================================================================
 
-export type ExamRadarCategoryKey =
-  | 'all'
-  | 'scholarship'
-  | 'recruitment'
-  | 'board_admission'
-  | 'rtps_certificate'
-  | 'job_exam';
+export type ExamRadarCategoryKey = 'all' | ExamRadarCategory;
+export type ExamRadarItemConfig = ExamRadarItem;
 
-export interface ExamRadarItemConfig {
-  id: string;
-  category: Exclude<ExamRadarCategoryKey, 'all'>;
-  portalBadgeEn: string;
-  portalBadgeHi: string;
-  titleEn: string;
-  titleHi: string;
-  startDate: string; // YYYY-MM-DD
-  lastDate: string; // YYYY-MM-DD
-  requiredDocsEn: string[];
-  requiredDocsHi: string[];
-  feeInr: number;
-  linkedServiceId: string;
-  isRolling?: boolean;
-  isHot?: boolean;
-  authorityEn?: string;
-  authorityHi?: string;
-  matchedServiceId?: string;
-  badgeEn?: string;
-  badgeHi?: string;
-  isActive?: boolean;
+const LEGACY_SERVICE_IDS = new Map([
+  ['srv-official-letters', 'srv-hindi-english-typing'],
+  ['srv-application-typing', 'srv-hindi-english-typing'],
+  ['srv-pdf-merge-compress', 'srv-pdf-resize-merge'],
+  ['srv-pdf-document-pack', 'srv-pdf-resize-merge'],
+  ['srv-passport-photo-sign', 'srv-pdf-resize-merge'],
+  ['srv-bihar-scholarship', 'srv-scholarship-admission'],
+  ['srv-scholarship-form', 'srv-scholarship-admission'],
+  ['srv-citizen-form', 'srv-citizen-form-support'],
+  ['srv-citizen-cert-form', 'srv-citizen-form-support'],
+]);
+
+export function normalizeServiceId(id: string): string {
+  return LEGACY_SERVICE_IDS.get(id) || id;
 }
 
 export const EXAM_RADAR_CATEGORY_PILLS: Array<{
@@ -1629,7 +1637,7 @@ export const EXAM_RADAR_CATEGORY_PILLS: Array<{
   labelEn: string;
   labelHi: string;
 }> = [
-  { key: 'all', labelEn: 'All Active Portals', labelHi: 'सभी सक्रिय पोर्टल' },
+  { key: 'all', labelEn: 'All Portals', labelHi: 'सभी पोर्टल' },
   {
     key: 'scholarship',
     labelEn: 'Bihar Scholarships',
@@ -1675,7 +1683,7 @@ export const INITIAL_EXAM_RADAR_ITEMS: ExamRadarItemConfig[] = [
       'मार्कशीट और आधार कार्ड',
     ],
     feeInr: 100,
-    linkedServiceId: 'srv-bihar-scholarship',
+    linkedServiceId: 'srv-scholarship-admission',
     isHot: true,
   },
   {
@@ -1725,7 +1733,7 @@ export const INITIAL_EXAM_RADAR_ITEMS: ExamRadarItemConfig[] = [
       'आधार और बैंक पासबुक',
     ],
     feeInr: 100,
-    linkedServiceId: 'srv-bihar-scholarship',
+    linkedServiceId: 'srv-scholarship-admission',
   },
   {
     id: 'radar-rtps-caste-income-domicile',
@@ -1749,63 +1757,123 @@ export const INITIAL_EXAM_RADAR_ITEMS: ExamRadarItemConfig[] = [
       'पासपोर्ट फोटो',
     ],
     feeInr: 60,
-    linkedServiceId: 'srv-citizen-form',
+    linkedServiceId: 'srv-citizen-form-support',
     isRolling: true,
+    officialNoticeUrl: 'https://serviceonline.bihar.gov.in/',
+    verifiedOn: '2026-11-30',
   },
 ];
 
 export interface ExamCountdownResult {
   daysLeft: number;
-  status: 'open_rolling' | 'closing_soon' | 'active' | 'expired';
+  status: 'open_rolling' | 'upcoming' | 'closing_soon' | 'active' | 'expired' | 'unverified';
   badgeEn: string;
   badgeHi: string;
 }
 
+export const EXAM_RADAR_PORTALS: Record<ExamRadarCategory, { name: string; url: string }[]> = {
+  scholarship: [
+    { name: 'Bihar PMS (BC / EBC)', url: 'https://pmsonline.bihar.gov.in/2026-27/pms/pms_online/Default.aspx' },
+    { name: 'Bihar PMS (SC / ST)', url: 'https://scstpmsonline.bihar.gov.in/2026-27/pms/pms_online/StudentDefault.aspx' },
+  ],
+  recruitment: [
+    { name: 'CSBC', url: 'https://csbc.bihar.gov.in/' },
+    { name: 'BSSC', url: 'https://bssc.bihar.gov.in/' },
+    { name: 'SSC', url: 'https://ssc.gov.in/' },
+  ],
+  job_exam: [
+    { name: 'BPSC', url: 'https://bpsc.bihar.gov.in/' },
+    { name: 'SSC', url: 'https://ssc.gov.in/' },
+  ],
+  board_admission: [
+    { name: 'OFSS', url: 'https://www.ofssbihar.net/Higher-Education/' },
+    { name: 'BSEB Exams', url: 'https://exam.biharboardonline.org/' },
+  ],
+  rtps_certificate: [
+    { name: 'Bihar RTPS', url: 'https://serviceonline.bihar.gov.in/' },
+  ],
+};
+
+export function getOfficialExamUrl(input: string): string | undefined {
+  try {
+    const url = new URL(input.trim());
+    const domain = url.hostname;
+    const officialDomain = domain.endsWith('.gov.in') || domain.endsWith('.nic.in') ||
+      domain === 'ofssbihar.net' || domain.endsWith('.ofssbihar.net') ||
+      domain === 'biharboardonline.org' || domain.endsWith('.biharboardonline.org');
+    if (url.protocol === 'https:' && officialDomain && !url.username && !url.password && !url.port) {
+      return url.href;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+function parseIndiaDate(date: string, time: string): number {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return NaN;
+  const midnightUtc = new Date(`${date}T00:00:00.000Z`);
+  if (Number.isNaN(midnightUtc.getTime()) || midnightUtc.toISOString().slice(0, 10) !== date) return NaN;
+  return Date.parse(`${date}T${time}+05:30`);
+}
+
 export function calculateExamDaysLeft(
   lastDateIso: string,
-  nowDate: Date = new Date('2026-10-23T12:00:00Z'),
-  isRolling = false
+  nowDate: Date = new Date(),
+  isRolling = false,
+  startDateIso?: string,
 ): ExamCountdownResult {
+  const now = nowDate.getTime();
+  const start = startDateIso ? parseIndiaDate(startDateIso, '00:00:00.000') : undefined;
+  const end = parseIndiaDate(lastDateIso, '23:59:59.999');
+  if (!Number.isFinite(now) || (start !== undefined && !Number.isFinite(start)) ||
+      (!isRolling && (!Number.isFinite(end) || (start !== undefined && end < start)))) {
+    return { daysLeft: 0, status: 'unverified', badgeEn: 'CHECK OFFICIAL DATES', badgeHi: 'आधिकारिक तारीखें देखें' };
+  }
+  if (start !== undefined && now < start) {
+    return { daysLeft: 0, status: 'upcoming', badgeEn: 'OPENS SOON', badgeHi: 'जल्द खुलेगा' };
+  }
   if (isRolling) {
-    return {
-      daysLeft: 365,
-      status: 'open_rolling',
-      badgeEn: 'OPEN YEAR-ROUND',
-      badgeHi: 'वर्षभर चालू (24×7)',
-    };
+    return { daysLeft: 365, status: 'open_rolling', badgeEn: 'OPEN YEAR-ROUND', badgeHi: 'वर्षभर चालू' };
   }
-  const target = new Date(`${lastDateIso}T23:59:59Z`);
-  if (Number.isNaN(target.getTime())) {
-    return {
-      daysLeft: 15,
-      status: 'active',
-      badgeEn: '15 DAYS LEFT',
-      badgeHi: '15 दिन शेष',
-    };
+  if (now > end) {
+    return { daysLeft: 0, status: 'expired', badgeEn: 'CLOSED', badgeHi: 'बंद' };
   }
-  const diffMs = target.getTime() - nowDate.getTime();
-  const daysLeft = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-  if (daysLeft < 0) {
-    return {
-      daysLeft: 0,
-      status: 'expired',
-      badgeEn: 'DATE EXTENDED / CHECK DESK',
-      badgeHi: 'तिथि विस्तारित / केंद्र से पूछें',
-    };
-  }
+  const daysLeft = Math.ceil((end - now) / 86_400_000);
+  const sameDay = now >= end - 86_399_999;
   if (daysLeft <= 7) {
     return {
       daysLeft,
       status: 'closing_soon',
-      badgeEn: `${daysLeft} DAYS LEFT · URGENT`,
-      badgeHi: `${daysLeft} दिन शेष · शीघ्र करें`,
+      badgeEn: sameDay ? 'CLOSES TODAY' : `${daysLeft} DAYS LEFT`,
+      badgeHi: sameDay ? 'आज अंतिम तारीख' : `${daysLeft} दिन शेष`,
+    };
+  }
+  return { daysLeft, status: 'active', badgeEn: `${daysLeft} DAYS LEFT`, badgeHi: `${daysLeft} दिन शेष` };
+}
+
+export function getExamRadarAvailability(item: ExamRadarItem, now: Date) {
+  const countdown = calculateExamDaysLeft(item.lastDate, now, item.isRolling, item.startDate);
+  const officialNoticeUrl = getOfficialExamUrl(item.officialNoticeUrl || '');
+  const verifiedOn = parseIndiaDate(item.verifiedOn || '', '00:00:00.000');
+  const verified = Boolean(officialNoticeUrl) && Number.isFinite(verifiedOn) && verifiedOn <= now.getTime();
+  if (!verified && countdown.status !== 'expired') {
+    return {
+      status: 'unverified' as const,
+      badgeEn: 'CHECK OFFICIAL DATES',
+      badgeHi: 'आधिकारिक तारीखें देखें',
+      canBook: false,
+      officialNoticeUrl,
     };
   }
   return {
-    daysLeft,
-    status: 'active',
-    badgeEn: `${daysLeft} DAYS LEFT`,
-    badgeHi: `${daysLeft} दिन शेष`,
+    ...countdown,
+    canBook: item.isActive !== false && (
+      countdown.status === 'open_rolling' ||
+      countdown.status === 'active' ||
+      countdown.status === 'closing_soon'
+    ),
+    officialNoticeUrl,
   };
 }
 
@@ -1814,8 +1882,7 @@ export function filterExamRadarItems(
   category: ExamRadarCategoryKey
 ): ExamRadarItemConfig[] {
   if (!Array.isArray(items)) return [];
-  if (category === 'all') return items;
-  return items.filter((item) => item.category === category);
+  return items.filter((item) => item.isActive !== false && (category === 'all' || item.category === category));
 }
 
 // ============================================================================
@@ -1869,8 +1936,8 @@ export const EXAM_PHOTO_PRESETS: ExamPhotoPreset[] = [
     targetMinKb: 20,
     targetMaxKb: 60,
     defaultQuality: 0.85,
-    notesEn: 'Compatible with OFSS, PMS Online, and NSP Scholarship',
-    notesHi: 'OFSS, बिहार पोस्ट-मैट्रिक और NSP छात्रवृत्ति के लिए उपयुक्त',
+    notesEn: 'Sample dimensions for school and scholarship forms.',
+    notesHi: 'स्कूल और छात्रवृत्ति फॉर्म के लिए उदाहरण माप।'
   },
   {
     id: 'pan-photo',
@@ -1881,7 +1948,7 @@ export const EXAM_PHOTO_PRESETS: ExamPhotoPreset[] = [
     targetMinKb: 20,
     targetMaxKb: 40,
     defaultQuality: 0.84,
-    notesEn: '213×213 square 300 DPI specification for PAN portals',
+    notesEn: 'Square 213×213 px sample for PAN forms.',
     notesHi: 'पैन कार्ड पोर्टल के लिए 213×213 वर्गाकार माप',
   },
   {
@@ -1910,13 +1977,50 @@ export const EXAM_PHOTO_PRESETS: ExamPhotoPreset[] = [
   },
 ];
 
+export function measureDataUrlBytes(dataUrl: string): number {
+  const commaIndex = dataUrl.indexOf(',');
+  if (commaIndex < 0) return 0;
+  const base64 = dataUrl.slice(commaIndex + 1);
+  const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
+  return Math.max(0, Math.floor(base64.length * 3 / 4) - padding);
+}
+
 export function estimateDataUrlSizeKb(dataUrl: string): number {
-  if (!dataUrl || typeof dataUrl !== 'string') return 0;
-  const commaIdx = dataUrl.indexOf(',');
-  const base64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
-  const padding = (base64.match(/=+$/) || [''])[0].length;
-  const byteLength = Math.max(0, Math.floor((base64.length * 3) / 4) - padding);
-  return Math.max(1, Math.round((byteLength / 1024) * 10) / 10);
+  return Math.round(measureDataUrlBytes(dataUrl) / 102.4) / 10;
+}
+
+export function fitJpegToSize(
+  encode: (quality: number) => string,
+  preference: number,
+  minBytes: number,
+  maxBytes: number,
+) {
+  const encodeAt = (quality: number) => {
+    const dataUrl = encode(quality);
+    return { dataUrl, bytes: measureDataUrlBytes(dataUrl) };
+  };
+  const initial = encodeAt(preference);
+  if (initial.bytes >= minBytes && initial.bytes <= maxBytes) return initial;
+
+  // Search between the preferred quality and the relevant encoder limit.
+  let low = initial.bytes > maxBytes ? 0.05 : preference;
+  let high = initial.bytes > maxBytes ? preference : 1;
+  const limit = encodeAt(initial.bytes > maxBytes ? low : high);
+  const distance = (bytes: number) => Math.max(minBytes - bytes, bytes - maxBytes, 0);
+  if (distance(limit.bytes) === 0) return limit;
+  let closest = distance(limit.bytes) < distance(initial.bytes) ? limit : initial;
+  if (limit.bytes < minBytes && initial.bytes < minBytes) return closest;
+  if (limit.bytes > maxBytes && initial.bytes > maxBytes) return closest;
+
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const quality = (low + high) / 2;
+    const candidate = encodeAt(quality);
+    if (candidate.bytes >= minBytes && candidate.bytes <= maxBytes) return candidate;
+    if (distance(candidate.bytes) < distance(closest.bytes)) closest = candidate;
+    if (candidate.bytes < minBytes) low = quality;
+    else high = quality;
+  }
+  return closest;
 }
 
 export interface AgeEligibilityCategoryResult {
@@ -2283,83 +2387,25 @@ export function buildDynamicUpiUri(params: {
   amountInr: number;
   orderNumber: string;
 }): string {
-  const pa = (params.upiId || '6206800799@ybl').trim() || '6206800799@ybl';
-  const pn = (params.payeeName || 'Aditya Online Center Kateya').trim();
-  const am = Math.max(1, Number(params.amountInr) || 50).toFixed(2);
-  const tn = (params.orderNumber || 'AOC-ORDER').trim();
-  return `upi://pay?pa=${encodeURIComponent(pa)}&pn=${encodeURIComponent(
-    pn
-  )}&am=${am}&cu=INR&tn=${encodeURIComponent(tn)}`;
+  const payeeId = params.upiId?.trim() || '';
+  const payeeName = params.payeeName?.trim() || 'Aditya Online Center, Kateya';
+  const orderNumber = params.orderNumber.trim();
+  if (!/^[a-z0-9._-]+@[a-z0-9.-]+$/i.test(payeeId) ||
+      !Number.isFinite(params.amountInr) || params.amountInr <= 0 || !orderNumber) {
+    return '';
+  }
+
+  return `upi://pay?pa=${encodeURIComponent(payeeId)}&pn=${encodeURIComponent(payeeName)}&am=${params.amountInr.toFixed(2)}&cu=INR&tn=${encodeURIComponent(orderNumber)}`;
 }
 
-/**
- * Generates a deterministic 21x21 QR-style matrix with standard 7x7 finder patterns,
- * timing patterns, and payload-derived data modules so the Dynamic UPI QR SVG
- * renders crisply offline without external image dependencies.
- */
-export function generateQrMatrix(payload: string, size = 21): boolean[][] {
-  const grid: boolean[][] = Array.from({ length: size }, () =>
-    Array.from({ length: size }, () => false)
+export function generateQrMatrix(payload: string): boolean[][] {
+  const code = qrcode(0, 'M');
+  code.addData(payload, 'Byte');
+  code.make();
+  const size = code.getModuleCount();
+  return Array.from({ length: size }, (_, row) =>
+    Array.from({ length: size }, (_, column) => code.isDark(row, column))
   );
-  const reserved: boolean[][] = Array.from({ length: size }, () =>
-    Array.from({ length: size }, () => false)
-  );
-
-  const placeFinder = (r0: number, c0: number) => {
-    for (let r = -1; r <= 7; r++) {
-      for (let c = -1; c <= 7; c++) {
-        const rr = r0 + r;
-        const cc = c0 + c;
-        if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
-        reserved[rr][cc] = true;
-        if (r >= 0 && r <= 6 && c >= 0 && c <= 6) {
-          const isBorder = r === 0 || r === 6 || c === 0 || c === 6;
-          const isInner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-          grid[rr][cc] = isBorder || isInner;
-        } else {
-          grid[rr][cc] = false;
-        }
-      }
-    }
-  };
-
-  placeFinder(0, 0);
-  placeFinder(0, size - 7);
-  placeFinder(size - 7, 0);
-
-  // Timing patterns
-  for (let i = 8; i < size - 8; i++) {
-    reserved[6][i] = true;
-    reserved[i][6] = true;
-    grid[6][i] = i % 2 === 0;
-    grid[i][6] = i % 2 === 0;
-  }
-
-  // Deterministic hash stream from payload string
-  let hash = 2166136261;
-  const clean = String(payload || 'upi://pay');
-  const bytes: number[] = [];
-  for (let i = 0; i < clean.length; i++) {
-    const code = clean.charCodeAt(i);
-    hash ^= code;
-    hash = Math.imul(hash, 16777619);
-    bytes.push((hash >>> 0) & 0xff);
-  }
-  if (bytes.length === 0) bytes.push(0xaa);
-
-  let bitIdx = 0;
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      if (reserved[r][c]) continue;
-      const byteVal = bytes[Math.floor(bitIdx / 8) % bytes.length];
-      const shift = bitIdx % 8;
-      const bit = ((byteVal >> shift) ^ ((r * 3 + c * 5) & 1)) & 1;
-      grid[r][c] = bit === 1;
-      bitIdx++;
-    }
-  }
-
-  return grid;
 }
 
 export function buildOrderWhatsAppDispatchUrl(params: {
