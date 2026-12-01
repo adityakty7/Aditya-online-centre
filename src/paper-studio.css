@@ -97,7 +97,6 @@
 .paper-filters input, .paper-filters select { width: 100%; min-height: 46px; border-radius: .4rem; border: 1px solid #b5a18f; padding: .6rem .8rem; background: var(--sheet); color: var(--ink); }
 .paper-service-list { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1.15rem; }
 .paper-service { display: flex; flex-direction: column; overflow: hidden; background: var(--sheet); border: 1px solid var(--rule); border-radius: .6rem; }
-.paper-service-art { width: 100%; height: 9rem; object-fit: cover; object-position: center 36%; }
 .paper-service-body { padding: 1.1rem; display: flex; flex-direction: column; flex: 1; }
 .paper-service-meta, .paper-service-actions, .paper-service-links { display: flex; align-items: center; justify-content: space-between; gap: .65rem; flex-wrap: wrap; }
 .paper-service-meta { color: var(--clay-dark); font-size: .85rem; font-weight: 600; }
@@ -178,3 +177,13 @@
 }
 .paper-shell:not([data-view="admin"]) main :is(button,a)[class*="bg-gradient-to-r"][class*="from-[#FF5C35]"]:hover { background: var(--clay-dark); }
 .paper-shell:not([data-view="admin"]) .editorial-dark-grid .font-mono-tabular { font-family: var(--studio-font); }
+
+.service-artwork { position: relative; overflow: hidden; isolation: isolate; background: #eee0cc; aspect-ratio: 2 / 1; }
+.service-artwork-detail, .service-artwork-preview { border-radius: .6rem; }
+.service-art-cover { width: 100%; height: 100%; object-fit: cover; display: block; }
+.service-art-icon { position: absolute; z-index: 1; left: .8rem; bottom: .65rem; width: 2.85rem; height: 2.85rem; object-fit: contain; border-radius: .65rem; border: 2px solid #fff9ef; background: #fff4e5; box-shadow: 0 2px 7px #241d1845; pointer-events: none; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .service-artwork[data-animation-enabled="true"] img { transition: transform .25s ease-out; }
+  .service-artwork[data-animation-enabled="true"]:hover .service-art-cover { transform: scale(1.035); }
+  .service-artwork[data-animation-enabled="true"]:hover .service-art-icon { transform: perspective(200px) rotateY(-9deg) translateY(-2px); }
+}

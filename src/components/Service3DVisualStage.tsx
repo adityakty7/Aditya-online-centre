@@ -1,4 +1,5 @@
 import React from 'react';
+import { artworkForService } from '../utils/catalogArtwork';
 import {
   DigitalService,
   Language,
@@ -832,6 +833,23 @@ export const Service3DVisualStage: React.FC<Service3DVisualStageProps> = ({
       ? 'service-3d-float-stage'
       : '';
 
+  const artwork = artworkForService(service.id);
+  const icon = artwork && (
+    <img className="service-art-icon" src={artwork + '-icon.webp'} alt="" width={48} height={48} loading="lazy" />
+  );
+  if (artwork && resolvedConfig.visualMode === 'default_3d') {
+    return (
+      <div className={'service-artwork service-artwork-' + variant}
+        data-testid={`service-3d-stage-${service.id}`} data-visual-mode="default_3d"
+        data-animation-enabled={motionAllowed}>
+        <img className="service-art-cover" src={artwork + '-cover.webp'} alt=""
+          loading={variant === 'detail' ? 'eager' : 'lazy'} width={720} height={480}
+          style={{ objectPosition: `${safeFocalX}% ${safeFocalY}%`, scale: safeScale }}/>
+        {icon}
+      </div>
+    );
+  }
+
   return (
     <div
       data-testid={`service-3d-stage-${service.id}`}
@@ -908,6 +926,7 @@ export const Service3DVisualStage: React.FC<Service3DVisualStageProps> = ({
         )}
       </div>
 
+      {icon}
       {/* Subtle Bottom Edge Reflection Line */}
       <div
         aria-hidden="true"

@@ -13,7 +13,7 @@ import {
 import { SERVICE_CATEGORIES } from '../data/initialCatalog';
 import { BUSINESS_INFO } from '../config/businessInfo';
 import { PaperStudioHome, formCategories } from './PaperStudioHome';
-import { getServiceAppearanceConfig } from '../utils/serviceVisuals';
+import { orderCatalogServices } from '../utils/catalogArtwork';
 import {
   BEFORE_AFTER_SHOWCASE_TABS,
   ExamRadarItemConfig,
@@ -722,7 +722,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
   }, [categories]);
 
   const filteredServices = React.useMemo(() => {
-    return activeServices.filter((srv) => {
+    return orderCatalogServices(activeServices).filter((srv) => {
       const matchesCat =
         selectedCategory === 'all' || srv.category === selectedCategory ||
         (selectedCategory === 'online_forms' && formCategories.includes(srv.category));
@@ -1137,11 +1137,9 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
     <div className="paper-service-list">{filteredServices.map(srv => {
       const id = normalizeServiceId(srv.id);
       const draft = id === 'srv-marriage-biodata' || id === 'srv-hindi-english-typing';
-      const sample = id === 'srv-marriage-biodata' ? 'biodata' : srv.category === 'resume_biodata' ? 'resume' : srv.category === 'pdf_tools' ? 'photos' : 'forms';
-      const appearance = getServiceAppearanceConfig(srv);
       const category = categoriesToDisplay.find(c => c.key === srv.category);
       return <article key={srv.id} data-testid={'service-card-' + srv.id} className="paper-service">
-        {appearance.visualMode !== 'default_3d' ? <Service3DVisualStage service={srv} lang={lang} globalDisableAnimation={globalDisable3D} variant="card"/> : <img loading="lazy" className="paper-service-art" src={'/assets/paper-studio/' + sample + '.webp'} alt=""/>}
+        <Service3DVisualStage service={srv} lang={lang} globalDisableAnimation={globalDisable3D} variant="card"/>
         <div className="paper-service-body"><div className="paper-service-meta"><span>{en ? category?.labelEn : category?.labelHi}</span><strong>₹{srv.priceInr}</strong></div>
         <h2>{en ? srv.titleEn : srv.titleHi}</h2><p>{en ? srv.descEn : srv.descHi}</p>
         <div className="paper-service-actions"><button className="paper-btn primary" onClick={() => onStartOrder(srv)}>{en ? 'Start application' : 'आवेदन शुरू करें'}</button><button className="paper-btn" onClick={() => onInspectService(srv)}>{en ? 'Service details' : 'सेवा विवरण'}</button></div>
