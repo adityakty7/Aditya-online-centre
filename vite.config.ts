@@ -70,9 +70,26 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff2}'],
-          navigateFallbackDenylist: [/^\/downloads\/.*/],
+          // Keep the offline document under a separate cache key. All public
+          // homepage URLs then request the current Vercel release when online.
+          navigateFallback: null,
+          manifestTransforms: [async entries => ({
+            manifest: entries.map(entry => entry.url === 'index.html'
+              ? { ...entry, url: 'index.html?offline-shell' }
+              : entry),
+            warnings: [],
+          })],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           runtimeCaching: [
+            {
+              urlPattern: ({ request, url, sameOrigin }) =>
+                sameOrigin && request.mode === 'navigate' &&
+                ['/', '/index.html', '/downloads/paper-studio'].includes(url.pathname),
+              handler: 'NetworkOnly',
+              options: {
+                precacheFallback: { fallbackURL: 'index.html?offline-shell' },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
