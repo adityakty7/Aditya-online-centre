@@ -4,7 +4,7 @@ import {
   EXAM_PHOTO_PRESETS,
   ExamPhotoPreset,
   calculateExactAgeAndEligibility,
-  estimateDataUrlSizeKb,
+  fitJpegToSize,
 } from '../utils/rules';
 import {
   Camera,
@@ -50,8 +50,10 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
   const [sourceLabel, setSourceLabel] = React.useState<string>(
     'Built-In Studio Sample Portrait'
   );
-  const [outputDataUrl, setOutputDataUrl] = React.useState<string>('');
-  const [outputSizeKb, setOutputSizeKb] = React.useState<number>(0);
+  const [output, setOutput] = React.useState<{ dataUrl: string; bytes: number; width: number; height: number } | null>(null);
+  const [photoError, setPhotoError] = React.useState(false);
+  const [customMinKb, setCustomMinKb] = React.useState(15);
+  const [customMaxKb, setCustomMaxKb] = React.useState(100);
 
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -63,13 +65,21 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
     );
   }, [selectedPresetId]);
 
-  React.useEffect(() => {
-    if (selectedPresetId !== 'custom') {
-      setCustomWidth(activePreset.widthPx);
-      setCustomHeight(activePreset.heightPx);
-      setJpegQuality(activePreset.defaultQuality);
-    }
-  }, [selectedPresetId, activePreset]);
+  const customPreset = selectedPresetId === 'custom';
+  const width = customPreset ? customWidth : activePreset.widthPx;
+  const height = customPreset ? customHeight : activePreset.heightPx;
+  const minKb = customPreset ? customMinKb : activePreset.targetMinKb;
+  const maxKb = customPreset ? customMaxKb : activePreset.targetMaxKb;
+  const sizeRangeValid = minKb > 0 && maxKb >= minKb;
+  const outputSizeKb = output ? (output.bytes / 1024).toFixed(1) : '0';
+  const outputMatches = Boolean(output &&
+    output.bytes >= minKb * 1024 && output.bytes <= maxKb * 1024);
+
+  const selectPreset = (presetId: string) => {
+    setSelectedPresetId(presetId);
+    const preset = EXAM_PHOTO_PRESETS.find((item) => item.id === presetId);
+    if (preset) setJpegQuality(preset.defaultQuality);
+  };
 
   // Render output onto HTML5 Canvas whenever parameters or source image change
   const renderCanvasOutput = React.useCallback(() => {
@@ -78,8 +88,8 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const w = Math.max(80, Math.min(1200, Number(customWidth) || 200));
-    const h = Math.max(40, Math.min(1200, Number(customHeight) || 230));
+    const w = Math.max(80, Math.min(1200, Math.round(width) || 200));
+    const h = Math.max(40, Math.min(1200, Math.round(height) || 230));
     canvas.width = w;
     canvas.height = h;
 
@@ -194,7 +204,7 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
       ctx.fillText(cleanName.slice(0, 24), w / 2, stripY + stripH * 0.44);
 
       ctx.font = `bold ${fontSizeDate}px JetBrains Mono, monospace`;
-      const cleanDate = (stampDate || '24-10-2026').trim();
+      const cleanDate = (stampDate || 'DD-MM-YYYY').trim();
       ctx.fillText(`DOP: ${cleanDate}`, w / 2, stripY + stripH * 0.82);
     }
 
@@ -203,41 +213,51 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
     ctx.lineWidth = 1;
     ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
 
+    if (!sizeRangeValid) {
+      setOutput(null);
+      return;
+    }
+
     try {
-      const dataUrl = canvas.toDataURL('image/jpeg', jpegQuality);
-      setOutputDataUrl(dataUrl);
-      setOutputSizeKb(estimateDataUrlSizeKb(dataUrl));
+      const jpeg = fitJpegToSize((quality) => {
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        if (!dataUrl.startsWith('data:image/jpeg;base64,')) throw new Error('JPEG encoding failed');
+        return dataUrl;
+      }, jpegQuality, minKb * 1024, maxKb * 1024);
+      setOutput({ ...jpeg, width: w, height: h });
     } catch {
-      // Ignore canvas security errors if any
+      setOutput(null);
     }
   }, [
-    customWidth,
-    customHeight,
-    jpegQuality,
-    addNameDateStamp,
-    stampName,
-    stampDate,
-    sourceImageObj,
-    selectedPresetId,
+    width, height, jpegQuality, minKb, maxKb, sizeRangeValid,
+    addNameDateStamp, stampName, stampDate, sourceImageObj, selectedPresetId,
   ]);
 
   React.useEffect(() => {
-    renderCanvasOutput();
-  }, [renderCanvasOutput]);
+    if (activeTab === 'resizer') renderCanvasOutput();
+  }, [activeTab, renderCanvasOutput]);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        setSourceImageObj(img);
-        setSourceLabel(file.name);
-      };
-      img.src = String(reader.result || '');
+    setPhotoError(false);
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+      setSourceImageObj(image);
+      setSourceLabel(file.name);
+      if (!sourceImageObj) {
+        setStampName('');
+        setStampDate('');
+        setAddNameDateStamp(false);
+      }
     };
-    reader.readAsDataURL(file);
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      setPhotoError(true);
+    };
+    image.src = url;
     e.target.value = '';
   };
 
@@ -251,11 +271,7 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
     return calculateExactAgeAndEligibility(dobInput, cutoffInput);
   }, [dobInput, cutoffInput]);
 
-  const pdfService = React.useMemo(() => {
-    return (
-      services.find((s) => s.id === 'srv-pdf-document-pack') || services[0]
-    );
-  }, [services]);
+  const pdfService = services.find((service) => service.id === 'srv-pdf-resize-merge' && service.isActive);
 
   return (
     <section
@@ -389,6 +405,7 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
                       onClick={() => {
                         setSourceImageObj(null);
                         setSourceLabel('Built-In Studio Sample Portrait');
+                        setPhotoError(false);
                       }}
                       className="min-h-[42px] px-3.5 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/20 text-xs font-semibold text-[#D8D3C8] flex items-center gap-1.5"
                     >
@@ -415,7 +432,7 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
                   id="exam-photo-preset-select"
                   data-testid="exam-photo-preset-select"
                   value={selectedPresetId}
-                  onChange={(e) => setSelectedPresetId(e.target.value)}
+                  onChange={(e) => selectPreset(e.target.value)}
                   className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#10131C] border border-white/25 text-sm text-white font-semibold focus:border-[#FF5C35] focus:outline-none"
                 >
                   {EXAM_PHOTO_PRESETS.map((preset) => (
@@ -426,6 +443,11 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
                 </select>
                 <p className="text-xs text-[#D8D3C8]">
                   {lang === 'en' ? activePreset.notesEn : activePreset.notesHi}
+                </p>
+                <p className="text-xs text-[#D8D3C8]">
+                  {lang === 'en'
+                    ? 'Requirements vary by application. Check the official notice before submitting.'
+                    : 'हर आवेदन की शर्तें अलग हो सकती हैं। जमा करने से पहले आधिकारिक सूचना देखें।'}
                 </p>
               </div>
 
@@ -442,12 +464,10 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
                     id="resizer-width-input"
                     type="number"
                     min={80}
-                    max={1000}
-                    value={customWidth}
-                    onChange={(e) => {
-                      setSelectedPresetId('custom');
-                      setCustomWidth(Number(e.target.value) || 200);
-                    }}
+                    max={1200}
+                    readOnly={!customPreset}
+                    value={width}
+                    onChange={(e) => setCustomWidth(Number(e.target.value))}
                     className="w-full min-h-[42px] px-3 py-1.5 rounded-xl bg-black/50 border border-white/20 text-sm font-mono-tabular text-white"
                   />
                 </div>
@@ -463,12 +483,10 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
                     id="resizer-height-input"
                     type="number"
                     min={40}
-                    max={1000}
-                    value={customHeight}
-                    onChange={(e) => {
-                      setSelectedPresetId('custom');
-                      setCustomHeight(Number(e.target.value) || 230);
-                    }}
+                    max={1200}
+                    readOnly={!customPreset}
+                    value={height}
+                    onChange={(e) => setCustomHeight(Number(e.target.value))}
                     className="w-full min-h-[42px] px-3 py-1.5 rounded-xl bg-black/50 border border-white/20 text-sm font-mono-tabular text-white"
                   />
                 </div>
@@ -478,7 +496,7 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
                     htmlFor="resizer-quality-range"
                     className="block font-mono-tabular text-[11px] uppercase tracking-wider text-[#D8D3C8] mb-1"
                   >
-                    {lang === 'en' ? 'KB Compression' : 'KB कम्प्रेशन'}:{' '}
+                    {lang === 'en' ? 'Preferred JPG quality' : 'पसंदीदा JPG गुणवत्ता'}:{' '}
                     <span className="text-[#FFB547] font-bold">
                       {Math.round(jpegQuality * 100)}%
                     </span>
@@ -495,6 +513,21 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
                   />
                 </div>
               </div>
+
+              {customPreset && (
+                <div className="grid grid-cols-2 gap-4 text-sm text-white">
+                  <label className="space-y-1">
+                    <span>{lang === 'en' ? 'Minimum size (KB)' : 'न्यूनतम आकार (KB)'}</span>
+                    <input type="number" min={1} value={customMinKb} onChange={(e) => setCustomMinKb(Number(e.target.value))}
+                      className="min-h-[42px] w-full rounded-xl border border-white/20 bg-black/50 px-3" />
+                  </label>
+                  <label className="space-y-1">
+                    <span>{lang === 'en' ? 'Maximum size (KB)' : 'अधिकतम आकार (KB)'}</span>
+                    <input type="number" min={1} value={customMaxKb} onChange={(e) => setCustomMaxKb(Number(e.target.value))}
+                      className="min-h-[42px] w-full rounded-xl border border-white/20 bg-black/50 px-3" />
+                  </label>
+                </div>
+              )}
 
               {/* Optional Toggle: Add Name & Date of Photo at Bottom */}
               <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.04] border border-white/15 space-y-4">
@@ -513,8 +546,8 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
                     />
                     <span>
                       {lang === 'en'
-                        ? 'Add Name & Date of Photo at Bottom (SSC / BPSC Rule)'
-                        : 'नीचे नाम और फोटो की तारीख (DOP) जोड़ें (SSC / BPSC नियम)'}
+                        ? 'Add name and photo date'
+                        : 'नीचे नाम और फोटो की तारीख जोड़ें'}
                     </span>
                   </label>
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 font-mono-tabular text-[10px] font-bold text-emerald-300">
@@ -584,9 +617,11 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
                 </span>
                 <span
                   data-testid="resizer-output-kb-badge"
-                  className="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 font-mono-tabular text-xs font-extrabold text-emerald-300"
+                  className={`rounded-full border px-3 py-1 text-xs font-bold ${outputMatches
+                    ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-300'
+                    : 'border-[#FFB547]/50 bg-[#FFB547]/15 text-[#FFB547]'}`}
                 >
-                  ~{outputSizeKb} KB · {customWidth}×{customHeight}px
+                  {output ? `${outputSizeKb} KB · ${output.width}×${output.height}px` : '—'}
                 </span>
               </div>
 
@@ -600,20 +635,33 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
               </div>
 
               <div className="w-full space-y-2.5">
-                <a
-                  href={outputDataUrl || '#'}
-                  download={`AOC_${selectedPresetId}_${customWidth}x${customHeight}.jpg`}
-                  data-testid="download-resized-photo-btn"
-                  className="w-full min-h-[46px] px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(16,185,129,0.35)] transition-all"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>
-                    {lang === 'en'
-                      ? `Download Ready JPG (~${outputSizeKb} KB)`
-                      : `तैयार फोटो डाउनलोड करें (~${outputSizeKb} KB)`}
-                  </span>
-                </a>
+                <div role="status" className="text-xs text-[#EAE5DA]">
+                  {photoError && <p className="mb-2 text-[#FFB547]">
+                    {lang === 'en' ? 'Could not open this image. Try a JPG, PNG or WebP file.' : 'यह फ़ोटो नहीं खुली। JPG, PNG या WebP फ़ाइल आज़माएँ।'}
+                  </p>}
+                  {!sizeRangeValid ? (
+                    <p>{lang === 'en' ? 'Enter a valid minimum and maximum size.' : 'सही न्यूनतम और अधिकतम आकार दें।'}</p>
+                  ) : output && (
+                    <p className={outputMatches ? 'text-emerald-300' : 'text-[#FFB547]'}>
+                      {outputMatches
+                        ? lang === 'en' ? `Within the ${minKb}–${maxKb} KB target.` : `आकार ${minKb}–${maxKb} KB की सीमा में है।`
+                        : lang === 'en' ? `Outside the ${minKb}–${maxKb} KB target. Try another photo or check the portal requirements.` : `आकार ${minKb}–${maxKb} KB की सीमा से बाहर है। दूसरी फ़ोटो आज़माएँ या पोर्टल की शर्तें देखें।`}
+                    </p>
+                  )}
+                </div>
+                {output && (
+                  <a
+                    href={output.dataUrl}
+                    download={`AOC_${selectedPresetId}_${output.width}x${output.height}.jpg`}
+                    data-testid="download-resized-photo-btn"
+                    className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-extrabold text-slate-950 transition-colors hover:bg-emerald-400"
+                  >
+                    <Download className="w-4 h-4" />
+                    {lang === 'en' ? `Download ${sourceImageObj ? 'JPG' : 'sample JPG'} (${outputSizeKb} KB)` : `${sourceImageObj ? 'JPG' : 'सैंपल JPG'} डाउनलोड करें (${outputSizeKb} KB)`}
+                  </a>
+                )}
 
+                {pdfService && (
                 <button
                   type="button"
                   onClick={() => onStartOrder(pdfService)}
@@ -621,11 +669,12 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
                 >
                   <span>
                     {lang === 'en'
-                      ? 'Need Studio Background Removal + PDF Pack? Order @ ₹40'
-                      : 'बैकग्राउंड सुधार व PDF मर्ज पैक ऑर्डर करें (₹40)'}
+                      ? `Order PDF and photo formatting (₹${pdfService.priceInr})`
+                      : `PDF और फोटो फ़ॉर्मेटिंग ऑर्डर करें (₹${pdfService.priceInr})`}
                   </span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
+                )}
               </div>
             </div>
           </div>

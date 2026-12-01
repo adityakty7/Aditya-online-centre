@@ -73,6 +73,7 @@ import {
   validateQuickCustomerSignIn,
   verifyStaffAdminPin,
 } from './utils/rules';
+import { PaperFooter } from './components/PaperFooter';
 import { Navbar } from './components/Navbar';
 import { CatalogViews } from './components/CatalogViews';
 import { OrderFlowViews, PendingUploadItem } from './components/OrderFlowViews';
@@ -1944,7 +1945,8 @@ export default function App() {
   return (
     <div
       data-theme={theme}
-      className={`min-h-screen flex flex-col ${
+      data-view={currentView}
+      className={`paper-shell min-h-screen flex flex-col ${
         theme === 'royal'
           ? 'bg-[#F4F7FB] text-[#0B1528]'
           : 'bg-[#F7F3EA] text-[#101014]'
@@ -1961,8 +1963,9 @@ export default function App() {
       <Navbar
         currentView={currentView}
         onNavigate={(view) => {
+          if (view === 'services') { setSelectedCategory('all'); setSearchQuery(''); }
           setCurrentView(view);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          window.scrollTo({ top: 0, behavior: 'instant' });
         }}
         lang={lang}
         onToggleLang={setLang}
@@ -2003,21 +2006,21 @@ export default function App() {
             onInspectService={(srv) => {
               setSelectedService(srv);
               setCurrentView('service-detail');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              window.scrollTo({ top: 0, behavior: 'instant' });
             }}
             onStartOrder={(srv) => {
               setSelectedService(srv);
               setCurrentView('order-form');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              window.scrollTo({ top: 0, behavior: 'instant' });
             }}
             onNavigate={(v) => {
               setCurrentView(v);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              window.scrollTo({ top: 0, behavior: 'instant' });
             }}
             onQuickTrackOrder={(ordNum) => {
               setSelectedOrderNumber(ordNum);
               setCurrentView('track-order');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              window.scrollTo({ top: 0, behavior: 'instant' });
             }}
             settings={settings}
             categories={categories}
@@ -2041,7 +2044,7 @@ export default function App() {
             onTrackSpecificOrder={(ordNum) => {
               setSelectedOrderNumber(ordNum);
               setCurrentView('track-order');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              window.scrollTo({ top: 0, behavior: 'instant' });
             }}
           />
         )}
@@ -2663,14 +2666,16 @@ export default function App() {
                 key={item.id}
                 type="button"
                 data-testid={`dock-shortcut-${item.id}`}
+                aria-current={isActive ? 'page' : undefined}
                 onClick={() => {
                   if (item.id === 'account' && !fbUser) {
                     setAuthModalOpen(true);
                     return;
                   }
                   if (item.targetView) {
+                    if (item.targetView === 'services') { setSelectedCategory('all'); setSearchQuery(''); }
                     setCurrentView(item.targetView);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    window.scrollTo({ top: 0, behavior: 'instant' });
                   }
                 }}
                 className={`min-h-[46px] px-0.5 py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9.5px] sm:text-[11px] tracking-tight font-bold transition-all ${
@@ -2691,287 +2696,20 @@ export default function App() {
         </div>
       </nav>
 
-      {/* Professional Multi-Column Enterprise Footer on Charcoal #101014 */}
-      <footer className="bg-[#101014] border-t border-white/10 text-[#B8B2A6] mt-auto pb-28 lg:pb-0">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-14">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 sm:gap-10 pb-10 border-b border-white/10">
-            {/* Col 1: Brand Identity & Location */}
-            <div className="lg:col-span-4 space-y-4">
-              <button
-                type="button"
-                onClick={() => {
-                  setCurrentView('home');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="text-left group focus-visible:outline-2 focus-visible:outline-[#FF5C35] rounded-xl"
-              >
-                <BrandLogo variant="footer" lang={lang} />
-              </button>
-              <p className="text-xs sm:text-sm text-[#B8B2A6] leading-relaxed max-w-sm">
-                {lang === 'en'
-                  ? 'Trusted digital documentation, resume drafting, PDF formatting, and online government & scholarship form assistance for residents across Kateya and Gopalganj.'
-                  : 'कटेया और गोपालगंज के नागरिकों के लिए विश्वसनीय डिजिटल दस्तावेज़, रिज़्यूमे, पीडीएफ सुधार और ऑनलाइन फॉर्म सहायता केंद्र।'}
-              </p>
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#18181F] border border-white/10 text-xs text-[#F7F3EA]">
-                <span className="w-2 h-2 rounded-full bg-[#FFB547]" />
-                <span>
-                  {lang === 'en'
-                    ? `Open: ${BUSINESS_INFO.workingDaysEn}`
-                    : `कार्य दिवस: ${BUSINESS_INFO.workingDaysHi}`}
-                </span>
-              </div>
-            </div>
-
-            {/* Col 2: Quick Navigation */}
-            <div className="lg:col-span-2 space-y-3">
-              <div className="text-xs font-bold uppercase tracking-wider text-[#FFB547]">
-                {lang === 'en' ? 'Navigation' : 'नेविगेशन'}
-              </div>
-              <ul className="space-y-2 text-xs sm:text-sm">
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCurrentView('home');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-[#D6D1C7] hover:text-[#FF5C35] transition-colors"
-                  >
-                    {lang === 'en' ? 'Home' : 'होम पेज'}
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategory('all');
-                      setCurrentView('services');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-[#D6D1C7] hover:text-[#FF5C35] transition-colors"
-                  >
-                    {lang === 'en' ? 'Services Catalog' : 'सभी सेवाएं'}
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCurrentView('track-order');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-[#D6D1C7] hover:text-[#FF5C35] transition-colors"
-                  >
-                    {lang === 'en' ? 'Track Order Status' : 'ऑर्डर ट्रैक करें'}
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCurrentView('dashboard');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-[#D6D1C7] hover:text-[#FF5C35] transition-colors"
-                  >
-                    {lang === 'en' ? 'Customer Dashboard' : 'ग्राहक डैशबोर्ड'}
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCurrentView('contact');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-[#D6D1C7] hover:text-[#FF5C35] transition-colors"
-                  >
-                    {lang === 'en' ? 'Contact & Location' : 'संपर्क और पता'}
-                  </button>
-                </li>
-              </ul>
-            </div>
-
-            {/* Col 3: Service Categories */}
-            <div className="lg:col-span-3 space-y-3">
-              <div className="text-xs font-bold uppercase tracking-wider text-[#FFB547]">
-                {lang === 'en' ? 'Key Digital Services' : 'प्रमुख डिजिटल सेवाएं'}
-              </div>
-              <ul className="space-y-2 text-xs sm:text-sm">
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategory('resume_biodata');
-                      setCurrentView('services');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-[#D6D1C7] hover:text-[#FF5C35] transition-colors text-left"
-                  >
-                    {lang === 'en'
-                      ? 'ATS Resume, CV & Marriage Biodata'
-                      : 'ATS रिज़्यूमे और शादी बायोडाटा'}
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategory('govt_job_assistance');
-                      setCurrentView('services');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-[#D6D1C7] hover:text-[#FF5C35] transition-colors text-left"
-                  >
-                    {lang === 'en'
-                      ? 'Government & Exam Form Assistance'
-                      : 'सरकारी नौकरी और परीक्षा फॉर्म सहायता'}
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategory('scholarship_admission');
-                      setCurrentView('services');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-[#D6D1C7] hover:text-[#FF5C35] transition-colors text-left"
-                  >
-                    {lang === 'en'
-                      ? 'Bihar Scholarship & College Admission'
-                      : 'बिहार छात्रवृत्ति और कॉलेज नामांकन'}
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategory('pdf_tools');
-                      setCurrentView('services');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-[#D6D1C7] hover:text-[#FF5C35] transition-colors text-left"
-                  >
-                    {lang === 'en'
-                      ? 'PDF Merge, Compress & Photo Resize'
-                      : 'पीडीएफ मर्ज, साइज कम करना और फोटो रिसाइज'}
-                  </button>
-                </li>
-              </ul>
-            </div>
-
-            {/* Col 4: Direct Support & Legal */}
-            <div className="lg:col-span-3 space-y-3">
-              <div className="text-xs font-bold uppercase tracking-wider text-[#FFB547]">
-                {lang === 'en' ? 'Help Desk & Legal' : 'सहायता और कानूनी जानकारी'}
-              </div>
-              <div className="space-y-2.5 text-xs sm:text-sm">
-                <a
-                  href={BUSINESS_INFO.whatsappUrl}
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FF5C35] hover:bg-[#E04823] text-white font-bold transition-colors"
-                >
-                  <span>WhatsApp: {BUSINESS_INFO.whatsappNumber}</span>
-                </a>
-                <div className="text-xs text-[#B8B2A6]">
-                  Email:{' '}
-                  <a
-                    href={`mailto:${BUSINESS_INFO.email}`}
-                    className="text-[#F7F3EA] hover:text-[#FFB547] underline underline-offset-2"
-                  >
-                    {BUSINESS_INFO.email}
-                  </a>
-                </div>
-                <div className="pt-2 flex flex-wrap gap-3 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCurrentView('contact');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-[#D6D1C7] hover:text-[#FF5C35] underline underline-offset-4"
-                  >
-                    {lang === 'en' ? 'Contact Us' : 'संपर्क करें'}
-                  </button>
-                  <a
-                    href={BUSINESS_INFO.googleMapsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[#FFB547] hover:text-white underline underline-offset-4 font-bold"
-                  >
-                    {lang === 'en' ? 'Google Maps Directions ↗' : 'गूगल मैप्स रास्ता ↗'}
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCurrentView('privacy');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-[#D6D1C7] hover:text-[#FF5C35] underline underline-offset-4"
-                  >
-                    {lang === 'en' ? 'Privacy Policy' : 'गोपनीयता नीति'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCurrentView('terms');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-[#D6D1C7] hover:text-[#FF5C35] underline underline-offset-4"
-                  >
-                    {lang === 'en' ? 'Terms of Service' : 'सेवा की शर्तें'}
-                  </button>
-                  <a
-                    href="/sitemap.html"
-                    data-testid="footer-sitemap-link"
-                    className="text-[#D6D1C7] hover:text-[#FFB547] underline underline-offset-4"
-                  >
-                    {lang === 'en' ? 'HTML Sitemap' : 'साइटमैप (Sitemap)'}
-                  </a>
-                  <button
-                    type="button"
-                    data-testid="footer-staff-login-btn"
-                    onClick={() => {
-                      if (isAuthorizedAdmin) {
-                        setCurrentView('admin');
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      } else {
-                        setStaffPinInput('');
-                        setStaffPinError(null);
-                        setStaffPinModalOpen(true);
-                      }
-                    }}
-                    className="text-[#8E887E] hover:text-[#FF5C35] underline underline-offset-4 font-mono-tabular text-[11px]"
-                  >
-                    {isAuthorizedAdmin
-                      ? lang === 'en'
-                        ? 'Admin Panel'
-                        : 'एडमिन पैनल'
-                      : lang === 'en'
-                      ? 'Staff Login'
-                      : 'स्टाफ लॉगिन'}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#9E988E]">
-            <div>
-              © {new Date().getFullYear()} {BUSINESS_INFO.businessName} ({BUSINESS_INFO.addressEn}).{' '}
-              {lang === 'en'
-                ? '100% Private & Safe Document Vault · Complete Data Privacy Guarantee.'
-                : '100% सुरक्षित एवं गोपनीय दस्तावेज़ वॉल्ट · पूर्ण डेटा गोपनीयता गारंटी।'}
-            </div>
-            <div className="text-[#6B6459]">
-              {lang === 'en'
-                ? 'Independent citizen assistance center · Not affiliated with any government portal'
-                : 'स्वतंत्र नागरिक डिजिटल सेवा केंद्र'}
-            </div>
-          </div>
-        </div>
-      </footer>
+      <PaperFooter lang={lang} admin={isAuthorizedAdmin} navigate={view => {
+        if (view === 'services') { setSelectedCategory('all'); setSearchQuery(''); }
+        setCurrentView(view);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }} onStaff={() => {
+        if (isAuthorizedAdmin) {
+          setCurrentView('admin');
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        } else {
+          setStaffPinInput('');
+          setStaffPinError(null);
+          setStaffPinModalOpen(true);
+        }
+      }}/>
 
       {/* Floating WhatsApp Quick-Support Widget (6206800799) */}
       <a
