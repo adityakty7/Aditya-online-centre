@@ -24,8 +24,8 @@ export default defineConfig(() => {
           short_name: 'Aditya Online',
           description:
             'Trusted online digital services & cyber cafe for Kateya, Gopalganj, Bihar. Resume, Biodata, PDF tools, Government Form & Scholarship assistance.',
-          theme_color: '#101014',
-          background_color: '#101014',
+          theme_color: '#fbf6ed',
+          background_color: '#fbf6ed',
           display: 'standalone',
           orientation: 'portrait',
           scope: '/',
@@ -69,7 +69,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff2}'],
           navigateFallbackDenylist: [/^\/downloads\/.*/],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           runtimeCaching: [
