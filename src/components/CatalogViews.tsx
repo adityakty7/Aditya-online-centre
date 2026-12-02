@@ -10,7 +10,7 @@ import {
   ServiceCustomField,
   VisualTheme,
 } from '../types';
-import { SERVICE_CATEGORIES } from '../data/initialCatalog';
+import { INITIAL_SERVICES, SERVICE_CATEGORIES } from '../data/initialCatalog';
 import { BUSINESS_INFO } from '../config/businessInfo';
 import { PaperStudioHome, formCategories } from './PaperStudioHome';
 import { orderCatalogServices } from '../utils/catalogArtwork';
@@ -1136,19 +1136,35 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
     {filteredServices.length === 0 && <div className="paper-empty"><p>{en ? 'No services match your search.' : 'इस खोज से कोई सेवा नहीं मिली।'}</p><button className="paper-btn" onClick={() => browse('all')}>{en ? 'Show all services' : 'सभी सेवाएँ देखें'}</button></div>}
     <div className="paper-service-list">{filteredServices.map(srv => {
       const id = normalizeServiceId(srv.id);
+      const original = INITIAL_SERVICES.find(service => service.id === id);
+      const title = en ? srv.titleEn : srv.titleHi;
+      const shortTitle = title === (en ? original?.titleEn : original?.titleHi) ? cardTitles[id]?.[en ? 0 : 1] : undefined;
+      const estimate = en ? srv.estimatedTimeEn : srv.estimatedTimeHi;
       const draft = id === 'srv-marriage-biodata' || id === 'srv-hindi-english-typing';
-      const category = categoriesToDisplay.find(c => c.key === srv.category);
       return <article key={srv.id} data-testid={'service-card-' + srv.id} className="paper-service">
         <Service3DVisualStage service={srv} lang={lang} globalDisableAnimation={globalDisable3D} variant="card"/>
-        <div className="paper-service-body"><div className="paper-service-meta"><span>{en ? category?.labelEn : category?.labelHi}</span><strong>₹{srv.priceInr}</strong></div>
-        <h2>{en ? srv.titleEn : srv.titleHi}</h2><p>{en ? srv.descEn : srv.descHi}</p>
-        <div className="paper-service-actions"><button className="paper-btn primary" onClick={() => onStartOrder(srv)}>{en ? 'Start application' : 'आवेदन शुरू करें'}</button><button className="paper-btn" onClick={() => onInspectService(srv)}>{en ? 'Service details' : 'सेवा विवरण'}</button></div>
+        <div className="paper-service-body">
+          <h2>{shortTitle || title}</h2>
+          <div className="paper-service-meta"><strong>₹{srv.priceInr}</strong>{estimate && <span>{en ? 'Est.' : 'अनुमानित'} {estimate}</span>}</div>
+          <p>{en ? srv.descEn : srv.descHi}</p>
+          <div className="paper-service-actions"><button className="paper-btn primary" onClick={() => onStartOrder(srv)}>{en ? 'Start application' : 'आवेदन शुरू करें'}</button><button className="paper-details-link" onClick={() => onInspectService(srv)}>{en ? 'Service details' : 'सेवा विवरण'}</button></div>
         <div className="paper-service-links"><a href={buildServiceWhatsAppUrl(srv.titleEn)} data-testid={'whatsapp-order-' + srv.id}>WhatsApp</a>
         {draft && <button onClick={() => { setLivePreviewTemplateId(id === 'srv-marriage-biodata' ? 'marriage-biodata' : 'bank-unfreeze'); setLivePreviewOpen(true); }}>{en ? 'Preview a draft' : 'ड्राफ़्ट देखें'}</button>}</div>
         </div></article>;
     })}</div>
     <LiveDraftPreviewModal isOpen={livePreviewOpen} initialTemplateId={livePreviewTemplateId} lang={lang} services={activeServices} onClose={() => setLivePreviewOpen(false)} onOrderService={onStartOrder}/>
   </section>;
+};
+
+const cardTitles: Record<string, [string, string]> = {
+  'srv-govt-job-form': ['Job & exam forms', 'नौकरी और परीक्षा फ़ॉर्म'],
+  'srv-scholarship-admission': ['Scholarship & admission forms', 'छात्रवृत्ति और प्रवेश फ़ॉर्म'],
+  'srv-modern-resume': ['Professional resume', 'नौकरी का रिज़्यूमे'],
+  'srv-marriage-biodata': ['Marriage biodata', 'विवाह बायोडाटा'],
+  'srv-hindi-english-typing': ['Letters & typing', 'आवेदन पत्र और टाइपिंग'],
+  'srv-pdf-resize-merge': ['PDF & photo resizing', 'PDF और फ़ोटो रीसाइज़'],
+  'srv-citizen-form-support': ['Certificate applications', 'प्रमाणपत्र आवेदन'],
+  'srv-aadhaar-pan-update': ['Aadhaar & PAN corrections', 'आधार और पैन सुधार'],
 };
 
 const questions = [

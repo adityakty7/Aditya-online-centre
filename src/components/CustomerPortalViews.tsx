@@ -9,7 +9,6 @@ import {
   UserProfile,
 } from '../types';
 import {
-  ORDER_WORKFLOW_STEPS,
   buildDynamicUpiUri,
   buildOrderWhatsAppDispatchUrl,
   canCustomerCancelOrder,
@@ -45,6 +44,18 @@ import {
   MessageCircle,
   Volume2,
 } from 'lucide-react';
+
+const trackingCopy: Record<ServiceOrder['status'], [string, string, string]> = {
+  'Submitted': ['आवेदन मिला', 'The centre will check your application.', 'केंद्र आपके आवेदन की जाँच करेगा।'],
+  'Under Review': ['जाँच जारी है', 'The centre is checking your documents.', 'केंद्र आपके दस्तावेज़ जाँच रहा है।'],
+  'Awaiting Payment': ['भुगतान की प्रतीक्षा', 'Check the payment details below. If you have paid, submit your reference.', 'नीचे भुगतान विवरण देखें। भुगतान हो चुका है तो उसका रेफ़रेंस भेजें।'],
+  'Payment Verification': ['भुगतान की जाँच', 'The centre will verify your payment reference.', 'केंद्र आपके भुगतान रेफ़रेंस की जाँच करेगा।'],
+  'In Progress': ['काम जारी है', 'The centre is working on your request.', 'केंद्र आपके आवेदन पर काम कर रहा है।'],
+  'Needs Customer Information': ['आपकी जानकारी चाहिए', 'Read the centre’s request below and reply.', 'नीचे केंद्र का संदेश पढ़ें और जवाब दें।'],
+  'Completed': ['काम पूरा हुआ', 'Check the delivery section for your finished files.', 'अपनी तैयार फ़ाइलों के लिए नीचे डिलीवरी सेक्शन देखें।'],
+  'Delivered': ['डिलीवर हो गया', 'You can find the delivered files below.', 'डिलीवर की गई फ़ाइलें नीचे देखें।'],
+  'Cancelled': ['ऑर्डर रद्द है', 'No further action is needed for this order.', 'इस ऑर्डर पर अब कोई कार्रवाई ज़रूरी नहीं है।'],
+};
 
 interface CustomerPortalViewsProps {
   mode: 'track-order' | 'dashboard';
@@ -514,12 +525,6 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   // ============================================================================
   // MODE: TRACK ORDER STATUS, UPI VERIFICATION & DELIVERABLE VAULT
   // ============================================================================
-  const currentStepIndex = activeOrder
-    ? ORDER_WORKFLOW_STEPS.indexOf(
-        activeOrder.status as (typeof ORDER_WORKFLOW_STEPS)[number]
-      )
-    : -1;
-
   const filesForActiveOrder = activeOrder
     ? orderFiles[activeOrder.orderNumber] ||
       orderFiles[activeOrder.id] ||
@@ -740,89 +745,20 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                 </div>
               </div>
 
-              {/* 8-Stage Status Workflow Matrix (Interactive Glowing Stepper) */}
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="font-mono-tabular text-xs font-bold uppercase tracking-[0.16em] text-[#5C5852]">
-                    {lang === 'en'
-                      ? '01. 8-STAGE LIVE WORKFLOW TRACKER (SUBMITTED → DELIVERED)'
-                      : '01. 8-चरणीय लाइव ऑर्डर प्रगति ट्रैक (सबमिटेड → डिलीवर्ड)'}
-                  </div>
-                  <div className="flex items-center gap-3 font-mono-tabular text-[11px]">
-                    <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                      {lang === 'en' ? 'Completed' : 'पूर्ण'}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[#C83713] font-bold">
-                      <span className="w-2 h-2 rounded-full bg-[#FF5C35] animate-ping" />
-                      {lang === 'en' ? 'Active Stage' : 'वर्तमान चरण'}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[#6B6459]">
-                      <span className="w-2 h-2 rounded-full bg-[#D5CEC2]" />
-                      {lang === 'en' ? 'Pending' : 'प्रतीक्षित'}
-                    </span>
-                  </div>
-                </div>
-
-                {activeOrder.status === 'Cancelled' ? (
-                  <div className="p-4 rounded-xl bg-red-50 border border-red-300 text-sm text-red-900 font-bold">
-                    {lang === 'en'
-                      ? 'This order was Cancelled.'
-                      : 'यह ऑर्डर रद्द कर दिया गया है।'}
-                  </div>
-                ) : (
-                  <ol
-                    data-testid="eight-stage-live-tracker"
-                    className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5"
-                  >
-                    {ORDER_WORKFLOW_STEPS.map((stepName, idx) => {
-                      const isCurrent = activeOrder.status === stepName;
-                      const isCompleted =
-                        currentStepIndex > idx ||
-                        activeOrder.status === 'Delivered';
-                      return (
-                        <li
-                          key={stepName}
-                          className={`relative rounded-xl p-3.5 text-xs flex flex-col justify-between gap-2.5 transition-all duration-300 ${
-                            isCurrent
-                              ? 'bg-[#101014] text-[#F7F3EA] font-bold border-2 border-[#FF5C35] ring-4 ring-[#FF5C35]/20 shadow-[0_10px_24px_-6px_rgba(255,92,53,0.45)] -translate-y-0.5'
-                              : isCompleted
-                              ? 'bg-emerald-50/90 text-emerald-950 font-semibold border border-emerald-500/50 shadow-[0_6px_16px_-6px_rgba(16,185,129,0.25)]'
-                              : 'bg-[#F7F3EA]/70 text-[#8E887E] border border-[#DCD4C6]/80 opacity-75'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <span
-                              className={`font-mono-tabular text-[11px] font-bold px-1.5 py-0.5 rounded ${
-                                isCurrent
-                                  ? 'bg-[#FF5C35] text-white'
-                                  : isCompleted
-                                  ? 'bg-emerald-600/15 text-emerald-800'
-                                  : 'bg-[#E5DEC9]/60 text-[#6B6459]'
-                              }`}
-                            >
-                              0{idx + 1}
-                            </span>
-                            {isCompleted ? (
-                              <span className="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-sm">
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                              </span>
-                            ) : isCurrent ? (
-                              <span className="relative flex h-5 w-5 items-center justify-center">
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF5C35] opacity-75" />
-                                <Clock className="relative w-4 h-4 text-[#FFB547]" />
-                              </span>
-                            ) : (
-                              <span className="w-2 h-2 rounded-full bg-[#CFC8BC]" />
-                            )}
-                          </div>
-                          <span className="leading-snug">{stepName}</span>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                )}
-              </div>
+              <section className="tracking-summary">
+                <p>{lang === 'en' ? 'Current status' : 'मौजूदा स्थिति'}</p>
+                <h3>{lang === 'hi' ? trackingCopy[activeOrder.status]?.[0] || activeOrder.status : activeOrder.status}</h3>
+                <strong>{lang === 'en' ? 'Next step' : 'अगला कदम'}</strong>
+                <div>{trackingCopy[activeOrder.status]?.[lang === 'en' ? 1 : 2]}</div>
+              </section>
+              {historyForActiveOrder.length > 0 && <details className="tracking-history">
+                <summary>{lang === 'en' ? 'Order history' : 'ऑर्डर का इतिहास'} ({historyForActiveOrder.length})</summary>
+                <ol>{historyForActiveOrder.map(ev => <li key={ev.historyId}>
+                  <strong>{lang === 'hi' ? trackingCopy[ev.status]?.[0] || ev.status : ev.status}</strong>
+                  <time dateTime={ev.createdAt}>{new Date(ev.createdAt).toLocaleString(lang === 'en' ? 'en-IN' : 'hi-IN', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata'})} IST</time>
+                  <p>{ev.note} ({ev.actorName})</p>
+                </li>)}</ol>
+              </details>}
 
               {/* Action Alert when Status is "Needs Customer Information" */}
               {activeOrder.status === 'Needs Customer Information' && (
@@ -1214,29 +1150,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                   </div>
                 </div>
 
-                {/* Status Audit History Log */}
-                <div className="pt-4 border-t border-[#DCD4C6]">
-                  <h4 className="font-mono-tabular text-xs font-bold uppercase tracking-wider text-[#5C5852] mb-2.5">
-                    {lang === 'en'
-                      ? 'Order Status Audit Trail'
-                      : 'ऑर्डर स्थिति इतिहास'}
-                  </h4>
-                  <ul className="space-y-2 text-xs text-[#4A463E] max-h-40 overflow-y-auto divide-y divide-[#EFE9DC]">
-                    {historyForActiveOrder.map((ev) => (
-                      <li key={ev.historyId} className="py-1.5">
-                        <div className="flex items-center justify-between font-bold text-[#101014]">
-                          <span>{ev.status}</span>
-                          <span className="font-mono-tabular text-[11px] text-[#6B6459]">
-                            {ev.createdAt.slice(0, 16).replace('T', ' ')}
-                          </span>
-                        </div>
-                        <div className="text-[#4A463E] mt-0.5">
-                          {ev.note} ({ev.actorName})
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+
               </div>
             </div>
           </div>
