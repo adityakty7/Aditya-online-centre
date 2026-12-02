@@ -218,3 +218,11 @@
   .paper-home button:active, .paper-service button:active { background-color: #ebdcca; }
   .paper-home .primary:active, .paper-service .primary:active { background: var(--clay-dark); }
 }
+.gov-directory { margin-top: 2rem; }
+.gov-directory > h2 { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 800; }
+.gov-directory > p { margin: .5rem 0 1rem; color: var(--pencil); }
+.gov-form h3 { font-weight: 750; font-size: 1.18rem; }
+.gov-otp { align-self: flex-start; margin: .6rem 0 0; padding: .2rem .65rem; border-radius: .45rem; background: #f2e1cb; color: #6a341f; font-size: .85rem; font-weight: 650; }
+.gov-form p { margin-top: .65rem; }
+.gov-form small { margin-bottom: .8rem; color: var(--clay-dark); }
+.gov-form .paper-details-link { display: inline-flex; align-items: center; }

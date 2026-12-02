@@ -249,7 +249,7 @@ export default function App() {
 
   const [selectedCategory, setSelectedCategory] = React.useState<
     ServiceCategoryKey | 'all'
-  >('all');
+  >(() => new URLSearchParams(window.location.search).get('category') === 'government_forms' ? 'government_forms' : 'all');
   const [searchQuery, setSearchQuery] = React.useState('');
 
   React.useEffect(() => {

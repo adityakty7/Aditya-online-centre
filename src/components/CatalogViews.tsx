@@ -1,4 +1,5 @@
 import React from 'react';
+import { GovernmentForms, matchingForms } from './GovernmentForms';
 import {
   AppView,
   CategoryMeta,
@@ -1121,6 +1122,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
     </PaperStudioHome>;
   }
 
+  const officialForms = matchingForms(selectedCategory, searchQuery);
   const visibleCategories = categoriesToDisplay.filter(c => c.key === 'all' || activeServices.some(s => s.category === c.key));
   return <section id="service-catalog-section" className="paper-catalog paper-wrap" data-motion={globalDisable3D ? 'off' : 'on'}>
     <h1>{en ? 'Browse services' : 'सेवाएँ देखें'}</h1>
@@ -1129,11 +1131,12 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
       <label><span>{en ? 'Category' : 'श्रेणी'}</span><select value={selectedCategory} onChange={e => onSelectCategory(e.target.value)}>
         {!visibleCategories.some(c => c.key === 'all') && <option value="all">{en ? 'All services' : 'सभी सेवाएँ'}</option>}
         {visibleCategories.map(c => <option key={c.key} value={c.key}>{en ? c.labelEn : c.labelHi}</option>)}
+        <option value="government_forms">{en ? 'Government forms & scholarships' : 'सरकारी फ़ॉर्म और छात्रवृत्तियाँ'}</option>
         <option value="online_forms">{en ? 'All online forms' : 'सभी ऑनलाइन फ़ॉर्म'}</option>
       </select></label>
       <button className="paper-btn" aria-pressed={!globalDisable3D} onClick={handleToggleGlobal3D}>{en ? '3D motion' : '3D एनीमेशन'} · {globalDisable3D ? (en ? 'Off' : 'बंद') : (en ? 'On' : 'चालू')}</button>
     </div>
-    {filteredServices.length === 0 && <div className="paper-empty"><p>{en ? 'No services match your search.' : 'इस खोज से कोई सेवा नहीं मिली।'}</p><button className="paper-btn" onClick={() => browse('all')}>{en ? 'Show all services' : 'सभी सेवाएँ देखें'}</button></div>}
+    {filteredServices.length === 0 && !officialForms.length && <div className="paper-empty"><p>{en ? 'No services match your search.' : 'इस खोज से कोई सेवा नहीं मिली।'}</p><button className="paper-btn" onClick={() => browse('all')}>{en ? 'Show all services' : 'सभी सेवाएँ देखें'}</button></div>}
     <div className="paper-service-list">{filteredServices.map(srv => {
       const id = normalizeServiceId(srv.id);
       const original = INITIAL_SERVICES.find(service => service.id === id);
@@ -1152,6 +1155,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
         {draft && <button onClick={() => { setLivePreviewTemplateId(id === 'srv-marriage-biodata' ? 'marriage-biodata' : 'bank-unfreeze'); setLivePreviewOpen(true); }}>{en ? 'Preview a draft' : 'ड्राफ़्ट देखें'}</button>}</div>
         </div></article>;
     })}</div>
+    <GovernmentForms items={officialForms} en={en}/>
     <LiveDraftPreviewModal isOpen={livePreviewOpen} initialTemplateId={livePreviewTemplateId} lang={lang} services={activeServices} onClose={() => setLivePreviewOpen(false)} onOrderService={onStartOrder}/>
   </section>;
 };
