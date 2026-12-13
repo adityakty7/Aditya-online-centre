@@ -17,16 +17,22 @@ export function artworkForService(id: string) {
   return typeof name === 'string' ? '/assets/services/' + name : undefined;
 }
 
-// Move deadline-sensitive applications to the front of the featured slots.
-// Other services keep their original positions, including after filtering.
-const priorityIds = ['srv-govt-job-form', 'srv-scholarship-admission'];
+// Prioritize deadline-driven forms and frequent document services.
+const priorityIds = [
+  'srv-govt-job-form',
+  'srv-scholarship-admission',
+  'srv-citizen-form-support',
+  'srv-modern-resume',
+  'srv-pdf-resize-merge',
+  'srv-marriage-biodata',
+  'srv-aadhaar-pan-update',
+  'srv-hindi-english-typing',
+];
+
 export function orderCatalogServices(services: DigitalService[]) {
-  const featured = services.filter(service => service.featured);
-  const priority = (service: DigitalService) => {
+  function priority(service: DigitalService) {
     const rank = priorityIds.indexOf(normalizeServiceId(service.id));
-    return rank === -1 ? priorityIds.length : rank;
-  };
-  featured.sort((a, b) => priority(a) - priority(b));
-  let index = 0;
-  return services.map(service => service.featured ? featured[index++] : service);
+    return rank === -1 ? priorityIds.length + Number(!service.featured) : rank;
+  }
+  return [...services].sort((a, b) => priority(a) - priority(b));
 }

@@ -7,9 +7,9 @@ import type { AppView, DigitalService, Language } from '../types';
 
 const artwork = '/assets/paper-studio/';
 const categories = [
+  { key: 'online_forms', icon: Laptop, en: 'Online Forms', hi: 'ऑनलाइन फ़ॉर्म', sub: 'Exams, scholarships, certificates', subHi: 'परीक्षा, छात्रवृत्ति और प्रमाणपत्र' },
   { key: 'resume_biodata', icon: BookUser, en: 'Resume & Biodata', hi: 'रिज़्यूमे और बायोडाटा', sub: 'CVs and marriage profiles', subHi: 'नौकरी और विवाह प्रोफ़ाइल' },
   { key: 'pdf_tools', icon: FileImage, en: 'PDF & Photo', hi: 'PDF और फ़ोटो', sub: 'PDF tools and photo sizing', subHi: 'PDF और फ़ोटो रीसाइज़' },
-  { key: 'online_forms', icon: Laptop, en: 'Online Forms', hi: 'ऑनलाइन फ़ॉर्म', sub: 'Exams, scholarships, certificates', subHi: 'परीक्षा, छात्रवृत्ति और प्रमाणपत्र' },
 ];
 export const formCategories = ['govt_job_assistance', 'scholarship_admission', 'other_online_forms'];
 const samples = [
