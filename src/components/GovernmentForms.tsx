@@ -1,3 +1,4 @@
+import { artworkForService } from '../utils/catalogArtwork';
 import { buildServiceWhatsAppUrl } from '../utils/rules';
 
 type Pair = [string, string];
@@ -54,14 +55,21 @@ export function GovernmentForms({ items, en }: { items: Form[]; en: boolean }) {
         <h3 id={`gov-group-${category}`} className="mb-3 text-lg font-bold">{en ? labelEn : labelHi}</h3>
         <div className="paper-service-list">{group.map(f => {
           const ended = rank(f) === 2;
-      return <article key={f.name[0]} className="paper-service paper-service-body gov-form">
-        <h4>{f.name[i]}</h4>
-        {f.otp && <span className="gov-otp">{f.otp === 'required' ? (en ? 'OTP verification' : 'OTP सत्यापन') : (en ? 'OTP may be required' : 'OTP की ज़रूरत हो सकती है')}</span>}
-        <p>{f.summary[i]}</p>
-        {f.deadline && <small>{ended ? (en ? 'Application window ended' : 'आवेदन अवधि समाप्त') : (en ? 'Student application deadline' : 'छात्र आवेदन की अंतिम तिथि')} · {new Date(f.deadline).toLocaleDateString(en ? 'en-IN' : 'hi-IN', {dateStyle:'medium',timeZone:'Asia/Kolkata'})}</small>}
-        <div className="paper-service-actions"><a className="paper-btn primary" href={f.portal} target="_blank" rel="noreferrer">{en ? 'Official portal' : 'आधिकारिक पोर्टल'}</a>
-        {!ended && !f.freeRegistration && <a className="paper-details-link" href={buildServiceWhatsAppUrl(f.name[i])}>{en ? 'Ask the centre' : 'केंद्र से पूछें'}</a>}</div>
-      </article>;
+          const artCategory = category === 'scholarship' ? 'scholarship_admission' :
+            f.portal.includes('eci.gov.in') ? 'voter_id' :
+            f.portal.includes('parivahan.gov.in') ? 'driving_licence_vehicle_rc' : 'bihar_certificates_ration';
+          const art = artworkForService({ id: '', titleEn: f.name[0], category: artCategory });
+          return <article key={f.name[0]} className="paper-service gov-form">
+            <div className="service-artwork"><img className="service-art-cover" src={art.cover} alt="" loading="lazy" width={720} height={480}/></div>
+            <div className="paper-service-body">
+              <h4>{f.name[i]}</h4>
+              {f.otp && <span className="gov-otp">{f.otp === 'required' ? (en ? 'OTP verification' : 'OTP सत्यापन') : (en ? 'OTP may be required' : 'OTP की ज़रूरत हो सकती है')}</span>}
+              <p>{f.summary[i]}</p>
+              {f.deadline && <small>{ended ? (en ? 'Application window ended' : 'आवेदन अवधि समाप्त') : (en ? 'Student application deadline' : 'छात्र आवेदन की अंतिम तिथि')} · {new Date(f.deadline).toLocaleDateString(en ? 'en-IN' : 'hi-IN', {dateStyle:'medium',timeZone:'Asia/Kolkata'})}</small>}
+              <div className="paper-service-actions"><a className="paper-btn primary" href={f.portal} target="_blank" rel="noreferrer">{en ? 'Official portal' : 'आधिकारिक पोर्टल'}</a>
+              {!ended && !f.freeRegistration && <a className="paper-details-link" href={buildServiceWhatsAppUrl(f.name[i])}>{en ? 'Ask the centre' : 'केंद्र से पूछें'}</a>}</div>
+            </div>
+          </article>;
         })}</div>
       </section>;
     })}

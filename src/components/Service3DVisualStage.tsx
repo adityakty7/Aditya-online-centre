@@ -833,16 +833,16 @@ export const Service3DVisualStage: React.FC<Service3DVisualStageProps> = ({
       ? 'service-3d-float-stage'
       : '';
 
-  const artwork = artworkForService(service.id);
-  const icon = artwork && (
-    <img className="service-art-icon" src={artwork + '-icon.webp'} alt="" width={48} height={48} loading="lazy" />
+  const artwork = artworkForService(service);
+  const icon = (
+    <img className="service-art-icon" src={artwork.icon} alt="" width={48} height={48} loading="lazy" />
   );
-  if (artwork && resolvedConfig.visualMode === 'default_3d') {
+  if (resolvedConfig.visualMode === 'default_3d' || (resolvedConfig.visualMode === 'custom_upload' && !showCustomImage && variant !== 'preview')) {
     return (
       <div className={'service-artwork service-artwork-' + variant}
         data-testid={`service-3d-stage-${service.id}`} data-visual-mode="default_3d"
         data-animation-enabled={motionAllowed}>
-        <img className="service-art-cover" src={artwork + '-cover.webp'} alt=""
+        <img className="service-art-cover" src={artwork.cover} alt=""
           loading={variant === 'detail' ? 'eager' : 'lazy'} width={720} height={480}
           style={{ objectPosition: `${safeFocalX}% ${safeFocalY}%`, scale: safeScale }}/>
         {icon}

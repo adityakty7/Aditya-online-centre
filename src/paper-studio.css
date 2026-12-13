@@ -101,7 +101,7 @@
 .paper-service-meta, .paper-service-actions, .paper-service-links { display: flex; align-items: center; justify-content: space-between; gap: .65rem; flex-wrap: wrap; }
 .paper-service-meta { color: var(--clay-dark); font-size: .85rem; font-weight: 600; }
 .paper-service-meta strong { font-size: 1.1rem; }
-.paper-service h2 { font: 800 1.22rem/1.35 var(--studio-font); letter-spacing: -.04em; margin-block: .65rem; }
+.paper-service h3 { font: 800 1.22rem/1.35 var(--studio-font); letter-spacing: -.04em; margin-block: .65rem; }
 .paper-service-body p { color: var(--pencil); line-height: 1.6; margin-bottom: 1.25rem; }
 .paper-service-actions { margin-top: auto; justify-content: start; }
 .paper-service-links { justify-content: start; column-gap: 1.25rem; margin-top: .4rem; }
@@ -226,3 +226,8 @@
 .gov-form p { margin-top: .65rem; }
 .gov-form small { margin-bottom: .8rem; color: var(--clay-dark); }
 .gov-form .paper-details-link { display: inline-flex; align-items: center; }
+
+.paper-service-group { margin-block: 2.1rem; }
+.paper-group-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; border-bottom: 1px solid var(--rule); padding-bottom: .65rem; margin-bottom: 1rem; }
+.paper-group-heading h2 { color: var(--ink); font-size: clamp(1.35rem, 3vw, 1.9rem); font-weight: 800; }
+.paper-group-heading span { color: var(--pencil); font-size: .85rem; }

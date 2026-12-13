@@ -11,7 +11,11 @@ const categories = [
   { key: 'resume_biodata', icon: BookUser, en: 'Resume & Biodata', hi: 'रिज़्यूमे और बायोडाटा', sub: 'CVs and marriage profiles', subHi: 'नौकरी और विवाह प्रोफ़ाइल' },
   { key: 'pdf_tools', icon: FileImage, en: 'PDF & Photo', hi: 'PDF और फ़ोटो', sub: 'PDF tools and photo sizing', subHi: 'PDF और फ़ोटो रीसाइज़' },
 ];
-export const formCategories = ['govt_job_assistance', 'scholarship_admission', 'other_online_forms'];
+export const formCategories = [
+  'govt_job_assistance', 'scholarship_admission', 'other_online_forms', 'bihar_certificates_ration',
+  'voter_id', 'aadhaar', 'pan', 'passport_pcc', 'bihar_land_records', 'driving_licence_vehicle_rc',
+  'digital_documents_epfo', 'pension_health_benefits', 'small_business_public_requests',
+];
 const samples = [
   { image: 'resume', en: 'Professional resume', hi: 'प्रोफ़ेशनल रिज़्यूमे', id: 'srv-modern-resume', category: 'resume_biodata' },
   { image: 'biodata', en: 'Marriage biodata', hi: 'विवाह बायोडाटा', id: 'srv-marriage-biodata', category: 'resume_biodata' },

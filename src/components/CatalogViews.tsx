@@ -14,7 +14,7 @@ import {
 import { INITIAL_SERVICES, SERVICE_CATEGORIES } from '../data/initialCatalog';
 import { BUSINESS_INFO } from '../config/businessInfo';
 import { PaperStudioHome, formCategories } from './PaperStudioHome';
-import { orderCatalogServices } from '../utils/catalogArtwork';
+import { catalogueCategoryPriority, orderCatalogServices } from '../utils/catalogArtwork';
 import {
   BEFORE_AFTER_SHOWCASE_TABS,
   ExamRadarItemConfig,
@@ -721,8 +721,20 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
   );
 
   const categoriesToDisplay = React.useMemo(() => {
-    return categories && categories.length > 0 ? categories : SERVICE_CATEGORIES;
-  }, [categories]);
+    const entries = new Map((categories?.length ? categories : SERVICE_CATEGORIES).map(item => [item.key, item]));
+    for (const service of activeServices) {
+      if (!entries.has(service.category)) {
+        const label = service.category.replaceAll('_', ' ');
+        entries.set(service.category, { key: service.category, labelEn: label, labelHi: label, summaryEn: '', summaryHi: '' });
+      }
+    }
+    const priority = (key: string) => {
+      if (key === 'all') return -1;
+      const rank = catalogueCategoryPriority.indexOf(key);
+      return rank === -1 ? catalogueCategoryPriority.length : rank;
+    };
+    return [...entries.values()].sort((a, b) => priority(a.key) - priority(b.key));
+  }, [categories, activeServices]);
 
   const filteredServices = React.useMemo(() => {
     return orderCatalogServices(activeServices).filter((srv) => {
@@ -1126,6 +1138,12 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
 
   const officialForms = matchingForms(selectedCategory, searchQuery);
   const visibleCategories = categoriesToDisplay.filter(c => c.key === 'all' || activeServices.some(s => s.category === c.key));
+  const groupedServices = new Map<string, DigitalService[]>();
+  for (const service of filteredServices) {
+    const group = groupedServices.get(service.category) ?? [];
+    group.push(service);
+    groupedServices.set(service.category, group);
+  }
   return <section id="service-catalog-section" className="paper-catalog paper-wrap" data-motion={globalDisable3D ? 'off' : 'on'}>
     <h1>{en ? 'Browse services' : 'सेवाएँ देखें'}</h1>
     <div className="paper-filters">
@@ -1139,24 +1157,35 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
       <button className="paper-btn" aria-pressed={!globalDisable3D} onClick={handleToggleGlobal3D}>{en ? '3D motion' : '3D एनीमेशन'} · {globalDisable3D ? (en ? 'Off' : 'बंद') : (en ? 'On' : 'चालू')}</button>
     </div>
     {filteredServices.length === 0 && !officialForms.length && <div className="paper-empty"><p>{en ? 'No services match your search.' : 'इस खोज से कोई सेवा नहीं मिली।'}</p><button className="paper-btn" onClick={() => browse('all')}>{en ? 'Show all services' : 'सभी सेवाएँ देखें'}</button></div>}
-    <div className="paper-service-list">{filteredServices.map(srv => {
-      const id = normalizeServiceId(srv.id);
-      const original = INITIAL_SERVICES.find(service => service.id === id);
-      const title = en ? srv.titleEn : srv.titleHi;
-      const shortTitle = title === (en ? original?.titleEn : original?.titleHi) ? cardTitles[id]?.[en ? 0 : 1] : undefined;
-      const estimate = en ? srv.estimatedTimeEn : srv.estimatedTimeHi;
-      const draft = id === 'srv-marriage-biodata' || id === 'srv-hindi-english-typing';
-      return <article key={srv.id} data-testid={'service-card-' + srv.id} className="paper-service">
-        <Service3DVisualStage service={srv} lang={lang} globalDisableAnimation={globalDisable3D} variant="card"/>
-        <div className="paper-service-body">
-          <h2>{shortTitle || title}</h2>
-          <div className="paper-service-meta"><strong>₹{srv.priceInr}</strong>{estimate && <span>{en ? 'Est.' : 'अनुमानित'} {estimate}</span>}</div>
-          <p>{en ? srv.descEn : srv.descHi}</p>
-          <div className="paper-service-actions"><button className="paper-btn primary" onClick={() => onStartOrder(srv)}>{checkoutReady ? (en ? 'Start application' : 'आवेदन शुरू करें') : (en ? 'Request service' : 'सेवा के लिए संपर्क') }</button><button className="paper-details-link" onClick={() => onInspectService(srv)}>{en ? 'Service details' : 'सेवा विवरण'}</button></div>
-        <div className="paper-service-links"><a href={buildServiceWhatsAppUrl(srv.titleEn)} data-testid={'whatsapp-order-' + srv.id}>WhatsApp</a>
-        {draft && <button onClick={() => { setLivePreviewTemplateId(id === 'srv-marriage-biodata' ? 'marriage-biodata' : 'bank-unfreeze'); setLivePreviewOpen(true); }}>{en ? 'Preview a draft' : 'ड्राफ़्ट देखें'}</button>}</div>
-        </div></article>;
-    })}</div>
+    {visibleCategories.map(category => {
+      const cards = groupedServices.get(category.key);
+      if (!cards?.length) return null;
+      const headingId = 'category-heading-' + category.key;
+      return <section key={category.key} className="paper-service-group" aria-labelledby={headingId}>
+        <div className="paper-group-heading">
+          <h2 id={headingId}>{en ? category.labelEn : category.labelHi}</h2>
+          <span>{cards.length} {en ? (cards.length === 1 ? 'service' : 'services') : 'सेवाएँ'}</span>
+        </div>
+        <div className="paper-service-list">{cards.map(srv => {
+          const id = normalizeServiceId(srv.id);
+          const original = INITIAL_SERVICES.find(service => service.id === id);
+          const title = en ? srv.titleEn : srv.titleHi;
+          const shortTitle = title === (en ? original?.titleEn : original?.titleHi) ? cardTitles[id]?.[en ? 0 : 1] : undefined;
+          const estimate = en ? srv.estimatedTimeEn : srv.estimatedTimeHi;
+          const draft = id === 'srv-marriage-biodata' || id === 'srv-hindi-english-typing';
+          return <article key={srv.id} data-testid={'service-card-' + srv.id} className="paper-service">
+            <Service3DVisualStage service={srv} lang={lang} globalDisableAnimation={globalDisable3D} variant="card"/>
+            <div className="paper-service-body">
+              <h3>{shortTitle || title}</h3>
+              <div className="paper-service-meta"><strong>₹{srv.priceInr}</strong>{estimate && <span>{en ? 'Est.' : 'अनुमानित'} {estimate}</span>}</div>
+              <p>{en ? srv.descEn : srv.descHi}</p>
+              <div className="paper-service-actions"><button className="paper-btn primary" onClick={() => onStartOrder(srv)}>{checkoutReady ? (en ? 'Start application' : 'आवेदन शुरू करें') : (en ? 'Request service' : 'सेवा के लिए संपर्क') }</button><button className="paper-details-link" onClick={() => onInspectService(srv)}>{en ? 'Service details' : 'सेवा विवरण'}</button></div>
+            <div className="paper-service-links"><a href={buildServiceWhatsAppUrl(srv.titleEn)} data-testid={'whatsapp-order-' + srv.id}>WhatsApp</a>
+            {draft && <button onClick={() => { setLivePreviewTemplateId(id === 'srv-marriage-biodata' ? 'marriage-biodata' : 'bank-unfreeze'); setLivePreviewOpen(true); }}>{en ? 'Preview a draft' : 'ड्राफ़्ट देखें'}</button>}</div>
+            </div></article>;
+        })}</div>
+      </section>;
+    })}
     <GovernmentForms items={officialForms} en={en}/>
     <LiveDraftPreviewModal isOpen={livePreviewOpen} initialTemplateId={livePreviewTemplateId} lang={lang} services={activeServices} onClose={() => setLivePreviewOpen(false)} onOrderService={onStartOrder}/>
   </section>;
