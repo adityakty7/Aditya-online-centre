@@ -664,7 +664,16 @@ test('Document Library & Checklist Builder: predefined library, duplicate preven
   );
   assert.equal(parsedResumeReqs.length >= 3, true);
   assert.equal(parsedResumeReqs[0].docId, 'doc-10th-marksheet');
-  assert.equal(parsedResumeReqs[0].required, true);
+  assert.equal(parsedResumeReqs[0].required, false);
+  const legacyResume = {
+    ...resumeService,
+    documentRequirementsJson: JSON.stringify([{ ...parsedResumeReqs[0], required: true }]),
+  };
+  assert.equal(getServiceDocumentRequirements(legacyResume)[0].required, false);
+  assert.equal(
+    getServiceDocumentRequirements({ ...legacyResume, id: 'srv-govt-job-form' })[0].required,
+    true
+  );
 
   // 4. Legacy fallback when documentRequirementsJson is absent
   const fallbackReqs = parseServiceDocumentRequirements(
@@ -871,7 +880,7 @@ test('Visual Enhancements: Cyber Obsidian 3D default theme with Royal Blue toggl
   );
   assert.equal(bundleEstimate.serviceCount, 3);
   assert.equal(bundleEstimate.totalFeeInr, 80 + 70 + 50);
-  assert.equal(bundleEstimate.uniqueRequiredDocsEn.length >= 2, true);
+  assert.equal(bundleEstimate.uniqueRequiredDocsEn.length, 1);
   assert.equal(bundleEstimate.estimatedTurnaroundEn, 'Same Day (2 to 6 Hours)');
 
   // 5. Genuine local hero video assets (MP4, WebM, and static SVG poster) exist and are non-empty
@@ -959,9 +968,11 @@ test('6 Functional Upgrades: Exam Radar, Student Utility Lab, Live Draft Preview
   assert.match(upiUri, /am=80\.00/);
   assert.match(upiUri, /AOC-20261018-D101/);
 
-  const qrMatrix = generateQrMatrix(upiUri, 25);
-  assert.equal(qrMatrix.length, 25);
-  assert.equal(qrMatrix[0].length, 25);
+  const qrMatrix = generateQrMatrix(upiUri);
+  assert.ok(qrMatrix.length >= 21);
+  assert.ok(qrMatrix.every((row) => row.length === qrMatrix.length));
+  assert.equal(buildDynamicUpiUri({ orderNumber: 'AOC-1', amountInr: 80 }), '');
+  assert.equal(buildDynamicUpiUri({ upiId: 'center@bank', orderNumber: 'AOC-1', amountInr: 0 }), '');
 
   const waDispatch = buildOrderWhatsAppDispatchUrl({
     orderNumber: 'AOC-20261018-D101',

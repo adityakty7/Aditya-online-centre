@@ -39,17 +39,31 @@ export function GovernmentForms({ items, en }: { items: Form[]; en: boolean }) {
   const i = en ? 0 : 1;
   return <section className="gov-directory" aria-labelledby="gov-forms-heading">
     <h2 id="gov-forms-heading">{en ? 'Government forms & scholarships' : 'सरकारी फ़ॉर्म और छात्रवृत्तियाँ'}</h2>
+    <p>{en ? 'Check eligibility and current dates on the official portal. The centre quotes any assistance charge separately from the official fee.' : 'पात्रता और वर्तमान तिथि आधिकारिक पोर्टल पर जाँचें। केंद्र का सहायता शुल्क सरकारी शुल्क से अलग बताया जाता है।'}</p>
     <p>{en ? 'Enter any OTP yourself on the official portal or app. Keep the code private, including on calls and WhatsApp.' : 'OTP आधिकारिक पोर्टल या ऐप पर स्वयं दर्ज करें। कॉल या WhatsApp पर भी कोड साझा न करें।'}</p>
-    <div className="paper-service-list">{items.map(f => {
-      const ended = f.deadline && Date.now() > Date.parse(f.deadline);
+    {([
+      ['scholarship', 'Scholarships', 'छात्रवृत्तियाँ'],
+      ['certificate', 'Certificates', 'प्रमाणपत्र'],
+      ['citizen', 'Citizen services', 'नागरिक सेवाएँ'],
+    ] as const).map(([category, labelEn, labelHi]) => {
+      const now = Date.now();
+      const group = items.filter(form => form.category === category);
+      const rank = (form: Form) => !form.deadline ? 1 : now >= Date.parse(form.deadline) ? 2 : 0;
+      group.sort((a, b) => rank(a) - rank(b) || (a.deadline ?? '').localeCompare(b.deadline ?? ''));
+      return group.length > 0 && <section key={category} className="mt-5" aria-labelledby={`gov-group-${category}`}>
+        <h3 id={`gov-group-${category}`} className="mb-3 text-lg font-bold">{en ? labelEn : labelHi}</h3>
+        <div className="paper-service-list">{group.map(f => {
+          const ended = rank(f) === 2;
       return <article key={f.name[0]} className="paper-service paper-service-body gov-form">
-        <h3>{f.name[i]}</h3>
+        <h4>{f.name[i]}</h4>
         {f.otp && <span className="gov-otp">{f.otp === 'required' ? (en ? 'OTP verification' : 'OTP सत्यापन') : (en ? 'OTP may be required' : 'OTP की ज़रूरत हो सकती है')}</span>}
         <p>{f.summary[i]}</p>
         {f.deadline && <small>{ended ? (en ? 'Application window ended' : 'आवेदन अवधि समाप्त') : (en ? 'Student application deadline' : 'छात्र आवेदन की अंतिम तिथि')} · {new Date(f.deadline).toLocaleDateString(en ? 'en-IN' : 'hi-IN', {dateStyle:'medium',timeZone:'Asia/Kolkata'})}</small>}
         <div className="paper-service-actions"><a className="paper-btn primary" href={f.portal} target="_blank" rel="noreferrer">{en ? 'Official portal' : 'आधिकारिक पोर्टल'}</a>
         {!ended && !f.freeRegistration && <a className="paper-details-link" href={buildServiceWhatsAppUrl(f.name[i])}>{en ? 'Ask the centre' : 'केंद्र से पूछें'}</a>}</div>
       </article>;
-    })}</div>
+        })}</div>
+      </section>;
+    })}
   </section>;
 }

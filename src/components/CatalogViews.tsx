@@ -56,6 +56,7 @@ interface CatalogViewsProps {
   onNavigate: (view: AppView) => void;
   onQuickTrackOrder?: (orderNumber: string) => void;
   settings: CenterSettings;
+  checkoutReady: boolean;
   categories?: CategoryMeta[];
   documentLibrary?: DocumentLibraryItem[];
   examRadarItems?: ExamRadarItemConfig[];
@@ -669,6 +670,7 @@ const InteractiveBundleEstimator: React.FC<{
 
 export const CatalogViews: React.FC<CatalogViewsProps> = ({
   mode,
+  checkoutReady,
   lang,
   services,
   selectedCategory,
@@ -1150,7 +1152,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
           <h2>{shortTitle || title}</h2>
           <div className="paper-service-meta"><strong>₹{srv.priceInr}</strong>{estimate && <span>{en ? 'Est.' : 'अनुमानित'} {estimate}</span>}</div>
           <p>{en ? srv.descEn : srv.descHi}</p>
-          <div className="paper-service-actions"><button className="paper-btn primary" onClick={() => onStartOrder(srv)}>{en ? 'Start application' : 'आवेदन शुरू करें'}</button><button className="paper-details-link" onClick={() => onInspectService(srv)}>{en ? 'Service details' : 'सेवा विवरण'}</button></div>
+          <div className="paper-service-actions"><button className="paper-btn primary" onClick={() => onStartOrder(srv)}>{checkoutReady ? (en ? 'Start application' : 'आवेदन शुरू करें') : (en ? 'Request service' : 'सेवा के लिए संपर्क') }</button><button className="paper-details-link" onClick={() => onInspectService(srv)}>{en ? 'Service details' : 'सेवा विवरण'}</button></div>
         <div className="paper-service-links"><a href={buildServiceWhatsAppUrl(srv.titleEn)} data-testid={'whatsapp-order-' + srv.id}>WhatsApp</a>
         {draft && <button onClick={() => { setLivePreviewTemplateId(id === 'srv-marriage-biodata' ? 'marriage-biodata' : 'bank-unfreeze'); setLivePreviewOpen(true); }}>{en ? 'Preview a draft' : 'ड्राफ़्ट देखें'}</button>}</div>
         </div></article>;

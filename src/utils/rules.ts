@@ -1,4 +1,6 @@
+import qrcode from 'qrcode-generator';
 import type { ExamRadarCategory, ExamRadarItem } from '../types';
+
 export const ORDER_WORKFLOW_STEPS = [
   'Submitted',
   'Under Review',
@@ -1134,6 +1136,7 @@ export function parseServiceDocumentRequirements(
 
 export function getServiceDocumentRequirements(
   service: {
+    id?: string;
     documentRequirementsJson?: string;
     requiredDocs?: string;
     requiredDocsEn?: string[];
@@ -1168,12 +1171,28 @@ export function getServiceDocumentRequirements(
         .filter(Boolean);
     }
   }
-  return parseServiceDocumentRequirements(
+  const requirements = parseServiceDocumentRequirements(
     service.documentRequirementsJson,
     fallbackEn,
     fallbackHi,
     libraryItems
   );
+  if (service.id !== 'srv-modern-resume') return requirements;
+
+  // Older published versions of the resume still mark this file as required.
+  return requirements.map((requirement) => (
+    requirement.required && (
+      requirement.docId === 'doc-10th-marksheet' ||
+      requirement.labelEn === '10th Marksheet / Matric Certificate'
+    )
+      ? {
+          ...requirement,
+          required: false,
+          instructionsEn: 'Optional. You can enter your education details in the form.',
+          instructionsHi: 'वैकल्पिक। शैक्षणिक जानकारी फॉर्म में लिख सकते हैं।',
+        }
+      : requirement
+  ));
 }
 
 export function syncLegacyRequiredDocsFromRequirements(
@@ -2368,83 +2387,25 @@ export function buildDynamicUpiUri(params: {
   amountInr: number;
   orderNumber: string;
 }): string {
-  const pa = (params.upiId || '6206800799@ybl').trim() || '6206800799@ybl';
-  const pn = (params.payeeName || 'Aditya Online Center Kateya').trim();
-  const am = Math.max(1, Number(params.amountInr) || 50).toFixed(2);
-  const tn = (params.orderNumber || 'AOC-ORDER').trim();
-  return `upi://pay?pa=${encodeURIComponent(pa)}&pn=${encodeURIComponent(
-    pn
-  )}&am=${am}&cu=INR&tn=${encodeURIComponent(tn)}`;
+  const payeeId = params.upiId?.trim() || '';
+  const payeeName = params.payeeName?.trim() || 'Aditya Online Center, Kateya';
+  const orderNumber = params.orderNumber.trim();
+  if (!/^[a-z0-9._-]+@[a-z0-9.-]+$/i.test(payeeId) ||
+      !Number.isFinite(params.amountInr) || params.amountInr <= 0 || !orderNumber) {
+    return '';
+  }
+
+  return `upi://pay?pa=${encodeURIComponent(payeeId)}&pn=${encodeURIComponent(payeeName)}&am=${params.amountInr.toFixed(2)}&cu=INR&tn=${encodeURIComponent(orderNumber)}`;
 }
 
-/**
- * Generates a deterministic 21x21 QR-style matrix with standard 7x7 finder patterns,
- * timing patterns, and payload-derived data modules so the Dynamic UPI QR SVG
- * renders crisply offline without external image dependencies.
- */
-export function generateQrMatrix(payload: string, size = 21): boolean[][] {
-  const grid: boolean[][] = Array.from({ length: size }, () =>
-    Array.from({ length: size }, () => false)
+export function generateQrMatrix(payload: string): boolean[][] {
+  const code = qrcode(0, 'M');
+  code.addData(payload, 'Byte');
+  code.make();
+  const size = code.getModuleCount();
+  return Array.from({ length: size }, (_, row) =>
+    Array.from({ length: size }, (_, column) => code.isDark(row, column))
   );
-  const reserved: boolean[][] = Array.from({ length: size }, () =>
-    Array.from({ length: size }, () => false)
-  );
-
-  const placeFinder = (r0: number, c0: number) => {
-    for (let r = -1; r <= 7; r++) {
-      for (let c = -1; c <= 7; c++) {
-        const rr = r0 + r;
-        const cc = c0 + c;
-        if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
-        reserved[rr][cc] = true;
-        if (r >= 0 && r <= 6 && c >= 0 && c <= 6) {
-          const isBorder = r === 0 || r === 6 || c === 0 || c === 6;
-          const isInner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-          grid[rr][cc] = isBorder || isInner;
-        } else {
-          grid[rr][cc] = false;
-        }
-      }
-    }
-  };
-
-  placeFinder(0, 0);
-  placeFinder(0, size - 7);
-  placeFinder(size - 7, 0);
-
-  // Timing patterns
-  for (let i = 8; i < size - 8; i++) {
-    reserved[6][i] = true;
-    reserved[i][6] = true;
-    grid[6][i] = i % 2 === 0;
-    grid[i][6] = i % 2 === 0;
-  }
-
-  // Deterministic hash stream from payload string
-  let hash = 2166136261;
-  const clean = String(payload || 'upi://pay');
-  const bytes: number[] = [];
-  for (let i = 0; i < clean.length; i++) {
-    const code = clean.charCodeAt(i);
-    hash ^= code;
-    hash = Math.imul(hash, 16777619);
-    bytes.push((hash >>> 0) & 0xff);
-  }
-  if (bytes.length === 0) bytes.push(0xaa);
-
-  let bitIdx = 0;
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      if (reserved[r][c]) continue;
-      const byteVal = bytes[Math.floor(bitIdx / 8) % bytes.length];
-      const shift = bitIdx % 8;
-      const bit = ((byteVal >> shift) ^ ((r * 3 + c * 5) & 1)) & 1;
-      grid[r][c] = bit === 1;
-      bitIdx++;
-    }
-  }
-
-  return grid;
 }
 
 export function buildOrderWhatsAppDispatchUrl(params: {

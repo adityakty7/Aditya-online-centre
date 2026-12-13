@@ -147,8 +147,8 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
               </div>
               <div className="sm:col-span-9 text-[#101014]">
                 {lang === 'en'
-                  ? '2. 100% Private & Safe Document Vault: Uploaded files (marksheets, ID proofs, photos, and receipts) are protected under our Complete Data Privacy Guarantee. Customers can only view or download their own orders and files, and no documents are ever shared publicly.'
-                  : '2. 100% सुरक्षित एवं गोपनीय दस्तावेज़ वॉल्ट: अपलोड की गई फ़ाइलें (मार्कशीट, फोटो, प्रमाणपत्र) पूर्ण डेटा गोपनीयता गारंटी के तहत सुरक्षित रहती हैं। कोई भी अन्य ग्राहक आपके दस्तावेज़ या ऑर्डर नहीं देख सकता।'}
+                  ? 'Signed-in customers can view their own orders and files. Authorized center staff can access these files to complete the service. When you ask the center to submit an application, the relevant official portal may receive the documents it requires.'
+                  : 'लॉगिन किए हुए ग्राहक अपने ऑर्डर और फ़ाइलें देख सकते हैं। सेवा पूरी करने के लिए अधिकृत कर्मचारी भी फ़ाइलें देख सकते हैं। यदि आप आवेदन जमा करने को कहते हैं, तो ज़रूरी दस्तावेज़ संबंधित आधिकारिक पोर्टल पर भेजे जा सकते हैं।'}
               </div>
             </div>
 
@@ -160,6 +160,23 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
                 {lang === 'en'
                   ? '3. Zero Credential Storage: We NEVER ask for, collect, or store banking passwords, UPI PINs, or sensitive one-time passwords (OTPs) inside application records.'
                   : '3. पासवर्ड या पिन कभी नहीं मांगा जाता: हम कभी भी आपका बैंक पासवर्ड, UPI पिन या संवेदनशील OTP संग्रहीत नहीं करते हैं।'}
+              </div>
+            </div>
+            <div className="grid gap-4 py-6 sm:grid-cols-12">
+              <h2 className="font-mono-tabular text-xs font-bold uppercase text-[#C83713] sm:col-span-3">
+                {lang === 'en' ? 'File retention and deletion' : 'फ़ाइलें रखना और हटाना'}
+              </h2>
+              <div className="space-y-3 text-[#101014] sm:col-span-9">
+                <p>{lang === 'en'
+                  ? 'Order files remain available for processing, corrections, and delivery. The site currently has no automatic deletion date. To ask how long your documents will be kept or to request deletion, email the center from the address on your order. Include your Order ID and say which files you want removed.'
+                  : 'ऑर्डर पूरा करने, सुधार करने और डिलीवरी के लिए फ़ाइलें रखी जाती हैं। साइट पर उन्हें अपने-आप हटाने की कोई तय तारीख नहीं है। फ़ाइलें कितने समय तक रखी जाएँगी यह पूछने या हटाने के लिए, ऑर्डर में इस्तेमाल किए गए ईमेल से सेंटर को लिखें। ऑर्डर आईडी और हटाने वाली फ़ाइलें बताएँ।'}</p>
+                <a
+                  href={`${BUSINESS_INFO.mailtoUrl}?subject=${encodeURIComponent('Order document deletion request')}`}
+                  className="inline-flex min-h-[44px] items-center gap-2 font-bold text-[#9F2D17] underline underline-offset-4"
+                >
+                  <Mail className="size-4" />
+                  {lang === 'en' ? 'Request document deletion' : 'दस्तावेज़ हटाने का अनुरोध करें'}
+                </a>
               </div>
             </div>
           </div>

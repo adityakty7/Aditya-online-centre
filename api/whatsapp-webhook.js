@@ -8,7 +8,7 @@
 //   WHATSAPP_VERIFY_TOKEN     any secret string; must match the Meta webhook config
 //   FIREBASE_SERVICE_ACCOUNT  service-account JSON (single line) for Admin SDK
 // Optional:
-//   WHATSAPP_APP_SECRET       enables X-Hub-Signature-256 verification
+//   WHATSAPP_APP_SECRET       required for X-Hub-Signature-256 verification
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
@@ -150,7 +150,7 @@ async function readRawBody(req) {
 
 function signatureValid(rawBody, header) {
   const secret = process.env.WHATSAPP_APP_SECRET;
-  if (!secret) return true; // check skipped until the secret is configured
+  if (!secret) return false;
   if (!header || !header.startsWith('sha256=')) return false;
   const expected = createHmac('sha256', secret).update(rawBody).digest('hex');
   const given = header.slice('sha256='.length);
@@ -175,6 +175,11 @@ export default async function handler(req, res) {
   }
   if (req.method !== 'POST') {
     res.status(405).send('method not allowed');
+    return;
+  }
+
+  if (process.env.WHATSAPP_BOT_ENABLED !== 'true' || !process.env.WHATSAPP_APP_SECRET) {
+    res.status(503).send('WhatsApp bot unavailable');
     return;
   }
 
