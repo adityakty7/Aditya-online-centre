@@ -39,24 +39,33 @@ export function artworkForService(service: Pick<DigitalService, 'id' | 'category
   };
 }
 
+// Initial order based on expected everyday demand. Keep category placement
+// separate from the relative order of services within each category.
 export const catalogueCategoryPriority = [
-  'govt_job_assistance', 'scholarship_admission', 'bihar_certificates_ration',
-  'voter_id', 'other_online_forms', 'bihar_land_records', 'driving_licence_vehicle_rc',
-  'resume_biodata', 'pdf_tools', 'pan', 'aadhaar', 'passport_pcc',
-  'digital_documents_epfo', 'pension_health_benefits', 'small_business_public_requests',
-  'letters_formatting', 'travel_quotes',
+  'pdf_tools', 'bihar_certificates_ration', 'govt_job_assistance',
+  'resume_biodata', 'scholarship_admission', 'voter_id', 'pan',
+  'other_online_forms', 'digital_documents_epfo', 'letters_formatting',
+  'driving_licence_vehicle_rc', 'bihar_land_records', 'aadhaar', 'passport_pcc',
+  'pension_health_benefits', 'travel_quotes', 'small_business_public_requests',
 ];
 
-// Prioritize deadline-driven forms and frequent document services.
 const priorityIds = [
-  'srv-govt-job-form',
-  'srv-scholarship-admission',
-  'srv-citizen-form-support',
-  'srv-modern-resume',
   'srv-pdf-resize-merge',
-  'srv-marriage-biodata',
-  'srv-aadhaar-pan-update',
-  'srv-hindi-english-typing',
+  'srv-bihar-income-certificate', 'srv-bihar-residence-certificate', 'srv-bihar-caste-certificate',
+  'srv-bihar-ration-new', 'srv-bihar-ration-member-update', 'srv-bihar-ration-correction',
+  'srv-bihar-ews-certificate', 'srv-bihar-ncl-certificate',
+  'srv-govt-job-form', 'srv-admission-counselling', 'srv-application-correction',
+  'srv-modern-resume', 'srv-marriage-biodata',
+  'srv-scholarship-admission', 'srv-scholarship-fresh-renewal', 'srv-scholarship-correction-status',
+  'srv-voter-registration-form6', 'srv-voter-address-form8', 'srv-voter-correction-form8',
+  'srv-pan-new-provider', 'srv-pan-correction-reprint',
+  'srv-citizen-form-support', 'srv-aadhaar-pan-update',
+  'srv-document-ready-pack', 'srv-hindi-english-typing',
+  'srv-learner-licence', 'srv-dl-renewal', 'srv-dl-address-change',
+  'srv-dl-duplicate', 'srv-vehicle-rc-address-change', 'srv-vehicle-rc-duplicate',
+  'srv-bihar-land-mutation-application', 'srv-bihar-land-lpc', 'srv-bihar-land-parimarjan',
+  'srv-fssai-new', 'srv-fssai-renewal', 'srv-cpgrams-grievance',
+  'srv-central-rti-drafting', 'srv-central-rti-first-appeal',
 ];
 
 export function orderCatalogServices(services: DigitalService[]) {
