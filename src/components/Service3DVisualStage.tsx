@@ -837,12 +837,14 @@ export const Service3DVisualStage: React.FC<Service3DVisualStageProps> = ({
   const icon = (
     <img className="service-art-icon" src={artwork.icon} alt="" width={48} height={48} loading="lazy" />
   );
-  if (resolvedConfig.visualMode === 'default_3d' || (resolvedConfig.visualMode === 'custom_upload' && !showCustomImage && variant !== 'preview')) {
+  if (resolvedConfig.visualMode === 'default_3d' ||
+      (resolvedConfig.visualMode === 'custom_upload' && (variant === 'card' || (!showCustomImage && variant !== 'preview')))) {
     return (
       <div className={'service-artwork service-artwork-' + variant}
-        data-testid={`service-3d-stage-${service.id}`} data-visual-mode="default_3d"
+        data-testid={`service-3d-stage-${service.id}`} data-visual-mode={showCustomImage ? 'custom_upload' : 'default_3d'}
         data-animation-enabled={motionAllowed}>
-        <img className="service-art-cover" src={artwork.cover} alt=""
+        <img className="service-art-cover" src={showCustomImage ? resolvedConfig.customImageUrl : artwork.cover} alt=""
+          onError={showCustomImage ? () => setImgError(true) : undefined}
           loading={variant === 'detail' ? 'eager' : 'lazy'} width={720} height={480}
           style={{ objectPosition: `${safeFocalX}% ${safeFocalY}%`, scale: safeScale }}/>
         {icon}
