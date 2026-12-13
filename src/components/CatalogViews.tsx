@@ -1138,6 +1138,13 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
 
   const officialForms = matchingForms(selectedCategory, searchQuery);
   const visibleCategories = categoriesToDisplay.filter(c => c.key === 'all' || activeServices.some(s => s.category === c.key));
+  const quickCategories = [
+    { key: 'all', en: 'All', hi: 'सभी' },
+    { key: 'pdf_tools', en: 'PDF / Photo', hi: 'PDF / फ़ोटो' },
+    { key: 'bihar_certificates_ration', en: 'Bihar Certificates', hi: 'बिहार प्रमाणपत्र' },
+    { key: 'govt_job_assistance', en: 'Job / Exam', hi: 'नौकरी / परीक्षा' },
+    { key: 'voter_id', en: 'Voter ID', hi: 'वोटर आईडी' },
+  ].filter(category => category.key === 'all' || visibleCategories.some(item => item.key === category.key));
   const groupedServices = new Map<string, DigitalService[]>();
   for (const service of filteredServices) {
     const group = groupedServices.get(service.category) ?? [];
@@ -1156,6 +1163,18 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
       </select></label>
       <button className="paper-btn" aria-pressed={!globalDisable3D} onClick={handleToggleGlobal3D}>{en ? '3D motion' : '3D एनीमेशन'} · {globalDisable3D ? (en ? 'Off' : 'बंद') : (en ? 'On' : 'चालू')}</button>
     </div>
+    <div className="paper-quick-filters" role="group" aria-label={en ? 'Quick category filters' : 'त्वरित श्रेणी फ़िल्टर'}>
+      {quickCategories.map(category => (
+        <button
+          key={category.key}
+          type="button"
+          aria-pressed={selectedCategory === category.key}
+          onClick={() => onSelectCategory(category.key)}
+        >
+          {en ? category.en : category.hi}
+        </button>
+      ))}
+    </div>
     {filteredServices.length === 0 && !officialForms.length && <div className="paper-empty"><p>{en ? 'No services match your search.' : 'इस खोज से कोई सेवा नहीं मिली।'}</p><button className="paper-btn" onClick={() => browse('all')}>{en ? 'Show all services' : 'सभी सेवाएँ देखें'}</button></div>}
     {visibleCategories.map(category => {
       const cards = groupedServices.get(category.key);
@@ -1172,14 +1191,18 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
           const title = en ? srv.titleEn : srv.titleHi;
           const shortTitle = title === (en ? original?.titleEn : original?.titleHi) ? cardTitles[id]?.[en ? 0 : 1] : undefined;
           const estimate = en ? srv.estimatedTimeEn : srv.estimatedTimeHi;
+          const requiredCount = getServiceDocumentRequirements(srv, documentLibrary).filter(document => document.required).length;
           const draft = id === 'srv-marriage-biodata' || id === 'srv-hindi-english-typing';
-          return <article key={srv.id} data-testid={'service-card-' + srv.id} className="paper-service">
+          return <article key={srv.id} data-testid={'service-card-' + srv.id} className="paper-service paper-orderable-card">
             <Service3DVisualStage service={srv} lang={lang} globalDisableAnimation={globalDisable3D} variant="card"/>
             <div className="paper-service-body">
               <h3>{shortTitle || title}</h3>
               <div className="paper-service-meta"><strong>₹{srv.priceInr}</strong>{estimate && <span>{en ? 'Est.' : 'अनुमानित'} {estimate}</span>}</div>
-              <p>{en ? srv.descEn : srv.descHi}</p>
-              <div className="paper-service-actions"><button className="paper-btn primary" onClick={() => onStartOrder(srv)}>{checkoutReady ? (en ? 'Start application' : 'आवेदन शुरू करें') : (en ? 'Request service' : 'सेवा के लिए संपर्क') }</button><button className="paper-details-link" onClick={() => onInspectService(srv)}>{en ? 'Service details' : 'सेवा विवरण'}</button></div>
+              {requiredCount > 0 && <p className="paper-required-count">
+                {en ? `${requiredCount} ${requiredCount === 1 ? 'document' : 'documents'} required` : `${requiredCount} आवश्यक दस्तावेज़`}
+              </p>}
+              <p className="paper-card-description">{en ? srv.descEn : srv.descHi}</p>
+              <div className="paper-service-actions"><button className="paper-btn primary" onClick={() => onStartOrder(srv)}>{checkoutReady ? (en ? 'Apply' : 'आवेदन करें') : (en ? 'Request service' : 'सेवा के लिए संपर्क') }</button><button className="paper-details-link" onClick={() => onInspectService(srv)}>{en ? 'Service details' : 'सेवा विवरण'}</button></div>
             <div className="paper-service-links"><a href={buildServiceWhatsAppUrl(srv.titleEn)} data-testid={'whatsapp-order-' + srv.id}>WhatsApp</a>
             {draft && <button onClick={() => { setLivePreviewTemplateId(id === 'srv-marriage-biodata' ? 'marriage-biodata' : 'bank-unfreeze'); setLivePreviewOpen(true); }}>{en ? 'Preview a draft' : 'ड्राफ़्ट देखें'}</button>}</div>
             </div></article>;

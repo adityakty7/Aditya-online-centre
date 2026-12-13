@@ -384,8 +384,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
 
             <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#F7F3EA] tracking-tight leading-[1.05]">
               {lang === 'en'
-                ? 'Save Your Unique Order Number.'
-                : 'अपना यूनिक ऑर्डर नंबर सुरक्षित रखें।'}
+                ? 'Order received'
+                : 'ऑर्डर प्राप्त हुआ'}
             </h1>
 
             <p className="text-sm sm:text-base text-[#D8D3C8] max-w-2xl leading-relaxed">
@@ -416,6 +416,9 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                   ₹{confirmedOrder.priceInr} · {confirmedOrder.status}
                 </div>
               </div>
+              {showUpi && <a className="paper-btn primary" href={confirmUpiUri}>
+                {lang === 'en' ? 'Pay with UPI' : 'UPI से भुगतान करें'}
+              </a>}
             </div>
           </div>
         </section>
@@ -488,14 +491,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                       : 'WhatsApp पर संपर्क करें'}
                   </span>
                 </a>
-                {showUpi && <a
-                  href={confirmUpiUri}
-                  className="min-h-[48px] px-4 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-mono-tabular text-xs font-bold flex items-center gap-2 transition-colors"
-                >
-                  <span>
-                    {lang === 'en' ? 'Open UPI App ↗' : 'UPI ऐप खोलें ↗'}
-                  </span>
-                </a>}
+
               </div>
             </div>
           </div>
@@ -1797,7 +1793,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
             <div data-testid="upi-payment-summary-card" className="rounded-2xl border border-[#272732] bg-[#101014] p-5 text-white sm:p-7">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
                 <h3 className="font-display text-xl font-extrabold">
-                  {lang === 'en' ? 'Service fee' : 'सेवा शुल्क'}
+                  {lang === 'en' ? 'Total fee' : 'कुल शुल्क'}
                 </h3>
                 <span className="font-mono-tabular text-2xl font-extrabold">₹{service.priceInr}</span>
               </div>

@@ -231,3 +231,60 @@
 .paper-group-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; border-bottom: 1px solid var(--rule); padding-bottom: .65rem; margin-bottom: 1rem; }
 .paper-group-heading h2 { color: var(--ink); font-size: clamp(1.35rem, 3vw, 1.9rem); font-weight: 800; }
 .paper-group-heading span { color: var(--pencil); font-size: .85rem; }
+
+.paper-quick-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-bottom: 1.5rem;
+}
+.paper-quick-filters button {
+  min-height: 44px;
+  padding: .4rem .8rem;
+  border: 1px solid var(--rule);
+  border-radius: 2rem;
+  color: var(--ink);
+  background: var(--sheet);
+  font-size: .875rem;
+  font-weight: 700;
+}
+.paper-quick-filters button[aria-pressed="true"] {
+  background: var(--clay);
+  border-color: var(--clay);
+  color: white;
+}
+.paper-quick-filters button:focus-visible {
+  outline: 2px solid var(--clay-dark);
+  outline-offset: 3px;
+}
+.paper-orderable-card .paper-required-count {
+  margin: 0 0 .55rem;
+  font-size: .8rem;
+  color: var(--clay-dark);
+}
+.tracking-primary-action { margin-top: .8rem; }
+@media (max-width: 680px) {
+  .paper-orderable-card {
+    display: grid;
+    grid-template-columns: clamp(65px, 22vw, 108px) minmax(0, 1fr);
+    gap: .6rem;
+    padding: .65rem;
+  }
+  .paper-orderable-card > [data-visual-mode] {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: .45rem;
+  }
+  .paper-orderable-card .service-art-icon { display: none; }
+  .paper-orderable-card .paper-service-body { padding: 0; }
+  .paper-orderable-card h3 { font-size: 1rem; margin: 0 0 .35rem; }
+  .paper-orderable-card .paper-service-meta { margin-bottom: .35rem; }
+  .paper-orderable-card .paper-card-description { display: none; }
+  .paper-orderable-card .paper-service-actions,
+  .paper-orderable-card .paper-service-links { gap: .2rem .65rem; }
+  .paper-orderable-card .paper-service-actions .paper-btn,
+  .paper-orderable-card .paper-details-link,
+  .paper-orderable-card .paper-service-links { font-size: .82rem; }
+  .paper-orderable-card .paper-service-links { margin-top: 0; }
+}

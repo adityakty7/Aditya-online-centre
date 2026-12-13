@@ -542,6 +542,9 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   const deliverables = filesForActiveOrder.filter(
     (f) => f.fileCategory === 'final_deliverable'
   );
+  const readyToDownload = deliverables.filter(file =>
+    isSafeDataUrl(file.dataUrl) || /^https?:\/\//i.test(file.dataUrl) || file.dataUrl.startsWith('/')
+  );
   const customerUploadedDocs = filesForActiveOrder.filter(
     (f) => f.fileCategory !== 'final_deliverable'
   );
@@ -756,6 +759,21 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                 <h3>{lang === 'hi' ? trackingCopy[activeOrder.status]?.[0] || activeOrder.status : activeOrder.status}</h3>
                 <strong>{lang === 'en' ? 'Next step' : 'अगला कदम'}</strong>
                 <div>{trackingCopy[activeOrder.status]?.[lang === 'en' ? 1 : 2]}</div>
+                {readyToDownload.length > 0 && <div className="tracking-primary-action">
+                  {readyToDownload.length === 1 ? (
+                    <a className="paper-btn primary" href={readyToDownload[0].dataUrl} download={readyToDownload[0].fileName} target="_blank" rel="noopener noreferrer">
+                      {lang === 'en' ? 'Download file' : 'फ़ाइल डाउनलोड करें'}
+                    </a>
+                  ) : (
+                    <a className="paper-btn primary" href="#order-downloads">{lang === 'en' ? 'View downloads' : 'डाउनलोड देखें'}</a>
+                  )}
+                </div>}
+                {!readyToDownload.length && canPayOrder && activeOrder.paymentStatus !== 'Pending Verification' &&
+                  canCustomerSubmitUtr(activeOrder.status, activeOrder.paymentStatus) && (
+                    <div className="tracking-primary-action">
+                      <a className="paper-btn primary" href="#order-payment">{lang === 'en' ? 'View payment options' : 'भुगतान के विकल्प देखें'}</a>
+                    </div>
+                  )}
               </section>
               {historyForActiveOrder.length > 0 && <details className="tracking-history">
                 <summary>{lang === 'en' ? 'Order history' : 'ऑर्डर का इतिहास'} ({historyForActiveOrder.length})</summary>
@@ -826,7 +844,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
             {/* 02 & 03. ASYMMETRIC UPI VERIFICATION & DELIVERABLE VAULT */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
               {/* Left 6 Columns: Manual UPI Payment & Verification */}
-              <div className="lg:col-span-6 bg-[#FFFDF9] border border-[#101014] p-6 sm:p-8 space-y-6 flex flex-col justify-between">
+              <div id="order-payment" className="scroll-mt-24 lg:col-span-6 bg-[#FFFDF9] border border-[#101014] p-6 sm:p-8 space-y-6 flex flex-col justify-between">
                 <div className="space-y-5">
                   <div className="flex items-center justify-between gap-2 border-b-2 border-[#101014] pb-3">
                     <div className="flex items-center gap-2">
@@ -1036,7 +1054,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
               </div>
 
               {/* Right 6 Columns: Completed Document Downloads & Audit Trail */}
-              <div className="lg:col-span-6 bg-[#FFFDF9] border border-[#101014] p-6 sm:p-8 space-y-6 flex flex-col justify-between">
+              <div id="order-downloads" className="scroll-mt-24 lg:col-span-6 bg-[#FFFDF9] border border-[#101014] p-6 sm:p-8 space-y-6 flex flex-col justify-between">
                 <div className="space-y-6">
                   <div className="flex items-center justify-between gap-2 border-b-2 border-[#101014] pb-3">
                     <div className="flex items-center gap-2">
@@ -1065,10 +1083,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                     ) : (
                       <ul className="space-y-2.5">
                         {deliverables.map((file) => {
-                          const canDownload =
-                            isSafeDataUrl(file.dataUrl) ||
-                            /^https?:\/\//i.test(file.dataUrl) ||
-                            file.dataUrl.startsWith('/');
+                          const canDownload = readyToDownload.includes(file);
                           return (
                             <li
                               key={file.fileId}
