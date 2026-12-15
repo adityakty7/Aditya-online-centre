@@ -442,3 +442,23 @@
 @keyframes fan-reveal { from { translate: 0 12%; scale: .87; } }
 @keyframes studio-arrive { from { transform: scale(1.045); } }
 @keyframes studio-show { from { opacity: .2; transform: translateY(1rem); } }
+
+.studio-cover[data-identity-art] {
+  background-image: url('/assets/paper-studio/identity-development.webp');
+  background-size: 201% 201%;
+}
+.studio-enquiry .studio-cover { mask-image: none; margin: 0; order: 0; }
+.studio-enquiry > img { width: 100%; aspect-ratio: 2; object-fit: cover; }
+.studio-enquiry .paper-service-body { justify-content: center; }
+.studio-enquiry .paper-service-actions { margin-top: 0; }
+.studio-enquiry:only-child { grid-column: 1 / -1; }
+@media (min-width: 681px) {
+  .studio-enquiry:only-child { flex-direction: row; align-items: center; }
+  .studio-enquiry:only-child > :first-child { width: min(40%, 24rem); aspect-ratio: 1; }
+  .studio-enquiry:only-child .paper-service-body { padding: clamp(1.5rem, 4vw, 4rem); max-width: 45rem; }
+  .studio-enquiry:only-child h3 { font-size: clamp(1.6rem, 3vw, 2.5rem); }
+}
+@media (max-width: 400px) {
+  .studio-controls button { min-width: 24px; }
+  .studio-controls button:first-child, .studio-controls button:last-child { margin-inline: 0; }
+}

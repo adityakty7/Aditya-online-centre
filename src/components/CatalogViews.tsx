@@ -13,6 +13,7 @@ import {
 } from '../types';
 import { INITIAL_SERVICES, SERVICE_CATEGORIES } from '../data/initialCatalog';
 import { BUSINESS_INFO } from '../config/businessInfo';
+import { browseCategory, browseLabels, certificateKey, enquiries, startingFee, type Enquiry } from '../data/studioServices';
 import { PaperStudioHome, formCategories } from './PaperStudioHome';
 import { catalogueCategoryPriority, orderCatalogServices } from '../utils/catalogArtwork';
 import {
@@ -722,6 +723,9 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
 
   const categoriesToDisplay = React.useMemo(() => {
     const entries = new Map((categories?.length ? categories : SERVICE_CATEGORIES).map(item => [item.key, item]));
+    for (const label of browseLabels) {
+      entries.set(label.key, { summaryEn: '', summaryHi: '', ...label });
+    }
     for (const service of activeServices) {
       if (!entries.has(service.category)) {
         const label = service.category.replaceAll('_', ' ');
@@ -739,7 +743,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
   const filteredServices = React.useMemo(() => {
     return orderCatalogServices(activeServices).filter((srv) => {
       const matchesCat =
-        selectedCategory === 'all' || srv.category === selectedCategory ||
+        selectedCategory === 'all' || browseCategory(srv) === selectedCategory ||
         (selectedCategory === 'online_forms' && formCategories.includes(srv.category));
       const q = searchQuery.trim().toLowerCase();
       if (!q) return matchesCat;
@@ -748,6 +752,8 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
         (srv.titleEn.toLowerCase().includes(q) ||
           srv.titleHi.toLowerCase().includes(q) ||
           srv.descEn.toLowerCase().includes(q) ||
+          srv.descHi.toLowerCase().includes(q) ||
+          (normalizeServiceId(srv.id) === 'srv-bihar-residence-certificate' && 'resident certificate domicile'.includes(q)) ||
           srv.requiredDocs.toLowerCase().includes(q))
       );
     });
@@ -1144,7 +1150,15 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
   }
 
   const officialForms = matchingForms(selectedCategory, searchQuery);
-  const visibleCategories = categoriesToDisplay.filter(c => c.key === 'all' || activeServices.some(s => s.category === c.key));
+  const visibleCategories = categoriesToDisplay.filter(c =>
+    c.key === 'all' || activeServices.some(s => browseCategory(s) === c.key) || enquiries.some(item => item.category === c.key)
+  );
+  const query = searchQuery.trim().toLowerCase();
+  const visibleEnquiries = enquiries.filter(item => {
+    const matches = selectedCategory === 'all' || selectedCategory === item.category ||
+      (selectedCategory === 'online_forms' && item.category === certificateKey);
+    return matches && [...item.title, ...item.description, item.keywords].join(' ').toLowerCase().includes(query);
+  });
   const quickCategories = [
     { key: 'all', en: 'All', hi: 'सभी' },
     { key: 'pdf_tools', en: 'PDF / Photo', hi: 'PDF / फ़ोटो' },
@@ -1154,9 +1168,10 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
   ].filter(category => category.key === 'all' || visibleCategories.some(item => item.key === category.key));
   const groupedServices = new Map<string, DigitalService[]>();
   for (const service of filteredServices) {
-    const group = groupedServices.get(service.category) ?? [];
+    const category = browseCategory(service);
+    const group = groupedServices.get(category) ?? [];
     group.push(service);
-    groupedServices.set(service.category, group);
+    groupedServices.set(category, group);
   }
   return <section id="service-catalog-section" className="paper-catalog paper-wrap" data-motion={globalDisable3D ? 'off' : 'on'}>
     <h1>{en ? 'Browse services' : 'सेवाएँ देखें'}</h1>
@@ -1182,15 +1197,17 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
         </button>
       ))}
     </div>
-    {filteredServices.length === 0 && !officialForms.length && <div className="paper-empty"><p>{en ? 'No services match your search.' : 'इस खोज से कोई सेवा नहीं मिली।'}</p><button className="paper-btn" onClick={() => browse('all')}>{en ? 'Show all services' : 'सभी सेवाएँ देखें'}</button></div>}
+    {filteredServices.length === 0 && !visibleEnquiries.length && !officialForms.length && <div className="paper-empty"><p>{en ? 'No services match your search.' : 'इस खोज से कोई सेवा नहीं मिली।'}</p><button className="paper-btn" onClick={() => browse('all')}>{en ? 'Show all services' : 'सभी सेवाएँ देखें'}</button></div>}
     {visibleCategories.map(category => {
-      const cards = groupedServices.get(category.key);
-      if (!cards?.length) return null;
+      const cards = groupedServices.get(category.key) ?? [];
+      const requests = visibleEnquiries.filter(item => item.category === category.key);
+      const count = cards.length + requests.length;
+      if (!count) return null;
       const headingId = 'category-heading-' + category.key;
       return <section key={category.key} className="paper-service-group" aria-labelledby={headingId}>
         <div className="paper-group-heading">
           <h2 id={headingId}>{en ? category.labelEn : category.labelHi}</h2>
-          <span>{cards.length} {en ? (cards.length === 1 ? 'service' : 'services') : 'सेवाएँ'}</span>
+          <span>{count} {en ? (count === 1 ? 'service' : 'services') : 'सेवाएँ'}</span>
         </div>
         <div className="paper-service-list">{cards.map(srv => {
           const id = normalizeServiceId(srv.id);
@@ -1213,13 +1230,39 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
             <div className="paper-service-links"><a href={buildServiceWhatsAppUrl(srv.titleEn)} data-testid={'whatsapp-order-' + srv.id}>WhatsApp</a>
             {draft && <button onClick={() => { setLivePreviewTemplateId(id === 'srv-marriage-biodata' ? 'marriage-biodata' : 'bank-unfreeze'); setLivePreviewOpen(true); }}>{en ? 'Preview a draft' : 'ड्राफ़्ट देखें'}</button>}</div>
             </div></article>;
-        })}</div>
+        })}
+          {requests.map(item => <EnquiryCard key={item.id} item={item} en={en}/>)}
+        </div>
       </section>;
     })}
     <GovernmentForms items={officialForms} en={en}/>
     <LiveDraftPreviewModal isOpen={livePreviewOpen} initialTemplateId={livePreviewTemplateId} lang={lang} services={activeServices} onClose={() => setLivePreviewOpen(false)} onOrderService={onStartOrder}/>
   </section>;
 };
+
+function EnquiryCard({ item, en }: { item: Enquiry; en: boolean }) {
+  const title = item.title[en ? 0 : 1];
+  const message = en
+    ? 'Hi Aditya, I would like a quote for ' + title + '. Please share the next steps.'
+    : 'नमस्ते आदित्य, मुझे ' + title + ' के लिए शुल्क और प्रक्रिया की जानकारी चाहिए।';
+  return <article className="paper-service studio-enquiry" data-enquiry={item.id}>
+    {item.artworkPosition
+      ? <div className="studio-cover" data-identity-art="true" style={{ backgroundPosition: item.artworkPosition }} aria-hidden="true"/>
+      : <img src="/assets/services/certificate-cover.webp" alt="" loading="lazy"/>}
+    <div className="paper-service-body">
+      <h3>{title}</h3>
+      <div className="paper-service-meta">
+        <strong>{item.startingPrice ? startingFee(item.startingPrice, en) : (en ? 'Fee on enquiry' : 'शुल्क पूछें')}</strong>
+      </div>
+      <p>{item.description[en ? 0 : 1]}</p>
+      <div className="paper-service-actions">
+        <a className="paper-btn primary" href={BUSINESS_INFO.whatsappUrl + '?text=' + encodeURIComponent(message)}>
+          {en ? 'Get a WhatsApp quote' : 'WhatsApp पर शुल्क पूछें'}
+        </a>
+      </div>
+    </div>
+  </article>;
+}
 
 const cardTitles: Record<string, [string, string]> = {
   'srv-govt-job-form': ['Job & exam forms', 'नौकरी और परीक्षा फ़ॉर्म'],

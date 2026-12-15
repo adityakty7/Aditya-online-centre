@@ -1,16 +1,18 @@
 import React from 'react';
 import { ArrowLeft, ArrowRight, Expand } from 'lucide-react';
 import type { DigitalService } from '../types';
-import { catalogueCategoryPriority } from '../utils/catalogArtwork';
+import { browseCategory, browseLabels, certificateKey, enquiries, startingFee } from '../data/studioServices';
 
 const covers = [
-  { key: 'pdf_tools', en: 'PDF & photo', hi: 'PDF और फ़ोटो', position: '0 0', color: '#052d87' },
-  { key: 'bihar_certificates_ration', en: 'Bihar certificates & ration', hi: 'बिहार प्रमाणपत्र और राशन', position: '0 100%', color: '#84450b' },
-  { key: 'govt_job_assistance', en: 'Jobs & exams', hi: 'नौकरी और परीक्षा', position: '50% 0', color: '#064129' },
-  { key: 'resume_biodata', en: 'Resume & biodata', hi: 'रिज़्यूमे और बायोडाटा', position: '100% 0', color: '#68071a' },
+  { key: 'aadhaar', position: '0 0', color: '#9c0804', newArt: true },
+  { key: 'pan', en: 'PAN Card', hi: 'पैन कार्ड', position: '100% 0', color: '#06277e', newArt: true },
   { key: 'scholarship_admission', en: 'Scholarships', hi: 'छात्रवृत्ति', position: '50% 100%', color: '#51123f' },
+  { key: certificateKey, position: '0 100%', color: '#84450b' },
+  { key: 'resume_biodata', en: 'Resume & biodata', hi: 'रिज़्यूमे और बायोडाटा', position: '100% 0', color: '#68071a' },
   { key: 'voter_id', en: 'Voter ID', hi: 'वोटर आईडी', position: '100% 100%', color: '#00585a' },
-].sort((a, b) => catalogueCategoryPriority.indexOf(a.key) - catalogueCategoryPriority.indexOf(b.key));
+  { key: 'website_development', color: '#30125b', newArt: true },
+  { key: 'app_development', color: '#014352', newArt: true },
+];
 
 interface ControlsProps {
   en: boolean;
@@ -45,8 +47,18 @@ export function PopularServices({ en, services, browse }: PopularProps) {
   const [index, setIndex] = React.useState(0);
   const [stops, setStops] = React.useState<number[]>([]);
   const items = covers.flatMap(cover => {
-    const prices = services.filter(s => s.category === cover.key).map(s => s.priceInr);
-    return prices.length ? [{ ...cover, price: Math.min(...prices), variable: new Set(prices).size > 1 }] : [];
+    const prices = services.filter(s => browseCategory(s) === cover.key).map(s => s.priceInr);
+    const quote = enquiries.find(item => item.category === cover.key);
+    if (quote?.startingPrice) prices.push(quote.startingPrice);
+    if (!prices.length && !quote) return [];
+    const minimum = Math.min(...prices);
+    const label = browseLabels.find(entry => entry.key === cover.key);
+    const fee = quote || new Set(prices).size > 1 ? startingFee(minimum, en) : '₹' + minimum;
+    return [{
+      ...cover, position: cover.position ?? quote?.artworkPosition,
+      title: en ? label?.labelEn ?? cover.en : label?.labelHi ?? cover.hi,
+      fee: prices.length ? fee : (en ? 'Ask for fee' : 'शुल्क पूछें'),
+    }];
   });
 
   React.useLayoutEffect(() => {
@@ -86,10 +98,10 @@ export function PopularServices({ en, services, browse }: PopularProps) {
     <div className="studio-rail" ref={rail}>
       {items.map(item => (
         <button key={item.key} onClick={() => browse(item.key)} style={{ backgroundColor: item.color }}>
-          <span className="studio-cover" aria-hidden="true" style={{ backgroundPosition: item.position }}/>
-          <strong>{en ? item.en : item.hi}</strong>
+          <span className="studio-cover" data-identity-art={item.newArt} aria-hidden="true" style={{ backgroundPosition: item.position }}/>
+          <strong>{item.title}</strong>
           <span className="studio-price">
-            {item.variable && en && 'From '}₹{item.price}{item.variable && !en && ' से'}
+            {item.fee}
             <ArrowRight size={18}/>
           </span>
         </button>

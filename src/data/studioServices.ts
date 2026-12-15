@@ -1,0 +1,75 @@
+import type { DigitalService } from '../types';
+import { normalizeServiceId } from '../utils/rules';
+
+export const certificateKey = 'bihar_certificates_ration';
+
+// Group legacy records for browsing only. Orders still use the original Firestore service.
+export function browseCategory(service: DigitalService) {
+  const id = normalizeServiceId(service.id);
+  if (id === 'srv-aadhaar-pan-update') return 'aadhaar';
+  if (id.startsWith('srv-bihar-ration-')) return 'ration_card';
+  if (id === 'srv-citizen-form-support' || id === 'srv-bihar-land-lpc') return certificateKey;
+  return service.category;
+}
+
+export const browseLabels = [
+  { key: 'aadhaar', labelEn: 'Aadhaar Card', labelHi: 'आधार कार्ड' },
+  { key: certificateKey, labelEn: 'Bihar Certificates', labelHi: 'बिहार प्रमाणपत्र' },
+  { key: 'ration_card', labelEn: 'Bihar Ration Card', labelHi: 'बिहार राशन कार्ड' },
+  { key: 'website_development', labelEn: 'Website Development', labelHi: 'वेबसाइट डेवलपमेंट' },
+  { key: 'app_development', labelEn: 'App Development', labelHi: 'ऐप डेवलपमेंट' },
+];
+
+export interface Enquiry {
+  id: string;
+  category: string;
+  title: [string, string];
+  description: [string, string];
+  startingPrice?: number;
+  artworkPosition?: string;
+  keywords: string;
+}
+
+export const enquiries: Enquiry[] = [
+  {
+    id: 'birth-certificate', category: certificateKey,
+    title: ['Bihar birth certificate', 'बिहार जन्म प्रमाणपत्र'],
+    description: [
+      'Get help with registration or a copy. Tell us the district and whether the birth is already registered.',
+      'पंजीकरण या प्रमाणपत्र की प्रति के लिए ज़िला और जन्म पंजीकरण की स्थिति बताएँ।',
+    ],
+    keywords: 'born janam janm जन्म प्रमाण पत्र',
+  },
+  {
+    id: 'death-certificate', category: certificateKey,
+    title: ['Bihar death certificate', 'बिहार मृत्यु प्रमाणपत्र'],
+    description: [
+      'Get help with registration or a copy. Tell us the district and whether the death is already registered.',
+      'पंजीकरण या प्रमाणपत्र की प्रति के लिए ज़िला और मृत्यु पंजीकरण की स्थिति बताएँ।',
+    ],
+    keywords: 'mrityu मृत्यु प्रमाण पत्र',
+  },
+  {
+    id: 'website', category: 'website_development',
+    title: ['Business website', 'बिज़नेस वेबसाइट'],
+    description: [
+      'A mobile-friendly website with up to five pages, a contact form and WhatsApp. Share your business type, pages and launch date. Domain, hosting and online stores are quoted separately.',
+      'पाँच पेज तक की मोबाइल फ़्रेंडली वेबसाइट, संपर्क फ़ॉर्म और WhatsApp। अपना व्यवसाय, पेज और लॉन्च की तारीख बताएँ। डोमेन, होस्टिंग और ऑनलाइन स्टोर का शुल्क अलग है।',
+    ],
+    startingPrice: 9999, artworkPosition: '0 100%', keywords: 'web design development portfolio site वेबसाइट डेवलपमेंट',
+  },
+  {
+    id: 'app', category: 'app_development',
+    title: ['Custom mobile app', 'कस्टम मोबाइल ऐप'],
+    description: [
+      'A starter app for one mobile platform with up to five screens. Share the platform, main features and deadline. Backend, payments and store publishing are quoted separately.',
+      'एक मोबाइल प्लेटफ़ॉर्म के लिए पाँच स्क्रीन तक का ऐप। प्लेटफ़ॉर्म, मुख्य फीचर और समय सीमा बताएँ। बैकएंड, पेमेंट और स्टोर पर प्रकाशन का शुल्क अलग है।',
+    ],
+    startingPrice: 29999, artworkPosition: '100% 100%', keywords: 'app development android ios ऐप डेवलपमेंट',
+  },
+];
+
+export function startingFee(price: number, en: boolean) {
+  const fee = '₹' + price.toLocaleString('en-IN');
+  return en ? 'From ' + fee : fee + ' से';
+}
