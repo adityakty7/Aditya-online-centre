@@ -1,27 +1,36 @@
 import React from 'react';
+import { PopularServices, SampleFan, type StudioSample } from './StudioCarousels';
 import { DocumentSample } from './DocumentSample';
-import { BookUser, FileImage, Laptop, MapPin, X, Clock, MessageCircle } from 'lucide-react';
+import { ArrowRight, Search, FileUp, ListChecks, MapPin, X, Clock, MessageCircle } from 'lucide-react';
 import { normalizeServiceId } from '../utils/rules';
 import { BUSINESS_INFO } from '../config/businessInfo';
 import type { AppView, DigitalService, Language } from '../types';
 
 const artwork = '/assets/paper-studio/';
-const categories = [
-  { key: 'pdf_tools', icon: FileImage, en: 'PDF & Photo', hi: 'PDF और फ़ोटो', sub: 'PDF tools and photo sizing', subHi: 'PDF और फ़ोटो रीसाइज़' },
-  { key: 'online_forms', icon: Laptop, en: 'Online Forms', hi: 'ऑनलाइन फ़ॉर्म', sub: 'Exams, scholarships, certificates', subHi: 'परीक्षा, छात्रवृत्ति और प्रमाणपत्र' },
-  { key: 'resume_biodata', icon: BookUser, en: 'Resume & Biodata', hi: 'रिज़्यूमे और बायोडाटा', sub: 'CVs and marriage profiles', subHi: 'नौकरी और विवाह प्रोफ़ाइल' },
-];
 export const formCategories = [
   'govt_job_assistance', 'scholarship_admission', 'other_online_forms', 'bihar_certificates_ration',
   'voter_id', 'aadhaar', 'pan', 'passport_pcc', 'bihar_land_records', 'driving_licence_vehicle_rc',
   'digital_documents_epfo', 'pension_health_benefits', 'small_business_public_requests',
 ];
-const samples = [
-  { image: 'resume', en: 'Professional resume', hi: 'प्रोफ़ेशनल रिज़्यूमे', id: 'srv-modern-resume', category: 'resume_biodata' },
-  { image: 'biodata', en: 'Marriage biodata', hi: 'विवाह बायोडाटा', id: 'srv-marriage-biodata', category: 'resume_biodata' },
-  { image: 'forms', en: 'Application form', hi: 'आवेदन फ़ॉर्म', id: 'srv-govt-job-form', category: 'online_forms' },
-  { image: 'photos', en: 'Passport photos', hi: 'पासपोर्ट फ़ोटो', id: 'srv-pdf-resize-merge', category: 'pdf_tools' },
-];
+function OrderingSteps({ en }: { en: boolean }) {
+  const steps = [
+    { icon: Search, title: en ? 'Choose a service' : 'सेवा चुनें',
+      text: en ? 'Check the fee, timing and documents you’ll need.' : 'शुल्क, समय और ज़रूरी दस्तावेज़ देखें।' },
+    { icon: FileUp, title: en ? 'Send your details' : 'जानकारी भेजें',
+      text: en ? 'Fill in the form and attach the requested files.' : 'फ़ॉर्म भरें और माँगी गई फ़ाइलें जोड़ें।' },
+    { icon: ListChecks, title: en ? 'Track your order' : 'ऑर्डर ट्रैक करें',
+      text: en ? 'Use your order ID to check progress and get your files.' : 'ऑर्डर आईडी से स्थिति देखें और तैयार फ़ाइलें पाएँ।' },
+  ];
+  return <section className="studio-order" aria-labelledby="order-steps">
+    <div className="paper-wrap">
+      <h2 id="order-steps">{en ? 'How ordering works' : 'ऑर्डर कैसे करें'}</h2>
+      <ol>{steps.map(({ icon: Icon, title, text }) => <li key={title}>
+        <Icon size={29} strokeWidth={1.6} aria-hidden="true"/>
+        <div><h3>{title}</h3><p>{text}</p></div>
+      </li>)}</ol>
+    </div>
+  </section>;
+}
 
 interface Props {
   lang: Language;
@@ -34,7 +43,7 @@ interface Props {
 }
 export function PaperStudioHome({ lang, services, browse, navigate, inspect, motionOff, children }: Props) {
   const en = lang === 'en';
-  const [sample, setSample] = React.useState<(typeof samples)[number] | null>(null);
+  const [sample, setSample] = React.useState<StudioSample | null>(null);
   const [zoomed, setZoomed] = React.useState(false);
   const dialog = React.useRef<HTMLDialogElement>(null);
   React.useEffect(() => { if (sample) dialog.current?.showModal(); }, [sample]);
@@ -45,20 +54,25 @@ export function PaperStudioHome({ lang, services, browse, navigate, inspect, mot
           <div className="paper-hero-copy">
             <p className="paper-location"><MapPin size={16} aria-hidden="true"/>{en ? 'Kateya, Gopalganj · Bihar' : 'कटेया, गोपालगंज · बिहार'}</p>
             <h1>{en ? 'Your documents,' : 'आपके दस्तावेज़,'}<br/><em>{en ? 'ready to go.' : 'बिल्कुल तैयार।'}</em></h1>
-            <p className="paper-intro">{en ? 'Resumes, biodata and help with online forms, right here in Kateya.' : 'रिज़्यूमे, बायोडाटा और ऑनलाइन फ़ॉर्म भरने में मदद, यहीं कटेया में।'}</p>
-            <div className="paper-actions"><button className="paper-btn primary" onClick={() => browse('all')}>{en ? 'Browse services' : 'सेवाएँ देखें'}</button><button className="paper-btn" onClick={() => navigate('track-order')}>{en ? 'Track order' : 'ऑर्डर ट्रैक करें'}</button></div>
+            <p className="paper-intro">{en ? 'Online forms, resumes, biodata and photo sizing in Kateya.' : 'कटेया में ऑनलाइन फ़ॉर्म, रिज़्यूमे, बायोडाटा और फ़ोटो रीसाइज़ की सुविधा।'}</p>
+            <div className="paper-actions"><button className="paper-btn primary" onClick={() => browse('all')}>{en ? 'Browse services' : 'सेवाएँ देखें'}<ArrowRight size={18}/></button><button className="paper-btn" onClick={() => navigate('track-order')}>{en ? 'Track order' : 'ऑर्डर ट्रैक करें'}</button></div>
           </div>
-          <div className="paper-art"><picture><source media="(max-width: 680px)" srcSet={artwork + 'document-tray-small.webp'}/><img src={artwork + 'document-tray.webp'} width="1200" height="800" fetchPriority="high" alt={en ? 'A resume, floral biodata and photo floating above a terracotta document tray' : 'मिट्टी के रंग की ट्रे के ऊपर रिज़्यूमे, फूलों वाला बायोडाटा और फ़ोटो'}/></picture><div className="paper-layers" aria-hidden="true"><i className="paper-documents"/><i className="paper-portrait"/></div></div>
+          <picture className="paper-art">
+            <source media="(max-width: 680px)" srcSet={artwork + 'studio-desk-small.webp'}/>
+            <img src={artwork + 'studio-desk.webp'} width="1536" height="1024" fetchPriority="high"
+              alt={en ? 'Resume and floral biodata samples on a wooden tray' : 'लकड़ी की ट्रे में रिज़्यूमे और बायोडाटा के नमूने'}/>
+          </picture>
         </div>
       </section>
       <div className="paper-wrap">
-        <nav className="paper-categories" aria-label={en ? 'Browse by service' : 'श्रेणी से सेवा चुनें'}>
-          {categories.map(({key, icon: Icon, ...c}) => <button key={key} onClick={() => browse(key)}><span className="paper-icon"><Icon size={25} strokeWidth={1.5}/></span><span><strong>{en ? c.en : c.hi}</strong><small>{en ? c.sub : c.subHi}</small></span></button>)}
-        </nav>
-        <section id="work-samples" tabIndex={-1} className="paper-section">
-          <div className="paper-section-heading"><h2>{en ? 'Work samples' : 'काम के नमूने'}</h2><span aria-hidden="true"/></div>
-          <div className="paper-gallery">{samples.map(s => <button key={s.image} onClick={() => setSample(s)} aria-haspopup="dialog"><div><img loading="lazy" src={artwork + s.image + '.webp'} width="560" height="560" alt=""/></div><strong>{en ? s.en : s.hi}</strong></button>)}</div>
-        </section>
+        <PopularServices en={en} services={services} browse={browse}/>
+        <button className="studio-forms" onClick={() => browse('online_forms')}>
+          {en ? 'All online forms' : 'सभी ऑनलाइन फ़ॉर्म'} <ArrowRight size={17}/>
+        </button>
+        <SampleFan en={en} open={setSample}/>
+      </div>
+      <OrderingSteps en={en}/>
+      <div className="paper-wrap">
         {children}
         <section className="paper-visit"><div><h2>{en ? 'Visit the centre' : 'केंद्र पर आएँ'}</h2><p><MapPin size={18}/>{en ? BUSINESS_INFO.addressEn : BUSINESS_INFO.addressHi}</p><p><Clock size={18}/>{en ? BUSINESS_INFO.workingDaysEn : BUSINESS_INFO.workingDaysHi}</p></div><div className="paper-actions"><a className="paper-btn primary" href={BUSINESS_INFO.googleMapsUrl} target="_blank" rel="noreferrer" data-testid="home-google-maps-btn">{en ? 'Get directions' : 'रास्ता देखें'}</a><a className="paper-btn" href={BUSINESS_INFO.whatsappUrl}><MessageCircle size={16}/>WhatsApp</a></div></section>
       </div>

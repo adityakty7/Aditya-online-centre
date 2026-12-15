@@ -1117,7 +1117,6 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
       ['fees', en ? 'Estimate service fees' : 'सेवाओं का शुल्क जोड़ें'],
       ['compare', en ? 'Compare document layouts' : 'दस्तावेज़ के डिज़ाइन की तुलना करें'],
       ['radar', en ? 'Exam & scholarship notices' : 'परीक्षा और छात्रवृत्ति सूचनाएँ'],
-      ['faq', en ? 'Common questions' : 'सामान्य प्रश्न'],
     ];
     return <PaperStudioHome lang={lang} services={activeServices} browse={browse} navigate={onNavigate} inspect={onInspectService} motionOff={globalDisable3D}>
       <section className="paper-section paper-tools">
@@ -1129,9 +1128,17 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
             {key === 'fees' && <InteractiveBundleEstimator lang={lang} services={activeServices} onStartOrder={onStartOrder}/>}
             {key === 'compare' && <BeforeAfterTransformationStudio lang={lang} services={activeServices} onStartOrder={onStartOrder} onInspectService={onInspectService}/>}
             {key === 'radar' && <ExamRadarSection lang={lang} items={examRadarItems} services={activeServices} onBookSlot={onStartOrder}/>}
-            {key === 'faq' && <div className="paper-faq">{questions.map(q => <details key={q.num}><summary>{en ? q.qEn : q.qHi}</summary><p>{en ? q.aEn : q.aHi}</p></details>)}</div>}
           </>}</div>
         </div>)}
+      </section>
+      <section className="paper-section paper-faq">
+        <h2>{en ? 'Common questions' : 'सामान्य प्रश्न'}</h2>
+        <div>{questions.map(q => (
+          <details key={q.num}>
+            <summary>{en ? q.qEn : q.qHi}</summary>
+            <p>{en ? q.aEn : q.aHi}</p>
+          </details>
+        ))}</div>
       </section>
     </PaperStudioHome>;
   }
