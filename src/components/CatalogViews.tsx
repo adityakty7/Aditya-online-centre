@@ -1,3 +1,4 @@
+import { catalogIcon } from './CatalogIcon';
 import React from 'react';
 import { GovernmentForms, matchingForms } from './GovernmentForms';
 import {
@@ -37,6 +38,7 @@ import {
   ArrowRight,
   ChevronDown,
   SlidersHorizontal,
+  Settings2,
   ArrowLeft,
   MessageCircle,
 } from 'lucide-react';
@@ -73,6 +75,13 @@ function formatCatalogDocLabel(raw: string): string {
  * Showcases both Job Resume (ATS-Ready) and Marriage Biodata tabs with an interactive
  * comparison slider (0% to 100%) and direct 1-click Order action.
  */
+const searchAliases: Record<string, string[]> = {
+  'srv-aadhaar-pan-update': ['aadhar', 'adhar', 'adhaar', 'aadhar card', 'aadharcard', 'aadhaar card'],
+  'srv-bihar-residence-certificate': ['niwas', 'nivas', 'awasiy', 'awasiya', 'domicile', 'resident certificate'],
+  'srv-bihar-income-certificate': ['aay', 'aay praman patra', 'income certificate'],
+  'srv-bihar-caste-certificate': ['jati', 'jaati', 'caste certificate'],
+};
+
 const BeforeAfterTransformationStudio: React.FC<{
   lang: Language;
   services: DigitalService[];
@@ -748,7 +757,9 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
       if (!q) return matchesCat;
       return (
         matchesCat &&
-        (srv.titleEn.toLowerCase().includes(q) ||
+        ((searchAliases[normalizeServiceId(srv.id)] ?? []).includes(q) ||
+          (srv.category === 'pan' && ['pan card', 'pancard'].includes(q)) ||
+          srv.titleEn.toLowerCase().includes(q) ||
           srv.titleHi.toLowerCase().includes(q) ||
           srv.descEn.toLowerCase().includes(q) ||
           srv.descHi.toLowerCase().includes(q) ||
@@ -773,7 +784,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
     );
 
     const categoryMeta = categoriesToDisplay.find(
-      (c) => c.key === selectedService.category
+      (c) => c.key === browseCategory(selectedService)
     );
 
     return (
@@ -796,10 +807,6 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
               </button>
 
               <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 font-mono-tabular text-xs text-[#D8D3C8]">
-                <span className="text-[#FFB547] font-bold">
-                  {selectedService.id.toUpperCase()}
-                </span>
-                <span aria-hidden="true">·</span>
                 <span>
                   {lang === 'en'
                     ? categoryMeta?.labelEn || selectedService.category
@@ -811,18 +818,6 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
             {/* Asymmetric Monograph Title & Glass Price Block */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-8 items-end">
               <div className="lg:col-span-8 space-y-4">
-                <div className="inline-flex items-center gap-2.5 px-3 py-1 rounded-full bg-[#FF5C35]/15 border border-[#FF5C35]/40 text-xs font-mono-tabular uppercase tracking-[0.16em] text-[#FFB547]">
-                  <span>01. SERVICE SPECIFICATION</span>
-                  {selectedService.featured && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="text-white font-bold">
-                        {lang === 'en' ? 'FLAGSHIP SERVICE' : 'प्रमुख सेवा'}
-                      </span>
-                    </>
-                  )}
-                </div>
-
                 <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight leading-[1.06]">
                   {lang === 'en'
                     ? selectedService.titleEn
@@ -1160,6 +1155,9 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
   });
   const quickCategories = [
     { key: 'all', en: 'All', hi: 'सभी' },
+    { key: 'aadhaar', en: 'Aadhaar', hi: 'आधार' },
+    { key: 'pan', en: 'PAN', hi: 'पैन' },
+    { key: 'scholarship_admission', en: 'Scholarships', hi: 'छात्रवृत्ति' },
     { key: 'pdf_tools', en: 'PDF / Photo', hi: 'PDF / फ़ोटो' },
     { key: 'bihar_certificates_ration', en: 'Bihar Certificates', hi: 'बिहार प्रमाणपत्र' },
     { key: 'govt_job_assistance', en: 'Job / Exam', hi: 'नौकरी / परीक्षा' },
@@ -1173,16 +1171,18 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
     groupedServices.set(category, group);
   }
   return <section id="service-catalog-section" className="paper-catalog paper-wrap" data-motion={globalDisable3D ? 'off' : 'on'}>
-    <h1>{en ? 'Browse services' : 'सेवाएँ देखें'}</h1>
+    <div className="catalog-top">
+    <h1>{en ? 'Find a service' : 'सेवा खोजें'}</h1>
     <div className="paper-filters">
-      <label><span>{en ? 'Search services' : 'सेवाएँ खोजें'}</span><input type="search" value={searchQuery} onChange={e => onChangeSearch(e.target.value)} placeholder={en ? 'Try resume, PDF or scholarship' : 'रिज़्यूमे, PDF या छात्रवृत्ति'}/></label>
-      <label><span>{en ? 'Category' : 'श्रेणी'}</span><select value={selectedCategory} onChange={e => onSelectCategory(e.target.value)}>
+      <label className="search-entry"><span className="sr-only">{en ? 'Search services' : 'सेवाएँ खोजें'}</span><Search size={19}/><input type="search" value={searchQuery} onChange={e => onChangeSearch(e.target.value)} placeholder={en ? 'Search Aadhaar, PAN, income…' : 'आधार, पैन, आय प्रमाणपत्र…'}/></label>
+      <label><span className="sr-only">{en ? 'Category' : 'श्रेणी'}</span><select value={selectedCategory} onChange={e => onSelectCategory(e.target.value)}>
         {!visibleCategories.some(c => c.key === 'all') && <option value="all">{en ? 'All services' : 'सभी सेवाएँ'}</option>}
         {visibleCategories.map(c => <option key={c.key} value={c.key}>{en ? c.labelEn : c.labelHi}</option>)}
         <option value="government_forms">{en ? 'Government forms & scholarships' : 'सरकारी फ़ॉर्म और छात्रवृत्तियाँ'}</option>
         <option value="online_forms">{en ? 'All online forms' : 'सभी ऑनलाइन फ़ॉर्म'}</option>
       </select></label>
-      <button className="paper-btn" aria-pressed={!globalDisable3D} onClick={handleToggleGlobal3D}>{en ? '3D motion' : '3D एनीमेशन'} · {globalDisable3D ? (en ? 'Off' : 'बंद') : (en ? 'On' : 'चालू')}</button>
+      <button className="paper-btn" title={en ? '3D motion' : '3D एनीमेशन'} aria-pressed={!globalDisable3D} onClick={handleToggleGlobal3D}><Settings2 size={17}/>{en ? '3D motion' : '3D एनीमेशन'} · {globalDisable3D ? (en ? 'Off' : 'बंद') : (en ? 'On' : 'चालू')}</button>
+    </div>
     </div>
     <div className="paper-quick-filters" role="group" aria-label={en ? 'Quick category filters' : 'त्वरित श्रेणी फ़िल्टर'}>
       {quickCategories.map(category => (
@@ -1196,6 +1196,10 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
         </button>
       ))}
     </div>
+    {(searchQuery || selectedCategory !== 'all') && <div className="search-results">
+      <span role="status">{filteredServices.length + visibleEnquiries.length + officialForms.length} {en ? 'results' : 'परिणाम'}</span>
+      <button onClick={() => browse('all')}>{en ? 'Clear filters' : 'फ़िल्टर हटाएँ'}</button>
+    </div>}
     {filteredServices.length === 0 && !visibleEnquiries.length && !officialForms.length && <div className="paper-empty"><p>{en ? 'No services match your search.' : 'इस खोज से कोई सेवा नहीं मिली।'}</p><button className="paper-btn" onClick={() => browse('all')}>{en ? 'Show all services' : 'सभी सेवाएँ देखें'}</button></div>}
     {visibleCategories.map(category => {
       const cards = groupedServices.get(category.key) ?? [];
@@ -1220,13 +1224,13 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
             <Service3DVisualStage service={srv} lang={lang} globalDisableAnimation={globalDisable3D} variant="card"/>
             <div className="paper-service-body">
               <h3>{shortTitle || title}</h3>
-              <div className="paper-service-meta"><strong>₹{srv.priceInr}</strong>{estimate && <span>{en ? 'Est.' : 'अनुमानित'} {estimate}</span>}</div>
+              <div className="paper-service-meta"><strong>₹{srv.priceInr}</strong>{estimate && <span>{estimate === 'Confirm after review' ? 'Time confirmed after review' : estimate}</span>}</div>
               {requiredCount > 0 && <p className="paper-required-count">
                 {en ? `${requiredCount} ${requiredCount === 1 ? 'document' : 'documents'} required` : `${requiredCount} आवश्यक दस्तावेज़`}
               </p>}
               <p className="paper-card-description">{en ? srv.descEn : srv.descHi}</p>
               <div className="paper-service-actions"><button className="paper-btn primary" onClick={() => onStartOrder(srv)}>{checkoutReady ? (en ? 'Apply' : 'आवेदन करें') : (en ? 'Request service' : 'सेवा के लिए संपर्क') }</button><button className="paper-details-link" onClick={() => onInspectService(srv)}>{en ? 'Service details' : 'सेवा विवरण'}</button></div>
-            <div className="paper-service-links"><a href={buildServiceWhatsAppUrl(srv.titleEn)} data-testid={'whatsapp-order-' + srv.id}>WhatsApp</a>
+            <div className="paper-service-links"><a href={buildServiceWhatsAppUrl(srv.titleEn)} data-testid={'whatsapp-order-' + srv.id} title="WhatsApp" aria-label={'WhatsApp · ' + title}><MessageCircle size={19}/></a>
             {draft && <button onClick={() => { setLivePreviewTemplateId(id === 'srv-marriage-biodata' ? 'marriage-biodata' : 'bank-unfreeze'); setLivePreviewOpen(true); }}>{en ? 'Preview a draft' : 'ड्राफ़्ट देखें'}</button>}</div>
             </div></article>;
         })}
@@ -1247,7 +1251,7 @@ function EnquiryCard({ item, en }: { item: Enquiry; en: boolean }) {
   return <article className="paper-service studio-enquiry" data-enquiry={item.id}>
     {item.artworkPosition
       ? <div className="studio-cover" data-identity-art="true" style={{ backgroundPosition: item.artworkPosition }} aria-hidden="true"/>
-      : <img src="/assets/services/certificate-cover.webp" alt="" loading="lazy"/>}
+      : catalogIcon(item.id)}
     <div className="paper-service-body">
       <h3>{title}</h3>
       <div className="paper-service-meta">

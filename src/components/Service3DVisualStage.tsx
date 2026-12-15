@@ -1,3 +1,4 @@
+import { catalogIcon } from './CatalogIcon';
 import React from 'react';
 import { artworkForService } from '../utils/catalogArtwork';
 import {
@@ -833,6 +834,7 @@ export const Service3DVisualStage: React.FC<Service3DVisualStageProps> = ({
       ? 'service-3d-float-stage'
       : '';
 
+  const illustration = !showCustomImage && variant !== 'preview' ? catalogIcon(service.id) : null;
   const artwork = artworkForService(service);
   const icon = (
     <img className="service-art-icon" src={artwork.icon} alt="" width={48} height={48} loading="lazy" />
@@ -843,11 +845,13 @@ export const Service3DVisualStage: React.FC<Service3DVisualStageProps> = ({
       <div className={'service-artwork service-artwork-' + variant}
         data-testid={`service-3d-stage-${service.id}`} data-visual-mode={showCustomImage ? 'custom_upload' : 'default_3d'}
         data-animation-enabled={motionAllowed}>
+        {illustration ?? <>
         <img className="service-art-cover" src={showCustomImage ? resolvedConfig.customImageUrl : artwork.cover} alt=""
           onError={showCustomImage ? () => setImgError(true) : undefined}
           loading={variant === 'detail' ? 'eager' : 'lazy'} width={720} height={480}
           style={{ objectPosition: `${safeFocalX}% ${safeFocalY}%`, scale: safeScale }}/>
         {icon}
+        </>}
       </div>
     );
   }

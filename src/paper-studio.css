@@ -462,3 +462,84 @@
   .studio-controls button { min-width: 24px; }
   .studio-controls button:first-child, .studio-controls button:last-child { margin-inline: 0; }
 }
+
+/* Service directory */
+.paper-catalog { padding-top: 1.5rem; }
+.catalog-top {
+  padding: 2.25rem;
+  border-radius: 1.3rem;
+  background: linear-gradient(90deg, #f3e4ce 37%, #f3e4cef0 57%, transparent 78%), url('/assets/paper-studio/studio-desk.webp') right 32% / 47% auto no-repeat, #f3e4ce;
+}
+.catalog-top h1 { font-size: clamp(2.1rem,4vw,3.4rem); }
+.catalog-top .paper-filters { margin: 1.5rem 0 0; max-width: 74%; gap: .65rem; }
+.catalog-top .paper-filters label { min-width: 0; flex: 1; }
+.catalog-top .paper-filters .search-entry { position: relative; flex: 1.6; }
+.search-entry svg { position: absolute; left: .85rem; top: 50%; transform: translateY(-50%); color: var(--clay-dark); }
+.paper-filters .search-entry input { padding-left: 2.65rem; }
+.catalog-top .paper-filters :is(input,select,button) { min-height: 50px; border-radius: .75rem; border: 1px solid #d6c1a9; }
+.catalog-top .paper-filters button { padding-inline: .75rem; font-size: .8rem; }
+.paper-quick-filters { margin: 1rem 0; flex-wrap: nowrap; overflow-x: auto; padding: .25rem; scrollbar-width: thin; }
+.paper-quick-filters button { flex: none; }
+.search-results { display: flex; justify-content: space-between; align-items: center; color: var(--pencil); }
+.search-results button { color: var(--clay-dark); text-decoration: underline; min-height: 44px; }
+.paper-service-group { margin-block: 1.5rem 2rem; }
+.paper-group-heading { border: 0; padding: 0; }
+.paper-group-heading h2 { font-size: clamp(1.3rem,2vw,1.7rem); letter-spacing: -.035em; }
+.paper-service-list { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+.paper-service-list > :only-child { grid-column: 1/-1; }
+.paper-orderable-card, .studio-enquiry:not(:only-child) {
+  display: grid;
+  grid-template-columns: min(31%, 10rem) minmax(0,1fr);
+  position: relative;
+  padding: 1rem; gap: 1.2rem;
+  border-radius: 1rem;
+  box-shadow: 0 4px 8px -6px #341b1324;
+}
+.paper-orderable-card > [data-visual-mode], .studio-enquiry:not(:only-child) .catalog-icon {
+  width: 100%; height: auto; aspect-ratio: 1; border-radius: .7rem; align-self: start;
+}
+.catalog-icon { display: block; width: 100%; aspect-ratio: 1; background: url('/assets/paper-studio/catalog-icons.webp') no-repeat; background-size: 402% 402%; }
+.service-artwork-detail:has(.catalog-icon) { aspect-ratio: 1; width: min(100%, 10rem); margin-inline: auto; }
+.paper-orderable-card .service-art-icon { display: none; }
+.paper-orderable-card .paper-service-body, .studio-enquiry:not(:only-child) .paper-service-body { padding: 0; }
+.paper-orderable-card .paper-service-meta { margin-bottom: .35rem; gap: .6rem; }
+.paper-orderable-card h3 { margin: .1rem 2.2rem .45rem 0; font-size: 1.15rem; }
+.paper-orderable-card .paper-card-description { font-size: .88rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-bottom: .6rem; }
+.paper-orderable-card .paper-service-links > a { position: absolute; top: .5rem; right: .55rem; color: #17654c; width: 40px; justify-content: center; }
+.paper-orderable-card .paper-service-links { margin-top: 0; }
+.paper-orderable-card .paper-service-actions { gap: 1rem; }
+.paper-orderable-card .paper-service-actions button { font-size: .88rem; }
+.paper-orderable-card .paper-btn { border-radius: 2rem; padding-inline: 1.5rem; }
+.paper-orderable-card .paper-details-link { text-underline-offset: 4px; }
+@media (min-width: 1000px) {
+  .paper-orderable-card:only-child { grid-template-columns: 8rem 1fr; }
+  .paper-orderable-card:only-child .paper-service-body { position: relative; padding-right: 18rem; }
+  .paper-orderable-card:only-child .paper-service-actions { position: absolute; right: 2.8rem; top: calc(50% - 22px); }
+  .paper-orderable-card:only-child .paper-service-links > a { right: -.5rem; top: calc(50% - 22px); }
+}
+@media (max-width: 990px) {
+  .paper-service-list { grid-template-columns: 1fr; }
+  .catalog-top { padding: 1.45rem; background-size: auto, 52% auto, auto; }
+  .catalog-top .paper-filters { max-width: none; }
+}
+@media (max-width: 680px) {
+  .paper-catalog { padding-top: .9rem; }
+  .catalog-top { padding: 1rem; background-size: auto, 54% auto, auto; background-position: center,right top,center; }
+  .catalog-top h1 { font-size: clamp(1.45rem,6.8vw,2rem); }
+  .catalog-top .paper-filters { margin-top: 1rem; gap: .5rem; }
+  .catalog-top .paper-filters .search-entry { flex-basis: 100%; }
+  .catalog-top .paper-filters select { padding-inline: .5rem; }
+  .catalog-top .paper-filters button { padding-inline: .5rem; font-size: .72rem; }
+  .catalog-top .paper-filters :is(input,select,button) { min-height: 44px; }
+  .paper-quick-filters { margin-block: .6rem; }
+  .paper-service-group { margin-block: 1rem 1.5rem; }
+  .paper-group-heading { margin-bottom: .7rem; }
+  .paper-group-heading h2 { font-size: 1.17rem; }
+  .paper-orderable-card, .studio-enquiry:not(:only-child) { padding: .7rem; gap: .7rem; grid-template-columns: 24% minmax(0,1fr); }
+  .paper-orderable-card .paper-card-description { display: none; }
+  .paper-orderable-card h3 { font-size: 1rem; margin-right: 1.9rem; }
+  .paper-orderable-card .paper-service-links > a { top: .1rem; right: .2rem; }
+  .paper-orderable-card .paper-service-actions { gap: .6rem; }
+  .paper-orderable-card .paper-service-actions button { font-size: .82rem; }
+  .paper-orderable-card .paper-btn { padding-inline: 1rem; }
+}
