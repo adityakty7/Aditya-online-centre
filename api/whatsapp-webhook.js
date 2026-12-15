@@ -84,6 +84,84 @@ async function sendWhatsApp(to, message) {
   }
 }
 
+// Live catalog: services + category labels from the same Firestore data the
+// website shows, so admin changes on the website reach the bot automatically.
+// Cached for 5 minutes per warm instance; falls back to the built-in catalog.
+let catalogCache = { at: 0, catalog: null };
+
+function mapServiceDoc(id, d) {
+  let docs = [];
+  try {
+    const parsed = JSON.parse(d.documentRequirementsJson || '[]');
+    if (Array.isArray(parsed)) {
+      docs = parsed
+        .filter(x => x && (x.labelEn || x.labelHi))
+        .sort((a, b) => (a.order || 0) - (b.order || 0))
+        .map(x => ({
+          labelEn: x.labelEn || x.labelHi,
+          labelHi: x.labelHi || x.labelEn,
+          required: x.required !== false,
+          maxSizeKb: x.maxSizeKb || 500,
+        }));
+    }
+  } catch { /* fall through to plain lists */ }
+  if (!docs.length && Array.isArray(d.requiredDocsEn) && d.requiredDocsEn.length) {
+    docs = d.requiredDocsEn.map((label, i) => ({
+      labelEn: label,
+      labelHi: (d.requiredDocsHi && d.requiredDocsHi[i]) || label,
+      required: true,
+      maxSizeKb: 500,
+    }));
+  }
+  if (!docs.length && typeof d.requiredDocs === 'string' && d.requiredDocs.trim()) {
+    docs = d.requiredDocs.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean)
+      .map(label => ({ labelEn: label, labelHi: label, required: true, maxSizeKb: 500 }));
+  }
+  return {
+    id,
+    category: d.category || 'other',
+    titleEn: d.titleEn || d.titleHi || id,
+    titleHi: d.titleHi || d.titleEn || id,
+    priceInr: Number(d.priceInr) || 0,
+    minPriceInr: Number(d.minPriceInr) || undefined,
+    maxPriceInr: Number(d.maxPriceInr) || undefined,
+    estimatedTimeEn: d.estimatedTimeEn || '',
+    estimatedTimeHi: d.estimatedTimeHi || d.estimatedTimeEn || '',
+    featured: d.featured === true,
+    docs,
+  };
+}
+
+async function loadCatalog(database) {
+  const now = Date.now();
+  if (catalogCache.catalog && now - catalogCache.at < 5 * 60 * 1000) return catalogCache.catalog;
+  try {
+    const [svcSnap, catSnap] = await Promise.all([
+      database.collection('services').get(),
+      database.collection('categories').get().catch(() => null),
+    ]);
+    const services = svcSnap.docs
+      .map(doc => ({ id: doc.id, data: doc.data() || {} }))
+      .filter(({ data }) => data.isActive !== false && (data.titleEn || data.titleHi))
+      .map(({ id, data }) => mapServiceDoc(id, data))
+      .sort((a, b) => (b.featured - a.featured) || a.titleEn.localeCompare(b.titleEn));
+    if (!services.length) return CATALOG;
+    const categories = {};
+    if (catSnap) {
+      for (const doc of catSnap.docs) {
+        const d = doc.data() || {};
+        if (d.key && d.key !== 'all') categories[d.key] = { labelEn: d.labelEn || '', labelHi: d.labelHi || '' };
+      }
+    }
+    const catalog = { services, categories };
+    catalogCache = { at: now, catalog };
+    return catalog;
+  } catch (err) {
+    console.error('catalog load failed, using fallback', err);
+    return catalogCache.catalog || CATALOG;
+  }
+}
+
 // Store implementation over Firestore (Admin SDK bypasses security rules).
 function makeStore(database) {
   return {
@@ -246,7 +324,8 @@ export default async function handler(req, res) {
               session.stage = 'register_start';
             }
           }
-          const { replies, operatorNotices } = await handleCustomer(store, session, input, from, profileName);
+          const catalog = await loadCatalog(database);
+          const { replies, operatorNotices } = await handleCustomer(store, session, input, from, profileName, catalog);
           await sessionRef.set({ ...session, updatedAt: FieldValue.serverTimestamp() });
           for (const text of replies) await sendWhatsApp(from, text);
           for (const notice of operatorNotices) await sendWhatsApp(OPERATOR_WA, notice);

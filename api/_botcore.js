@@ -1,5 +1,7 @@
 // Aditya Online Center — WhatsApp bot core for the Vercel webhook function.
-// Customer-facing language: English. The menu is a WhatsApp interactive list
+// Customer-facing language: English. The live service catalog comes from the
+// website's Firestore 'services' collection (loaded by the webhook); the
+// CATALOG below is only an offline fallback. The menu is a WhatsApp interactive list
 // (tap "Select Service" and choose); numbers/keywords still work as fallback.
 // Orders are written to the website's Firestore 'orders' collection by the
 // caller via the injected store. Refs use the website format AOC-YYYYMMDD-XXXX.
@@ -304,30 +306,89 @@ const SHORT_NAMES = {
   'srv-aadhaar-pan-update': 'Aadhaar & PAN Update',
 };
 
-function menuListMessage() {
+function priceLabel(s) {
+  if (s.minPriceInr && s.maxPriceInr && s.minPriceInr !== s.maxPriceInr) {
+    return `₹${s.minPriceInr}–₹${s.maxPriceInr}`;
+  }
+  return `₹${s.priceInr}`;
+}
+
+function serviceRow(s) {
+  return {
+    id: s.id,
+    title: (SHORT_NAMES[s.id] || s.titleEn || 'Service').slice(0, 24),
+    description: `${priceLabel(s)} • ${s.estimatedTimeEn || ''}`.slice(0, 72),
+  };
+}
+
+function categoryLabel(catalog, key) {
+  const meta = (catalog.categories || {})[key];
+  if (meta && meta.labelEn) return meta.labelEn;
+  return String(key || 'Other Services').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
+
+// WhatsApp list messages allow at most 10 rows total. With more than 10
+// active services the menu becomes two steps: category first, then service.
+function menuListMessage(catalog = CATALOG) {
+  const services = catalog.services || [];
+  if (services.length > 10) {
+    const counts = new Map();
+    for (const s of services) counts.set(s.category || 'other', (counts.get(s.category || 'other') || 0) + 1);
+    const rows = [...counts.entries()].slice(0, 10).map(([key, n]) => ({
+      id: `cat:${key}`,
+      title: categoryLabel(catalog, key).slice(0, 24),
+      description: `${n} service${n === 1 ? '' : 's'}`,
+    }));
+    return {
+      kind: 'list',
+      body: '🙏 Welcome to *Aditya Online Center*!\n\nPlease select a category first.\n\nTo check your order, type *STATUS*.',
+      buttonText: 'Select Category',
+      sectionTitle: 'Service Categories',
+      rows,
+    };
+  }
   return {
     kind: 'list',
     body: '🙏 Welcome to *Aditya Online Center*!\n\nPlease select the service you need.\n\nTo check your order, type *STATUS*.',
     buttonText: 'Select Service',
     sectionTitle: 'Our Services',
-    rows: CATALOG.services.map(s => ({
-      id: s.id,
-      title: SHORT_NAMES[s.id] || s.titleEn.slice(0, 24),
-      description: `₹${s.priceInr} • ${s.estimatedTimeEn}`,
-    })),
+    rows: services.map(serviceRow),
   };
 }
 
-function menuTextFallback() {
-  const lines = CATALOG.services.map((s, i) => `${i + 1}. ${s.titleEn} — ₹${s.priceInr}`);
+function categoryServicesMessage(catalog, key) {
+  const services = (catalog.services || []).filter(s => (s.category || 'other') === key);
+  const shown = services.slice(0, 9);
+  const rows = shown.map(serviceRow);
+  rows.push({ id: 'menu:categories', title: '⬅ All Categories', description: 'Back to category list' });
+  let body = `*${categoryLabel(catalog, key)}*\n\nPlease select the service you need.`;
+  if (services.length > shown.length) {
+    body += `\n\nShowing ${shown.length} of ${services.length} services here. For the full list, visit aditya-online-centre.vercel.app or type the service name.`;
+  }
+  return {
+    kind: 'list',
+    body,
+    buttonText: 'Select Service',
+    sectionTitle: categoryLabel(catalog, key).slice(0, 24),
+    rows,
+  };
+}
+
+function menuTextFallback(catalog = CATALOG) {
+  const lines = catalog.services.map((s, i) => `${i + 1}. ${s.titleEn} — ${priceLabel(s)}`);
   return `🙏 Welcome to *Aditya Online Center*!\n\nWhich service do you need? Send the number:\n\n${lines.join('\n')}\n\nTo check your order, type *STATUS*.`;
 }
 
 function checklistMessage(service) {
   const req = service.docs.filter(d => d.required);
   const opt = service.docs.filter(d => !d.required);
-  let t = `✅ *${service.titleEn}*\n💰 Price: ₹${service.priceInr} | ⏱ Time: ${service.estimatedTimeEn}\n\n📋 *Documents needed — please send photos/PDFs here:*\n`;
-  t += req.map((d, i) => `${i + 1}. ${d.labelEn}`).join('\n');
+  let t = `✅ *${service.titleEn}*\n💰 Price: ${priceLabel(service)} | ⏱ Time: ${service.estimatedTimeEn}\n\n`;
+  if (req.length || opt.length) {
+    t += `📋 *Documents needed — please send photos/PDFs here:*\n`;
+    t += req.map((d, i) => `${i + 1}. ${d.labelEn}`).join('\n');
+  } else {
+    t += `📋 No documents are needed for this service.`;
+  }
   if (opt.length) {
     t += `\n\n📎 *If you have them, also send (optional):*` + opt.map(d => `• ${d.labelEn}`).join('\n');
   }
@@ -373,7 +434,7 @@ function pickService(session, service) {
 // session (mutated): { stage, serviceId, docsReceived, ref, name }
 // input: { text } | { document: true } | { selectId } | { buttonId }
 // returns { replies: [messageDescriptor], operatorNotices: [text] }
-async function handleCustomer(store, session, input, customerWa, profileName) {
+async function handleCustomer(store, session, input, customerWa, profileName, catalog = CATALOG) {
   const replies = [];
   const operatorNotices = [];
   const text = (input.text || '').trim();
@@ -385,7 +446,7 @@ async function handleCustomer(store, session, input, customerWa, profileName) {
     return { replies, operatorNotices };
   }
   if (session.stage === 'register_name' || session.stage === 'register_address' || session.stage === 'register_mobile') {
-    return handleRegistration(store, session, input, customerWa, replies, operatorNotices);
+    return handleRegistration(store, session, input, customerWa, replies, operatorNotices, catalog);
   }
 
   if (input.buttonId === 'status' || /^status$/i.test(text) || /AOC-\d{8}-[A-Z0-9]{4}/i.test(text)) {
@@ -399,19 +460,27 @@ async function handleCustomer(store, session, input, customerWa, profileName) {
       replies.push({ kind: 'text', text: 'Your order is not confirmed yet — please send your documents and tap Done first.' });
     } else {
       replies.push({ kind: 'text', text: 'No order found yet. Please select a service first, or send the correct Ref number.' });
-      replies.push(menuListMessage());
+      replies.push(menuListMessage(catalog));
     }
     return { replies, operatorNotices };
   }
 
   if (input.selectId) {
-    const service = CATALOG.services.find(s => s.id === input.selectId);
+    if (input.selectId === 'menu:categories') {
+      replies.push(menuListMessage(catalog));
+      return { replies, operatorNotices };
+    }
+    if (input.selectId.startsWith('cat:')) {
+      replies.push(categoryServicesMessage(catalog, input.selectId.slice(4)));
+      return { replies, operatorNotices };
+    }
+    const service = catalog.services.find(s => s.id === input.selectId);
     if (service) { replies.push(pickService(session, service)); return { replies, operatorNotices }; }
   }
 
   if (session.stage === 'collecting') {
-    const service = CATALOG.services.find(s => s.id === session.serviceId);
-    if (!service) { session.stage = 'menu'; replies.push(menuListMessage()); return { replies, operatorNotices }; }
+    const service = catalog.services.find(s => s.id === session.serviceId);
+    if (!service) { session.stage = 'menu'; replies.push(menuListMessage(catalog)); return { replies, operatorNotices }; }
     if (input.document) {
       session.docsReceived += 1;
       const need = requiredCount(service);
@@ -424,7 +493,7 @@ async function handleCustomer(store, session, input, customerWa, profileName) {
     }
     if (input.buttonId === 'done' || /^done$/i.test(text)) {
       const need = requiredCount(service);
-      if (session.docsReceived === 0) {
+      if (session.docsReceived === 0 && need > 0) {
         replies.push({ kind: 'text', text: 'No document received yet. Please send the document photos/PDFs here first, then tap Done.' });
         return { replies, operatorNotices };
       }
@@ -448,26 +517,26 @@ async function handleCustomer(store, session, input, customerWa, profileName) {
 
   let idx = -1;
   if (/^\d+$/.test(text)) idx = parseInt(text, 10) - 1;
-  if (idx < 0 || idx >= CATALOG.services.length) {
+  if (idx < 0 || idx >= catalog.services.length) {
     const low = text.toLowerCase();
     if (low.length >= 4) {
-      idx = CATALOG.services.findIndex(s => {
+      idx = catalog.services.findIndex(s => {
         const words = (s.titleEn.toLowerCase() + ' ' + s.id.replace(/^srv-/, '').replace(/-/g, ' ')).split(/[^a-z]+/);
         return words.some(w => w.length >= 4 && (w === low || w.startsWith(low) || low.startsWith(w)));
       });
     }
   }
-  if (idx >= 0 && idx < CATALOG.services.length) {
-    replies.push(pickService(session, CATALOG.services[idx]));
+  if (idx >= 0 && idx < catalog.services.length) {
+    replies.push(pickService(session, catalog.services[idx]));
     return { replies, operatorNotices };
   }
 
-  replies.push(menuListMessage());
+  replies.push(menuListMessage(catalog));
   if (session.stage !== 'ordered') session.stage = 'menu';
   return { replies, operatorNotices };
 }
 
-async function handleRegistration(store, session, input, customerWa, replies, operatorNotices) {
+async function handleRegistration(store, session, input, customerWa, replies, operatorNotices, catalog = CATALOG) {
   const text = (input.text || '').trim();
   if (input.document || input.selectId || input.buttonId) {
     replies.push({ kind: 'text', text: 'Please type the answer here first 🙏' });
@@ -509,7 +578,7 @@ async function handleRegistration(store, session, input, customerWa, replies, op
   await store.saveProfile(customerWa, profile);
   operatorNotices.push('🆕 *New customer registered*\nName: ' + profile.name + '\nAddress: ' + profile.address + '\nMobile: ' + profile.mobile + '\nWhatsApp: ' + customerWa);
   replies.push({ kind: 'text', text: '✅ Thank you, ' + profile.name + '! Your details are saved.\n\nNow please choose your service 👇' });
-  replies.push(menuListMessage());
+  replies.push(menuListMessage(catalog));
   return { replies, operatorNotices };
 }
 
@@ -531,4 +600,4 @@ async function handleOperator(store, text) {
   return { matched: true, ack: `✅ ${ref} → ${newStatus}`, notify: o.customerWa ? { to: o.customerWa, text: msg } : null };
 }
 
-export { CATALOG, OPERATOR_WA, menuListMessage, menuTextFallback, checklistMessage, handleCustomer, handleOperator, newRef };
+export { CATALOG, OPERATOR_WA, menuListMessage, categoryServicesMessage, menuTextFallback, checklistMessage, handleCustomer, handleOperator, newRef };
