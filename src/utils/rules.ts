@@ -2602,132 +2602,34 @@ export function verifyStaffAdminPin(
 
 
 // ============================================================================
-// EXTERNAL DOMAIN & VERCEL AUTHENTICATION HELPERS (auth/unauthorized-domain)
+// Customer-facing Google sign-in errors
 // ============================================================================
 
-export function isFirebaseUnauthorizedDomainError(err: unknown): boolean {
-  const raw =
-    err instanceof Error
-      ? `${err.name} ${err.message} ${(err as { code?: string }).code || ''}`
-      : String(err || '');
-  const lower = raw.toLowerCase();
-  return (
-    lower.includes('auth/unauthorized-domain') ||
-    lower.includes('unauthorized-domain') ||
-    lower.includes('operation-not-supported-in-this-environment') ||
-    lower.includes('auth/popup-blocked') ||
-    lower.includes('access_denied') ||
-    lower.includes('auth/popup-closed-by-user') ||
-    lower.includes('auth/cancelled-popup-request')
-  );
-}
+export function formatFriendlyAuthError(err: unknown) {
+  const code = typeof err === 'object' && err && 'code' in err
+    ? String(err.code)
+    : String(err);
 
-export interface FriendlyAuthErrorDetails {
-  isDomainError: boolean;
-  titleEn: string;
-  titleHi: string;
-  messageEn: string;
-  messageHi: string;
-  domainToAuthorize: string;
-  firebaseProjectId: string;
-  firebaseConsoleUrl: string;
-  oauthConsentUrl: string;
-}
-
-export function formatFriendlyAuthError(
-  err: unknown,
-  hostname: string = 'aditya-online-centre-jk87.vercel.app',
-  firebaseProjectId: string = 'gen-lang-client-0774506168'
-): FriendlyAuthErrorDetails {
-  const cleanHost =
-    String(hostname || '').trim() || 'aditya-online-centre-jk87.vercel.app';
-  const cleanProject =
-    String(firebaseProjectId || '').trim() || 'gen-lang-client-0774506168';
-  const consoleUrl = `https://console.firebase.google.com/project/${cleanProject}/authentication/settings`;
-  const oauthConsentUrl = `https://console.cloud.google.com/apis/credentials/consent?project=${cleanProject}`;
-
-  if (isFirebaseUnauthorizedDomainError(err)) {
+  if (code.includes('auth/unauthorized-domain') || code.includes('auth/operation-not-allowed')) {
     return {
-      isDomainError: true,
-      titleEn: 'Use Instant Mobile Sign-In Below (Works for All Customers Immediately)',
-      titleHi: 'नीचे मोबाइल नंबर से तुरंत लॉगिन करें (सभी ग्राहकों के लिए चालू)',
-      messageEn: `Any customer can sign in immediately using their Name & 10-Digit Mobile Number below. If Google Popup showed "Error 403: access_denied (Testing mode)", click "Publish OAuth App" below in Google Cloud Console → OAuth consent screen → Click "PUBLISH APP" so all public Gmail accounts can sign in.`,
-      messageHi: `कोई भी ग्राहक नीचे अपना नाम और 10-अंकीय मोबाइल नंबर दर्ज करके तुरंत लॉगिन कर सकता है। यदि किसी अन्य Gmail से लॉगिन करने पर "Error 403: access_denied" दिखता है, तो नीचे "Publish OAuth App" खोलें और "PUBLISH APP" बटन दबाएं।`,
-      domainToAuthorize: cleanHost,
-      firebaseProjectId: cleanProject,
-      firebaseConsoleUrl: consoleUrl,
-      oauthConsentUrl,
+      messageEn: 'Google sign-in is unavailable here. Please contact the center.',
+      messageHi: 'यहाँ Google लॉगिन उपलब्ध नहीं है। कृपया सेंटर से संपर्क करें।',
     };
   }
-
-  const fallbackMsg =
-    err instanceof Error && err.message
-      ? err.message
-      : 'Google Sign-In could not be completed. Please use Instant Mobile Sign-In below.';
-
+  if (code.includes('auth/popup-blocked')) {
+    return {
+      messageEn: 'Allow pop-ups for this site, then try signing in with Google again.',
+      messageHi: 'इस साइट के लिए पॉप-अप की अनुमति दें और फिर Google से लॉगिन करें।',
+    };
+  }
+  if (code.includes('auth/popup-closed-by-user') || code.includes('auth/cancelled-popup-request')) {
+    return {
+      messageEn: 'The Google sign-in window closed. Please try again.',
+      messageHi: 'Google लॉगिन की विंडो बंद हो गई। कृपया फिर कोशिश करें।',
+    };
+  }
   return {
-    isDomainError: false,
-    titleEn: 'Sign-In Notice',
-    titleHi: 'लॉगिन सूचना',
-    messageEn: fallbackMsg,
-    messageHi:
-      'Google लॉगिन पूरा नहीं हो सका। कृपया नीचे अपना नाम और मोबाइल नंबर दर्ज करके तुरंत लॉगिन करें।',
-    domainToAuthorize: cleanHost,
-    firebaseProjectId: cleanProject,
-    firebaseConsoleUrl: consoleUrl,
-    oauthConsentUrl,
-  };
-}
-
-export interface QuickCustomerSignInResult {
-  valid: boolean;
-  displayName?: string;
-  phone?: string;
-  email?: string;
-  villageOrTown?: string;
-  errorEn?: string;
-  errorHi?: string;
-}
-
-export function validateQuickCustomerSignIn(input: {
-  displayName: string;
-  phone: string;
-  email?: string;
-  villageOrTown?: string;
-}): QuickCustomerSignInResult {
-  const cleanName = sanitizeString(input.displayName, 80);
-  if (cleanName.length < 2) {
-    return {
-      valid: false,
-      errorEn: 'Please enter your full name (at least 2 characters).',
-      errorHi: 'कृपया अपना पूरा नाम लिखें (कम से कम 2 अक्षर)।',
-    };
-  }
-
-  const digits = String(input.phone || '').replace(/\D/g, '');
-  const cleanPhone = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
-  if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
-    return {
-      valid: false,
-      errorEn: 'Please enter a valid 10-digit Indian mobile number.',
-      errorHi: 'कृपया सही 10-अंकीय मोबाइल नंबर दर्ज करें।',
-    };
-  }
-
-  const cleanEmail = sanitizeString(
-    input.email?.trim() || `${cleanPhone}@customer.adityaonline.in`,
-    120
-  );
-  const cleanVillage = sanitizeString(
-    input.villageOrTown?.trim() || 'Kateya, Gopalganj',
-    120
-  );
-
-  return {
-    valid: true,
-    displayName: cleanName,
-    phone: cleanPhone,
-    email: cleanEmail,
-    villageOrTown: cleanVillage,
+    messageEn: 'Google sign-in failed. Check your connection and try again.',
+    messageHi: 'Google लॉगिन नहीं हो सका। इंटरनेट कनेक्शन जाँचें और फिर कोशिश करें।',
   };
 }

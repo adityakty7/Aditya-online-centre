@@ -73,9 +73,7 @@ import {
   buildShopTokenWhatsAppUrl,
   DEFAULT_STAFF_PIN,
   verifyStaffAdminPin,
-  isFirebaseUnauthorizedDomainError,
   formatFriendlyAuthError,
-  validateQuickCustomerSignIn,
 } from './rules.ts';
 import {
   BRAND_IDENTITY,
@@ -1016,33 +1014,20 @@ test('6 Functional Upgrades: Exam Radar, Student Utility Lab, Live Draft Preview
   assert.equal(verifyStaffAdminPin('992817', '992817'), true);
 });
 
-test('External Domain & Vercel Authentication: auth/unauthorized-domain detection and Instant Mobile Sign-In validation', () => {
-  const vercelErr = new Error('Firebase: Error (auth/unauthorized-domain).');
-  assert.equal(isFirebaseUnauthorizedDomainError(vercelErr), true);
-
-  const friendly = formatFriendlyAuthError(
-    vercelErr,
-    'aditya-online-centre-jk87.vercel.app',
-    'gen-lang-client-0774506168'
-  );
-  assert.equal(friendly.isDomainError, true);
-  assert.equal(friendly.domainToAuthorize, 'aditya-online-centre-jk87.vercel.app');
-  assert.match(friendly.firebaseConsoleUrl, /gen-lang-client-0774506168/);
-
-  const validQuick = validateQuickCustomerSignIn({
-    displayName: 'Ramesh Kumar',
-    phone: '9876543210',
-    villageOrTown: 'Kateya Ward 08',
-  });
-  assert.equal(validQuick.valid, true);
-  assert.equal(validQuick.displayName, 'Ramesh Kumar');
-  assert.equal(validQuick.phone, '9876543210');
-
-  const invalidQuick = validateQuickCustomerSignIn({
-    displayName: 'R',
-    phone: '123',
-  });
-  assert.equal(invalidQuick.valid, false);
+test('Google sign-in errors offer a retry or support without mobile or demo login', () => {
+  const errors = [
+    [new Error('Firebase: Error (auth/unauthorized-domain).'), /contact the center/, /संपर्क/],
+    [{ code: 'auth/popup-blocked' }, /Allow pop-ups/, /पॉप-अप/],
+    [{ code: 'auth/popup-closed-by-user' }, /window closed/, /बंद/],
+    [{ code: 'auth/cancelled-popup-request' }, /try again/, /फिर कोशिश/],
+    [new Error('internal details'), /connection/, /इंटरनेट/],
+  ] as const;
+  for (const [error, en, hi] of errors) {
+    const { messageEn, messageHi } = formatFriendlyAuthError(error);
+    assert.match(messageEn, en);
+    assert.match(messageHi, hi);
+    assert.doesNotMatch(messageEn + messageHi, /mobile|phone|demo|मोबाइल|डेमो|internal details/i);
+  }
 });
 
 test('Official Brand Identity, Uploaded Transparent PNG Logo, Simplified Square Favicon & HTML Metadata', () => {

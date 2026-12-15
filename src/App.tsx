@@ -24,7 +24,6 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import {
-  ACTIVE_FIREBASE_PROJECT_ID,
   auth,
   BOOTSTRAPPED_ADMIN_EMAIL,
   db,
@@ -64,7 +63,6 @@ import { BrandLogo } from './components/BrandLogo';
 import {
   buildServiceWhatsAppUrl,
   formatFriendlyAuthError,
-  FriendlyAuthErrorDetails,
   generateContactMessageId,
   generateOrderNumber,
   INITIAL_EXAM_RADAR_ITEMS,
@@ -73,7 +71,6 @@ import {
   resolveVisualTheme,
   sanitizeString,
   toggleVisualTheme,
-  validateQuickCustomerSignIn,
 } from './utils/rules';
 import { PaperFooter } from './components/PaperFooter';
 import { Navbar } from './components/Navbar';
@@ -88,19 +85,13 @@ import {
 import { ProjectBackupModal } from './components/ProjectBackupModal';
 import { setCachedDriveToken } from './utils/googleDrive';
 import {
-  Check,
-  Copy,
-  ExternalLink,
   Home,
-  KeyRound,
   Layers,
-  Lock,
   LogIn,
   LogOut,
   MessageCircle,
   Search,
   ShieldCheck,
-  Smartphone,
   User,
   UserCheck,
   X,
@@ -242,16 +233,8 @@ export default function App() {
     }
   });
   const [staffPinModalOpen, setStaffPinModalOpen] = React.useState(false);
-  const [staffPinInput, setStaffPinInput] = React.useState('');
-  const [staffPinError, setStaffPinError] = React.useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = React.useState(false);
-  const [authModalTab, setAuthModalTab] = React.useState<'customer' | 'staff'>('customer');
-  const [quickAuthName, setQuickAuthName] = React.useState('');
-  const [quickAuthPhone, setQuickAuthPhone] = React.useState('');
-  const [quickAuthVillage, setQuickAuthVillage] = React.useState('Kateya, Gopalganj');
-  const [friendlyAuthDetails, setFriendlyAuthDetails] =
-    React.useState<FriendlyAuthErrorDetails | null>(null);
-  const [domainCopied, setDomainCopied] = React.useState(false);
+  const [signingIn, setSigningIn] = React.useState(false);
   const [backupModalOpen, setBackupModalOpen] = React.useState(false);
   const [authError, setAuthError] = React.useState<string | null>(null);
 
@@ -307,22 +290,7 @@ export default function App() {
   const [settings, setSettings] = React.useState<CenterSettings>(
     DEFAULT_CENTER_SETTINGS
   );
-  const [userProfile, setUserProfile] = React.useState<UserProfile | null>(() => {
-    try {
-      if (typeof window !== 'undefined') {
-        const saved = window.localStorage.getItem('aoc_customer_session_v1');
-        if (saved) {
-          const parsed = JSON.parse(saved) as UserProfile;
-          if (parsed && parsed.displayName && parsed.phone) {
-            return parsed;
-          }
-        }
-      }
-    } catch {
-      // Ignore storage errors
-    }
-    return null;
-  });
+  const [userProfile, setUserProfile] = React.useState<UserProfile | null>(null);
   const [orders, setOrders] = React.useState<ServiceOrder[]>(() => DEMO_SAMPLE_ORDERS);
   const [orderFiles, setOrderFiles] =
     React.useState<Record<string, OrderFile[]>>(() => DEMO_SAMPLE_FILES);
@@ -416,8 +384,16 @@ export default function App() {
 
   // 1. Listen to Firebase Auth State & Ensure User Profile Document
   React.useEffect(() => {
+    // Discard unverified profiles from the retired mobile sign-in flow.
+    try {
+      window.localStorage.removeItem('aoc_customer_session_v1');
+    } catch {
+      // Storage may be disabled. Only Firebase can establish a session.
+    }
     const unsub = onAuthStateChanged(auth, async (user) => {
       setFbUser(user);
+      setUserProfile(null);
+      setIsDbAdminDoc(false);
       setAuthReady(true);
 
       if (user) {
@@ -429,13 +405,16 @@ export default function App() {
 
         try {
           const adminSnap = await getDoc(doc(db, 'admins', user.uid));
+          if (auth.currentUser !== user) return;
           setIsDbAdminDoc(adminSnap.exists());
         } catch {
-          setIsDbAdminDoc(false);
+          // Admin access defaults to false until the lookup succeeds.
+          if (auth.currentUser !== user) return;
         }
         const userRef = doc(db, 'users', user.uid);
         try {
           const snap = await getDoc(userRef);
+          if (auth.currentUser !== user) return;
           if (snap.exists()) {
             const d = snap.data();
             setUserProfile({
@@ -467,6 +446,7 @@ export default function App() {
                 transaction.set(userRef, newProfilePayload);
               }
             });
+            if (auth.currentUser !== user) return;
             setUserProfile({
               uid: user.uid,
               displayName: newProfilePayload.displayName,
@@ -482,25 +462,6 @@ export default function App() {
           handleFirestoreError(err, OperationType.GET, `users/${user.uid}`);
         }
       } else {
-        try {
-          const savedSession =
-            typeof window !== 'undefined'
-              ? window.localStorage.getItem('aoc_customer_session_v1')
-              : null;
-          if (savedSession) {
-            const parsed = JSON.parse(savedSession) as UserProfile;
-            if (parsed && parsed.displayName && parsed.phone) {
-              setUserProfile(parsed);
-            } else {
-              setUserProfile(null);
-            }
-          } else {
-            setUserProfile(null);
-          }
-        } catch {
-          setUserProfile(null);
-        }
-        setIsDbAdminDoc(false);
         setConfirmedOrder(null);
         setSandboxRole('none');
         setOrders(DEMO_SAMPLE_ORDERS);
@@ -893,56 +854,15 @@ export default function App() {
   }, [authReady, fbUser, isLiveAdmin, selectedOrderNumber, orders]);
 
   // Handlers
-  const handleQuickMobileSignIn = (
-    nameOverride?: string,
-    phoneOverride?: string,
-    villageOverride?: string
-  ) => {
+  const openAccount = () => {
     setAuthError(null);
-    setFriendlyAuthDetails(null);
-
-    const validation = validateQuickCustomerSignIn({
-      displayName: nameOverride ?? quickAuthName,
-      phone: phoneOverride ?? quickAuthPhone,
-      villageOrTown: villageOverride ?? quickAuthVillage,
-    });
-
-    if (!validation.valid) {
-      setAuthError(lang === 'en' ? validation.errorEn! : validation.errorHi!);
-      return false;
-    }
-
-    const nowIso = new Date().toISOString();
-    const sessionProfile: UserProfile = {
-      uid: `cust-${validation.phone}`,
-      displayName: validation.displayName!,
-      email: validation.email!,
-      phone: validation.phone!,
-      villageOrTown: validation.villageOrTown!,
-      preferredLanguage: lang,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    };
-
-    setUserProfile(sessionProfile);
-    setSandboxRole('customer');
-    try {
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(
-          'aoc_customer_session_v1',
-          JSON.stringify(sessionProfile)
-        );
-      }
-    } catch {
-      // Ignore storage errors
-    }
-    setAuthModalOpen(false);
-    return true;
+    setAuthModalOpen(true);
   };
 
   const handleGoogleSignIn = async () => {
+    if (signingIn) return;
     setAuthError(null);
-    setFriendlyAuthDetails(null);
+    setSigningIn(true);
     try {
       const result = await signInWithPopup(auth, googleProvider);
       const credential = GoogleAuthProvider.credentialFromResult(result);
@@ -950,40 +870,12 @@ export default function App() {
         setCachedDriveToken(credential.accessToken);
       }
       setAuthModalOpen(false);
+      setStaffPinModalOpen(false);
     } catch (err) {
-      if (currentView === 'order-form') {
-        const details = formatFriendlyAuthError(err, window.location.hostname, ACTIVE_FIREBASE_PROJECT_ID);
-        setAuthError(details.isDomainError
-          ? lang === 'en'
-            ? 'Google sign-in is unavailable here. Contact the center for help with your order.'
-            : 'यहाँ Google लॉगिन उपलब्ध नहीं है। ऑर्डर की मदद के लिए सेंटर से संपर्क करें।'
-          : lang === 'en' ? details.messageEn : details.messageHi);
-        return;
-      }
-      // If user already entered valid Name & 10-digit Phone, sign them in seamlessly!
-      const prefilledCheck = validateQuickCustomerSignIn({
-        displayName: quickAuthName,
-        phone: quickAuthPhone,
-        villageOrTown: quickAuthVillage,
-      });
-      if (prefilledCheck.valid) {
-        handleQuickMobileSignIn();
-        return;
-      }
-
-      const currentHost =
-        typeof window !== 'undefined' && window.location?.hostname
-          ? window.location.hostname
-          : 'aditya-online-centre-jk87.vercel.app';
-      const details = formatFriendlyAuthError(
-        err,
-        currentHost,
-        ACTIVE_FIREBASE_PROJECT_ID
-      );
-      setFriendlyAuthDetails(details);
-      if (!details.isDomainError) {
-        setAuthError(lang === 'en' ? details.messageEn : details.messageHi);
-      }
+      const details = formatFriendlyAuthError(err);
+      setAuthError(lang === 'en' ? details.messageEn : details.messageHi);
+    } finally {
+      setSigningIn(false);
     }
   };
 
@@ -995,13 +887,6 @@ export default function App() {
     }
     setUserProfile(null);
     setSandboxRole('none');
-    try {
-      if (typeof window !== 'undefined') {
-        window.localStorage.removeItem('aoc_customer_session_v1');
-      }
-    } catch {
-      // Ignore storage errors
-    }
     setCachedDriveToken(null);
     setAuthModalOpen(false);
   };
@@ -1167,30 +1052,22 @@ export default function App() {
     villageOrTown: string;
     preferredLanguage: Language;
   }) => {
-    if (fbUser && fbUser.emailVerified) {
-      const userRef = doc(db, 'users', fbUser.uid);
-      try {
-        await updateDoc(userRef, {
-          displayName: updated.displayName,
-          phone: updated.phone,
-          villageOrTown: updated.villageOrTown,
-          preferredLanguage: updated.preferredLanguage,
-          updatedAt: serverTimestamp(),
-        });
-      } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, `users/${fbUser.uid}`);
-      }
+    if (!fbUser?.emailVerified) return;
+    try {
+      await updateDoc(doc(db, 'users', fbUser.uid), {
+        displayName: updated.displayName,
+        phone: updated.phone,
+        villageOrTown: updated.villageOrTown,
+        preferredLanguage: updated.preferredLanguage,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `users/${fbUser.uid}`);
+      return;
     }
-    setUserProfile((prev) => ({
-      uid: prev?.uid || 'demo-customer-kateya',
-      email: prev?.email || 'ramesh.kateya@example.com',
-      displayName: updated.displayName,
-      phone: updated.phone,
-      villageOrTown: updated.villageOrTown,
-      preferredLanguage: updated.preferredLanguage,
-      createdAt: prev?.createdAt || new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    }));
+    setUserProfile((prev) => prev?.uid === fbUser.uid
+      ? { ...prev, ...updated, updatedAt: new Date().toISOString() }
+      : prev);
   };
 
   const handleSubmitUpiPayment = async (
@@ -1818,11 +1695,7 @@ export default function App() {
         isLiveAdmin={isLiveAdmin}
         sandboxRole={sandboxRole}
         onSetSandboxRole={setSandboxRole}
-        onOpenAuthModal={() => {
-          setAuthError(null);
-          setFriendlyAuthDetails(null);
-          setAuthModalOpen(true);
-        }}
+        onOpenAuthModal={openAccount}
         onOpenBackupModal={() => setBackupModalOpen(true)}
       />
 
@@ -1897,12 +1770,7 @@ export default function App() {
             isSubmitting={isSubmittingOrder}
             canSubmitOnline={Boolean(fbUser?.emailVerified)}
             settings={settings}
-            onSignInForOrder={() => {
-              setAuthError(null);
-              setFriendlyAuthDetails(null);
-              setAuthModalTab('customer');
-              setAuthModalOpen(true);
-            }}
+            onSignInForOrder={openAccount}
             onCreateOrder={handleCreateOrder}
             onNavigate={setCurrentView}
             onTrackSpecificOrder={(ordNum) => {
@@ -1947,7 +1815,7 @@ export default function App() {
                 setOrderHistory(DEMO_SAMPLE_HISTORY);
               }
             }}
-            onOpenAuthModal={() => setAuthModalOpen(true)}
+            onOpenAuthModal={openAccount}
             onOpenBackupModal={() => setBackupModalOpen(true)}
             orders={orders}
             orderFiles={orderFiles}
@@ -1987,7 +1855,7 @@ export default function App() {
         )}
       </main>
 
-      {/* Sign-In & Role Modal Dialog (Domain-Independent Mobile Sign-In + Google OAuth + Staff PIN) */}
+      {/* Google sign-in and account details */}
       {authModalOpen && (
         <div
           role="dialog"
@@ -2005,14 +1873,12 @@ export default function App() {
                     id="auth-modal-title"
                     className="text-base sm:text-lg font-extrabold text-[#101014] font-display leading-tight"
                   >
-                    {lang === 'en'
-                      ? 'Account & Authentication'
-                      : 'खाता और प्रमाणीकरण'}
+                    {lang === 'en' ? 'My account' : 'मेरा खाता'}
                   </h2>
                   <p className="text-[11px] text-[#6B6459]">
                     {lang === 'en'
                       ? `${BRAND_IDENTITY.displayNameEn} · ${BRAND_IDENTITY.taglineEn}`
-                      : 'आदित्य ऑनलाइन सेंटर · सुरक्षित ग्राहक एवं स्टाफ लॉगिन'}
+                      : 'आदित्य ऑनलाइन सेंटर'}
                   </p>
                 </div>
               </div>
@@ -2026,24 +1892,38 @@ export default function App() {
               </button>
             </div>
 
-            {currentView === 'order-form' && !fbUser?.emailVerified ? (
-              <div className="space-y-3 text-sm text-[#4A463E]">
-                <p>{lang === 'en'
-                  ? 'Sign in to send your order and view your documents later. Your form details will stay here while you sign in.'
-                  : 'अपना ऑर्डर भेजने और बाद में दस्तावेज़ देखने के लिए लॉगिन करें। लॉगिन करते समय फॉर्म की जानकारी यहीं रहेगी।'}</p>
+            {!fbUser?.emailVerified ? (
+              <div className="space-y-4 text-sm leading-relaxed text-[#4A463E]">
+                <p>
+                  {currentView === 'order-form'
+                    ? lang === 'en'
+                      ? 'Sign in to send your order. Your form details will stay here while you sign in.'
+                      : 'ऑर्डर भेजने के लिए लॉगिन करें। लॉगिन के दौरान आपकी भरी हुई जानकारी यहीं रहेगी।'
+                    : lang === 'en'
+                    ? 'Sign in to track your orders and access your documents.'
+                    : 'अपने ऑर्डर की स्थिति और दस्तावेज़ देखने के लिए लॉगिन करें।'}
+                </p>
                 {authError && <p role="alert" className="text-[#A52B15]">{authError}</p>}
                 <button
                   type="button"
+                  data-testid="google-signin-btn"
                   onClick={handleGoogleSignIn}
-                  className="w-full min-h-[44px] rounded-xl bg-[#101014] px-4 py-2.5 font-bold text-white"
+                  disabled={signingIn}
+                  aria-busy={signingIn}
+                  className="flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#101014] px-4 py-3 font-bold text-white hover:bg-[#272732] disabled:opacity-60"
                 >
-                  {lang === 'en' ? 'Sign in with Google' : 'Google से लॉगिन करें'}
+                  <LogIn aria-hidden="true" className="w-4 h-4 text-[#FFB547]" />
+                  {signingIn
+                    ? lang === 'en' ? 'Signing in…' : 'लॉगिन हो रहा है…'
+                    : lang === 'en' ? 'Sign in with Google' : 'Google से लॉगिन करें'}
                 </button>
-                <a href={BUSINESS_INFO.whatsappUrl} className="inline-flex min-h-[44px] items-center font-semibold text-emerald-800 underline">
-                  {lang === 'en' ? 'Contact the center on WhatsApp' : 'WhatsApp पर सेंटर से संपर्क करें'}
-                </a>
+                {(currentView === 'order-form' || authError) && (
+                  <a href={BUSINESS_INFO.whatsappUrl} className="inline-flex min-h-[44px] items-center font-semibold text-emerald-800 underline">
+                    {lang === 'en' ? 'Contact the center on WhatsApp' : 'WhatsApp पर सेंटर से संपर्क करें'}
+                  </a>
+                )}
               </div>
-            ) : fbUser || userProfile ? (
+            ) : (
               <div className="space-y-4">
                 <div
                   data-testid="signed-in-account-card"
@@ -2051,13 +1931,7 @@ export default function App() {
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-[#6B6459] font-mono-tabular uppercase text-[11px]">
-                      {fbUser
-                        ? lang === 'en'
-                          ? 'VERIFIED GOOGLE ACCOUNT'
-                          : 'सत्यापित गूगल खाता'
-                        : lang === 'en'
-                        ? 'LOCAL PROFILE'
-                        : 'इस डिवाइस का प्रोफ़ाइल'}
+                      {lang === 'en' ? 'VERIFIED GOOGLE ACCOUNT' : 'सत्यापित गूगल खाता'}
                     </span>
                     <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px]">
                       {lang === 'en' ? 'ACTIVE' : 'सक्रिय'}
@@ -2112,305 +1986,6 @@ export default function App() {
                   </button>
                 </div>
               </div>
-            ) : (
-              <div className="space-y-4">
-                {/* Mode Switcher: Customer Sign-In vs Staff / Admin PIN */}
-                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F0EAE0] border border-[#E2D9C8]">
-                  <button
-                    type="button"
-                    data-testid="auth-tab-customer"
-                    onClick={() => {
-                      setAuthModalTab('customer');
-                      setAuthError(null);
-                    }}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-                      authModalTab === 'customer'
-                        ? 'bg-[#101014] text-white shadow-xs'
-                        : 'text-[#4A463E] hover:text-[#101014]'
-                    }`}
-                  >
-                    <Smartphone className="w-3.5 h-3.5 text-[#FF5C35]" />
-                    <span>
-                      {lang === 'en' ? 'Customer Sign-In' : 'ग्राहक लॉगिन'}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid="auth-tab-staff"
-                    onClick={() => {
-                      setAuthModalTab('staff');
-                      setAuthError(null);
-                      setFriendlyAuthDetails(null);
-                    }}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-                      authModalTab === 'staff'
-                        ? 'bg-[#101014] text-white shadow-xs'
-                        : 'text-[#4A463E] hover:text-[#101014]'
-                    }`}
-                  >
-                    <KeyRound className="w-3.5 h-3.5 text-[#FFB547]" />
-                    <span>
-                      {lang === 'en' ? 'Staff / Admin PIN' : 'स्टाफ / एडमिन पिन'}
-                    </span>
-                  </button>
-                </div>
-
-                {authError && (
-                  <div
-                    role="alert"
-                    data-testid="auth-modal-error"
-                    className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-medium text-red-800"
-                  >
-                    {authError}
-                  </div>
-                )}
-
-                {authModalTab === 'customer' ? (
-                  <div className="space-y-4">
-                    {/* Friendly Domain Fallback Banner when Google Popup throws auth/unauthorized-domain on Vercel */}
-                    {friendlyAuthDetails && (
-                      <div
-                        data-testid="domain-auth-fallback-banner"
-                        className="p-3.5 rounded-xl bg-amber-50/90 border border-amber-300 text-xs text-[#101014] space-y-2.5"
-                      >
-                        <div className="font-bold text-[#9A3412] flex items-center gap-1.5">
-                          <ShieldCheck className="w-4 h-4 text-[#FF5C35] shrink-0" />
-                          <span>
-                            {lang === 'en'
-                              ? friendlyAuthDetails.titleEn
-                              : friendlyAuthDetails.titleHi}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-[#4A463E] leading-relaxed">
-                          {lang === 'en'
-                            ? friendlyAuthDetails.messageEn
-                            : friendlyAuthDetails.messageHi}
-                        </p>
-
-                        <div className="flex flex-wrap items-center gap-2 pt-1">
-                          <button
-                            type="button"
-                            data-testid="quick-demo-customer-signin-btn"
-                            onClick={() =>
-                              handleQuickMobileSignIn(
-                                'Ramesh Kumar',
-                                '9876543210',
-                                'Ward No. 08, Kateya'
-                              )
-                            }
-                            className="px-3 py-1.5 rounded-lg bg-[#FF5C35] hover:bg-[#E04823] text-white font-bold text-[11px] transition-colors"
-                          >
-                            {lang === 'en'
-                              ? '1-Click Instant Sign-In (Demo Customer) →'
-                              : '1-क्लिक तुरंत ग्राहक लॉगिन →'}
-                          </button>
-
-                          <button
-                            type="button"
-                            data-testid="copy-authorized-domain-btn"
-                            onClick={() => {
-                              if (navigator?.clipboard?.writeText) {
-                                navigator.clipboard.writeText(
-                                  friendlyAuthDetails.domainToAuthorize
-                                );
-                                setDomainCopied(true);
-                                setTimeout(() => setDomainCopied(false), 2500);
-                              }
-                            }}
-                            className="px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-[#101014] font-mono-tabular font-bold text-[11px] inline-flex items-center gap-1"
-                          >
-                            {domainCopied ? (
-                              <>
-                                <Check className="w-3.5 h-3.5 text-emerald-600" />
-                                <span>
-                                  {lang === 'en' ? 'Domain Copied!' : 'कॉपी हो गया!'}
-                                </span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3.5 h-3.5 text-[#FF5C35]" />
-                                <span>
-                                  Copy: {friendlyAuthDetails.domainToAuthorize}
-                                </span>
-                              </>
-                            )}
-                          </button>
-
-                          <a
-                            href={friendlyAuthDetails.firebaseConsoleUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="px-2.5 py-1.5 rounded-lg bg-[#101014] hover:bg-[#272732] text-white font-bold text-[11px] inline-flex items-center gap-1"
-                          >
-                            <span>Firebase Auth Settings</span>
-                            <ExternalLink className="w-3 h-3 text-[#FFB547]" />
-                          </a>
-
-                          <a
-                            href={friendlyAuthDetails.oauthConsentUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[11px] inline-flex items-center gap-1"
-                          >
-                            <span>Publish OAuth App (Fix 403)</span>
-                            <ExternalLink className="w-3 h-3 text-white" />
-                          </a>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Primary: Domain-Independent Instant Mobile & Name Sign-In */}
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        handleQuickMobileSignIn();
-                      }}
-                      className="p-4 rounded-xl bg-[#F7F3EA] border border-[#E2D9C8] space-y-3"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono-tabular text-[11px] font-bold uppercase tracking-wider text-[#C83713]">
-                          {lang === 'en'
-                            ? 'INSTANT MOBILE SIGN-IN (ALL DOMAINS)'
-                            : 'मोबाइल नंबर से तुरंत लॉगिन (सभी डोमेन पर)'}
-                        </span>
-                        <span className="font-mono-tabular text-[11px] font-bold text-emerald-700">
-                          {lang === 'en' ? 'NO POPUP NEEDED' : 'बिना पॉपअप'}
-                        </span>
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="quick-auth-name"
-                          className="block text-[11px] font-bold text-[#101014] mb-1"
-                        >
-                          {lang === 'en' ? 'Your Full Name *' : 'आपका पूरा नाम *'}
-                        </label>
-                        <input
-                          id="quick-auth-name"
-                          data-testid="quick-auth-name-input"
-                          type="text"
-                          value={quickAuthName}
-                          onChange={(e) => setQuickAuthName(e.target.value)}
-                          placeholder={
-                            lang === 'en'
-                              ? 'e.g., Ramesh Kumar'
-                              : 'जैसे: रमेश कुमार'
-                          }
-                          className="w-full min-h-[40px] px-3 py-1.5 rounded-lg bg-white border border-[#DCD4C6] text-xs text-[#101014] focus:border-[#FF5C35] focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div>
-                          <label
-                            htmlFor="quick-auth-phone"
-                            className="block text-[11px] font-bold text-[#101014] mb-1"
-                          >
-                            {lang === 'en'
-                              ? '10-Digit Mobile No. *'
-                              : '10-अंकीय मोबाइल नंबर *'}
-                          </label>
-                          <input
-                            id="quick-auth-phone"
-                            data-testid="quick-auth-phone-input"
-                            type="tel"
-                            maxLength={10}
-                            value={quickAuthPhone}
-                            onChange={(e) =>
-                              setQuickAuthPhone(
-                                e.target.value.replace(/\D/g, '').slice(0, 10)
-                              )
-                            }
-                            placeholder="9876543210"
-                            className="w-full min-h-[40px] px-3 py-1.5 rounded-lg bg-white border border-[#DCD4C6] text-xs font-mono-tabular text-[#101014] focus:border-[#FF5C35] focus:outline-none"
-                          />
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="quick-auth-village"
-                            className="block text-[11px] font-bold text-[#101014] mb-1"
-                          >
-                            {lang === 'en'
-                              ? 'Village / Ward (Kateya)'
-                              : 'गाँव / वार्ड (कटेया)'}
-                          </label>
-                          <input
-                            id="quick-auth-village"
-                            data-testid="quick-auth-village-input"
-                            type="text"
-                            value={quickAuthVillage}
-                            onChange={(e) => setQuickAuthVillage(e.target.value)}
-                            placeholder="Kateya Ward 08"
-                            className="w-full min-h-[40px] px-3 py-1.5 rounded-lg bg-white border border-[#DCD4C6] text-xs text-[#101014] focus:border-[#FF5C35] focus:outline-none"
-                          />
-                        </div>
-                      </div>
-
-                      <button
-                        type="submit"
-                        data-testid="quick-mobile-signin-btn"
-                        className="w-full min-h-[44px] px-4 py-2.5 bg-[#FF5C35] hover:bg-[#E04823] text-white text-xs sm:text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-colors shadow-sm"
-                      >
-                        <Smartphone className="w-4 h-4" />
-                        <span>
-                          {lang === 'en'
-                            ? 'Sign In Instantly with Mobile Number →'
-                            : 'मोबाइल नंबर से तुरंत लॉगिन करें →'}
-                        </span>
-                      </button>
-                    </form>
-
-                    <div className="relative flex py-0.5 items-center">
-                      <div className="flex-grow border-t border-[#E6DFD3]" />
-                      <span className="flex-shrink mx-3 font-mono-tabular text-[11px] uppercase tracking-wider text-[#6B6459]">
-                        {lang === 'en'
-                          ? 'OR GOOGLE ACCOUNT'
-                          : 'या गूगल (GOOGLE) खाता'}
-                      </span>
-                      <div className="flex-grow border-t border-[#E6DFD3]" />
-                    </div>
-
-                    <button
-                      type="button"
-                      data-testid="google-signin-btn"
-                      onClick={handleGoogleSignIn}
-                      className="w-full min-h-[44px] px-4 py-2.5 bg-[#101014] hover:bg-[#272732] text-white text-xs sm:text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-colors"
-                    >
-                      <LogIn className="w-4 h-4 text-[#FFB547]" />
-                      <span>
-                        {lang === 'en'
-                          ? 'Sign In with Google'
-                          : 'गूगल (Google) खाते से लॉगिन करें'}
-                      </span>
-                    </button>
-                  </div>
-                ) : (
-                  /* Server-Authorized Firebase Admin Sign-In inside Account Modal */
-                  <div className="p-4 rounded-xl bg-[#F7F3EA] border border-[#E2D9C8] space-y-3.5">
-                    <div className="text-xs text-[#4A463E] leading-relaxed">
-                      {lang === 'en'
-                        ? 'Center Operator / Admin? Client-side hardcoded PINs are disabled for security. Sign in with your authorized Firebase Admin Google account to access server-verified admin controls.'
-                        : 'सेंटर ऑपरेटर / एडमिन? सुरक्षा कारणों से क्लाइंट-साइड पिन बंद है। एडमिन कंट्रोल पैनल खोलने के लिए अपने अधिकृत Firebase Admin Google खाते से लॉगिन करें।'}
-                    </div>
-
-                    <button
-                      type="button"
-                      data-testid="auth-modal-staff-pin-submit-btn"
-                      onClick={handleGoogleSignIn}
-                      className="w-full min-h-[44px] px-4 py-2.5 bg-[#101014] hover:bg-[#272732] text-white text-xs sm:text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-colors"
-                    >
-                      <ShieldCheck className="w-4 h-4 text-[#FFB547]" />
-                      <span>
-                        {lang === 'en'
-                          ? 'Sign In with Authorized Admin Google Account →'
-                          : 'अधिकृत एडमिन गूगल खाते से लॉगिन करें →'}
-                      </span>
-                    </button>
-                  </div>
-                )}
-              </div>
             )}
           </div>
         </div>
@@ -2460,22 +2035,20 @@ export default function App() {
                 ? 'For production security, hardcoded client-side PINs have been removed. Admin operations (payment verification, order status transitions, and catalog edits) require a verified Firebase Admin session enforced by Firestore Security Rules.'
                 : 'सुरक्षा नियमों के तहत हार्डकोडेड पिन हटा दिया गया है। पेमेंट सत्यापन और ऑर्डर अपडेट के लिए अपने अधिकृत Firebase Admin Google खाते से साइन-इन करें।'}
             </div>
-
+            {authError && <p role="alert" className="text-sm text-red-200">{authError}</p>}
             <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
               <button
                 type="button"
                 data-testid="staff-pin-submit-btn"
-                onClick={() => {
-                  setStaffPinModalOpen(false);
-                  handleGoogleSignIn();
-                }}
+                onClick={handleGoogleSignIn}
+                disabled={signingIn}
                 className="flex-1 min-h-[46px] px-5 py-2.5 bg-[#FF5722] hover:bg-[#E04823] text-white text-xs sm:text-sm font-extrabold rounded-xl flex items-center justify-center gap-2 shadow-[0_8px_20px_-4px_rgba(255,87,34,0.5)] transition-all"
               >
                 <ShieldCheck className="w-4 h-4" />
                 <span>
                   {lang === 'en'
-                    ? 'Sign In with Firebase Admin Account'
-                    : 'Firebase Admin खाते से लॉगिन करें'}
+                    ? 'Sign in with Google'
+                    : 'Google से लॉगिन करें'}
                 </span>
               </button>
               <button
@@ -2551,7 +2124,7 @@ export default function App() {
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => {
                   if (item.id === 'account' && !fbUser) {
-                    setAuthModalOpen(true);
+                    openAccount();
                     return;
                   }
                   if (item.targetView) {
@@ -2587,8 +2160,7 @@ export default function App() {
           setCurrentView('admin');
           window.scrollTo({ top: 0, behavior: 'instant' });
         } else {
-          setStaffPinInput('');
-          setStaffPinError(null);
+          setAuthError(null);
           setStaffPinModalOpen(true);
         }
       }}/>
