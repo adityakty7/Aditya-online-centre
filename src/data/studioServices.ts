@@ -13,6 +13,8 @@ export function browseCategory(service: DigitalService) {
 }
 
 export const browseLabels = [
+  { key: 'ecommerce', labelEn: 'Online stores', labelHi: 'ऑनलाइन स्टोर' },
+  { key: 'software', labelEn: 'Custom software', labelHi: 'कस्टम सॉफ़्टवेयर' },
   { key: 'aadhaar', labelEn: 'Aadhaar Card', labelHi: 'आधार कार्ड' },
   { key: certificateKey, labelEn: 'Bihar Certificates', labelHi: 'बिहार प्रमाणपत्र' },
   { key: 'ration_card', labelEn: 'Bihar Ration Card', labelHi: 'बिहार राशन कार्ड' },
@@ -31,6 +33,24 @@ export interface Enquiry {
 }
 
 export const enquiries: Enquiry[] = [
+  {
+    id: 'ecommerce', category: 'ecommerce',
+    title: ['Online store', 'ऑनलाइन स्टोर'],
+    description: [
+      'A product catalogue, shopping cart and checkout. Tell us how many products you sell and where you ship. Hosting and payment provider fees are separate.',
+      'प्रोडक्ट कैटलॉग, कार्ट और चेकआउट। उत्पादों की संख्या और डिलीवरी क्षेत्र बताएँ। होस्टिंग और भुगतान प्रदाता का शुल्क अलग है।',
+    ],
+    startingPrice: 19999, artworkPosition: '0 100%', keywords: 'ecommerce e-commerce shop website दुकान वेबसाइट',
+  },
+  {
+    id: 'software', category: 'software',
+    title: ['Custom software', 'कस्टम सॉफ़्टवेयर'],
+    description: [
+      'Discuss billing, stock management or a custom workflow. Tell us about your team, devices and the task you want to simplify.',
+      'बिलिंग, स्टॉक या अपनी ज़रूरत के सॉफ़्टवेयर के लिए टीम, डिवाइस और काम की जानकारी दें।',
+    ],
+    artworkPosition: '100% 100%', keywords: 'business billing inventory software development बिलिंग',
+  },
   {
     id: 'birth-certificate', category: certificateKey,
     title: ['Bihar birth certificate', 'बिहार जन्म प्रमाणपत्र'],

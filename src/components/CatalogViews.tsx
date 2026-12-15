@@ -29,7 +29,6 @@ import {
   getServiceDocumentRequirements,
 } from '../utils/rules';
 import { ExamRadarSection } from './ExamRadarSection';
-import { StudentUtilityLab } from './StudentUtilityLab';
 import { LiveDraftPreviewModal } from './LiveDraftPreviewModal';
 import { Service3DVisualStage } from './Service3DVisualStage';
 import {
@@ -1119,24 +1118,24 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
   };
   if (mode === 'home') {
     const tools = [
-      ['student', en ? 'Photo resizer & age calculator' : 'फ़ोटो रीसाइज़र और आयु कैलकुलेटर'],
       ['fees', en ? 'Estimate service fees' : 'सेवाओं का शुल्क जोड़ें'],
       ['compare', en ? 'Compare document layouts' : 'दस्तावेज़ के डिज़ाइन की तुलना करें'],
       ['radar', en ? 'Exam & scholarship notices' : 'परीक्षा और छात्रवृत्ति सूचनाएँ'],
     ];
-    return <PaperStudioHome lang={lang} services={activeServices} browse={browse} navigate={onNavigate} inspect={onInspectService} motionOff={globalDisable3D}>
+    return <PaperStudioHome lang={lang} services={activeServices} browse={browse} navigate={onNavigate} inspect={onInspectService} motionOff={globalDisable3D}
+      start={onStartOrder} radar={examRadarItems} tools={
       <section className="paper-section paper-tools">
         <div className="paper-section-heading"><h2>{en ? 'Tools & help' : 'टूल और सहायता'}</h2><span aria-hidden="true"/></div>
         {tools.map(([key, title]) => <div key={key} className="paper-tool">
           <button aria-expanded={tool === key} aria-controls={'panel-' + key} onClick={() => setTool(tool === key ? '' : key)}>{title}<ChevronDown size={19}/></button>
           <div id={'panel-' + key} hidden={tool !== key}>{tool === key && <>
-            {key === 'student' && <StudentUtilityLab lang={lang} services={activeServices} onStartOrder={onStartOrder}/>}
             {key === 'fees' && <InteractiveBundleEstimator lang={lang} services={activeServices} onStartOrder={onStartOrder}/>}
             {key === 'compare' && <BeforeAfterTransformationStudio lang={lang} services={activeServices} onStartOrder={onStartOrder} onInspectService={onInspectService}/>}
             {key === 'radar' && <ExamRadarSection lang={lang} items={examRadarItems} services={activeServices} onBookSlot={onStartOrder}/>}
           </>}</div>
         </div>)}
       </section>
+      }>
       <section className="paper-section paper-faq">
         <h2>{en ? 'Common questions' : 'सामान्य प्रश्न'}</h2>
         <div>{questions.map(q => (

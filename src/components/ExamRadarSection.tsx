@@ -37,15 +37,14 @@ export const ExamRadarSection: React.FC<ExamRadarSectionProps> = ({
   const [selectedCat, setSelectedCat] =
     React.useState<ExamRadarCategoryKey>('all');
 
-  const filteredItems = React.useMemo(() => {
-    return filterExamRadarItems(items, selectedCat);
-  }, [items, selectedCat]);
-
   const [now, setNow] = React.useState(() => new Date());
   React.useEffect(() => {
     const update = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(update);
   }, []);
+
+  const filteredItems = filterExamRadarItems(items, selectedCat)
+    .filter(item => getExamRadarAvailability(item, now).status !== 'expired');
 
   return (
     <section

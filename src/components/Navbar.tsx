@@ -28,7 +28,7 @@ export function Navbar({
     try { return localStorage.getItem('aoc_a11y_large_text') === '1'; }
     catch { return false; }
   });
-  const focusSamples = React.useRef(false);
+  const homeAnchor = React.useRef('');
   const menuButton = React.useRef<HTMLButtonElement>(null);
   const en = lang === 'en';
   React.useEffect(() => {
@@ -36,9 +36,9 @@ export function Navbar({
     try { localStorage.setItem('aoc_a11y_large_text', large ? '1' : '0'); } catch { /* Storage is optional. */ }
   }, [large]);
   React.useEffect(() => {
-    if (currentView === 'home' && focusSamples.current) {
-      focusSamples.current = false;
-      document.getElementById('work-samples')?.focus();
+    if (currentView === 'home' && homeAnchor.current) {
+      document.getElementById(homeAnchor.current)?.focus();
+      homeAnchor.current = '';
     }
     setOpen(false);
   }, [currentView]);
@@ -54,16 +54,18 @@ export function Navbar({
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [open]);
 
-  const items: [AppView | 'samples', string][] = [
+  const items: [AppView | 'samples' | 'tools', string][] = [
     ['home', en ? 'Home' : 'होम'], ['services', en ? 'Services' : 'सेवाएँ'],
     ['samples', en ? 'Work samples' : 'काम के नमूने'], ['track-order', en ? 'Track order' : 'ऑर्डर ट्रैक करें'],
+    ['tools', en ? 'Free tools' : 'मुफ़्त टूल'],
     ['contact', en ? 'Contact' : 'संपर्क'],
   ];
-  function go(view: AppView | 'samples') {
+  function go(view: AppView | 'samples' | 'tools') {
     setOpen(false);
-    if (view === 'samples') {
-      if (currentView === 'home') document.getElementById('work-samples')?.focus();
-      else { focusSamples.current = true; onNavigate('home'); }
+    if (view === 'samples' || view === 'tools') {
+      const id = view === 'samples' ? 'work-samples' : 'free-tools';
+      if (currentView === 'home') document.getElementById(id)?.focus();
+      else { homeAnchor.current = id; onNavigate('home'); }
     } else onNavigate(view);
   }
   const navigation = items.map(([view, label]) => (

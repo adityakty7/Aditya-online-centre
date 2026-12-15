@@ -1,10 +1,13 @@
 import React from 'react';
 import { PopularServices, SampleFan, type StudioSample } from './StudioCarousels';
 import { DocumentSample } from './DocumentSample';
-import { ArrowRight, Search, FileUp, ListChecks, MapPin, X, Clock, MessageCircle } from 'lucide-react';
+import { ArrowRight, Search, FileUp, ListChecks, MapPin, X } from 'lucide-react';
 import { normalizeServiceId } from '../utils/rules';
-import { BUSINESS_INFO } from '../config/businessInfo';
-import type { AppView, DigitalService, Language } from '../types';
+import { Explore, NoticeBoard, UpdateStrip, useNoticeBoard } from './HomeDiscovery';
+import { CentreStory, CompareWork, Development, VisitCentre } from './HomeStudio';
+import { FreeTools } from './HomeTools';
+import { HomeGuides } from './HomeGuides';
+import type { AppView, DigitalService, Language, ExamRadarItem } from '../types';
 
 const artwork = '/assets/paper-studio/';
 export const formCategories = [
@@ -39,10 +42,15 @@ interface Props {
   navigate: (view: AppView) => void;
   inspect: (service: DigitalService) => void;
   motionOff: boolean;
+  radar: ExamRadarItem[];
+  start: (s: DigitalService) => void;
+  tools: React.ReactNode;
   children: React.ReactNode;
 }
-export function PaperStudioHome({ lang, services, browse, navigate, inspect, motionOff, children }: Props) {
+export function PaperStudioHome({ lang, services, browse, navigate, inspect, motionOff, radar, start, tools, children }: Props) {
   const en = lang === 'en';
+  const notices = useNoticeBoard(radar, en);
+  const discovery = { en, browse, services, inspect };
   const [sample, setSample] = React.useState<StudioSample | null>(null);
   const [zoomed, setZoomed] = React.useState(false);
   const dialog = React.useRef<HTMLDialogElement>(null);
@@ -64,17 +72,26 @@ export function PaperStudioHome({ lang, services, browse, navigate, inspect, mot
           </picture>
         </div>
       </section>
+      <UpdateStrip en={en} notices={notices} motionOff={motionOff}/>
       <div className="paper-wrap">
         <PopularServices en={en} services={services} browse={browse}/>
         <button className="studio-forms" onClick={() => browse('online_forms')}>
           {en ? 'All online forms' : 'सभी ऑनलाइन फ़ॉर्म'} <ArrowRight size={17}/>
         </button>
+        <Explore {...discovery}/>
+        <NoticeBoard {...discovery} notices={notices}/>
         <SampleFan en={en} open={setSample}/>
+        <CompareWork en={en} browse={browse}/>
+        <FreeTools lang={lang} services={services} onStartOrder={start}/>
+        {tools}
       </div>
+      <Development en={en} browse={browse}/>
       <OrderingSteps en={en}/>
       <div className="paper-wrap">
+        <CentreStory en={en} services={services} navigate={() => navigate('contact')}/>
+        <HomeGuides en={en} browse={browse}/>
         {children}
-        <section className="paper-visit"><div><h2>{en ? 'Visit the centre' : 'केंद्र पर आएँ'}</h2><p><MapPin size={18}/>{en ? BUSINESS_INFO.addressEn : BUSINESS_INFO.addressHi}</p><p><Clock size={18}/>{en ? BUSINESS_INFO.workingDaysEn : BUSINESS_INFO.workingDaysHi}</p></div><div className="paper-actions"><a className="paper-btn primary" href={BUSINESS_INFO.googleMapsUrl} target="_blank" rel="noreferrer" data-testid="home-google-maps-btn">{en ? 'Get directions' : 'रास्ता देखें'}</a><a className="paper-btn" href={BUSINESS_INFO.whatsappUrl}><MessageCircle size={16}/>WhatsApp</a></div></section>
+        <VisitCentre en={en}/>
       </div>
       {sample && <dialog className="paper-sample-dialog" ref={dialog} aria-labelledby="sample-title" onClose={() => { setSample(null); setZoomed(false); }} onClick={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
         <div><header className="sample-toolbar"><h2 id="sample-title">{en ? sample.en : sample.hi}</h2><button className="paper-btn" aria-pressed={zoomed} onClick={() => setZoomed(!zoomed)}>{zoomed ? (en ? 'Fit page' : 'पूरा पेज') : (en ? 'Zoom in' : 'ज़ूम करें')}</button><button className="paper-close" autoFocus aria-label={en ? 'Close sample' : 'नमूना बंद करें'} onClick={() => dialog.current?.close()}><X/></button></header>

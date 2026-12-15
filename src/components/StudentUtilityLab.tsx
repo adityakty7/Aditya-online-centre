@@ -23,28 +23,30 @@ import {
 
 interface StudentUtilityLabProps {
   lang: Language;
+  initialTool?: string;
   services: DigitalService[];
   onStartOrder: (service: DigitalService) => void;
 }
 
 export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
   lang,
+  initialTool,
   services,
   onStartOrder,
 }) => {
-  const [activeTab, setActiveTab] = React.useState<'resizer' | 'age'>('resizer');
+  const [activeTab, setActiveTab] = React.useState<'resizer' | 'age'>(initialTool === 'age' ? 'age' : 'resizer');
 
   // ============================================================================
   // TAB 1 STATE: HTML5 CANVAS PHOTO & SIGNATURE RESIZER + DATE STAMPER
   // ============================================================================
   const [selectedPresetId, setSelectedPresetId] =
-    React.useState<string>('ssc-photo');
+    React.useState<string>(initialTool === 'signature' ? 'exam-signature' : 'ssc-photo');
   const [customWidth, setCustomWidth] = React.useState<number>(200);
   const [customHeight, setCustomHeight] = React.useState<number>(230);
   const [jpegQuality, setJpegQuality] = React.useState<number>(0.86);
-  const [addNameDateStamp, setAddNameDateStamp] = React.useState<boolean>(true);
-  const [stampName, setStampName] = React.useState<string>('ANKIT KUMAR VERMA');
-  const [stampDate, setStampDate] = React.useState<string>('24-10-2026');
+  const [addNameDateStamp, setAddNameDateStamp] = React.useState<boolean>(false);
+  const [stampName, setStampName] = React.useState<string>('');
+  const [stampDate, setStampDate] = React.useState<string>('');
   const [sourceImageObj, setSourceImageObj] =
     React.useState<HTMLImageElement | null>(null);
   const [sourceLabel, setSourceLabel] = React.useState<string>(

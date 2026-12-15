@@ -1552,6 +1552,8 @@ export function buildServiceWhatsAppUrl(
 }
 
 export interface CustomerTestimonialItem {
+  // Set only after confirming the review and permission to publish.
+  publishedOn?: string;
   id: string;
   nameEn: string;
   nameHi: string;
