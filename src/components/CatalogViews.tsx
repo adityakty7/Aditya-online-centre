@@ -15,6 +15,7 @@ import {
 import { INITIAL_SERVICES, SERVICE_CATEGORIES } from '../data/initialCatalog';
 import { BUSINESS_INFO } from '../config/businessInfo';
 import { browseCategory, browseLabels, certificateKey, enquiries, startingFee, type Enquiry } from '../data/studioServices';
+import { FolderArt } from './FolderArt';
 import { PaperStudioHome, formCategories } from './PaperStudioHome';
 import { catalogueCategoryPriority, orderCatalogServices } from '../utils/catalogArtwork';
 import {
@@ -34,6 +35,7 @@ import { LiveDraftPreviewModal } from './LiveDraftPreviewModal';
 import { Service3DVisualStage } from './Service3DVisualStage';
 import {
   Search,
+  ArrowUp,
   Clock,
   ArrowRight,
   ChevronDown,
@@ -816,7 +818,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
             </div>
 
             {/* Asymmetric Monograph Title & Glass Price Block */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-8 items-end">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-8 items-center">
               <div className="lg:col-span-8 space-y-4">
                 <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight leading-[1.06]">
                   {lang === 'en'
@@ -872,7 +874,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                   >
                     <span>
                       {lang === 'en'
-                        ? 'Start Service Order & Upload'
+                        ? 'Start order'
                         : 'ऑर्डर शुरू करें और दस्तावेज़ जोड़ें'}
                     </span>
                     <ArrowRight className="w-4 h-4" />
@@ -1035,7 +1037,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
               <div className="glass-bento-flagship rounded-3xl text-[#F7F3EA] p-6 sm:p-8 space-y-6">
                 <div className="space-y-2 border-b border-white/15 pb-5">
                   <div className="font-mono-tabular text-[11px] uppercase tracking-[0.18em] text-[#FFB547]">
-                    03. EXECUTION PROTOCOL · KATEYA
+                    {lang === 'en' ? 'How it works' : 'काम कैसे होता है'}
                   </div>
                   <h3 className="font-display text-xl font-bold text-[#F7F3EA]">
                     {lang === 'en'
@@ -1106,9 +1108,9 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
   }
 
   const en = lang === 'en';
-  const browse = (category: string) => {
+  const browse = (category: string, query = '') => {
     onSelectCategory(category);
-    onChangeSearch('');
+    onChangeSearch(query);
     onNavigate('services');
   };
   if (mode === 'home') {
@@ -1172,7 +1174,9 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
   }
   return <section id="service-catalog-section" className="paper-catalog paper-wrap" data-motion={globalDisable3D ? 'off' : 'on'}>
     <div className="catalog-top">
+    <div className="directory-illustration"><FolderArt/></div>
     <h1>{en ? 'Find a service' : 'सेवा खोजें'}</h1>
+    <p className="directory-intro">{en ? 'Compare fees, check documents and start your application.' : 'शुल्क और ज़रूरी दस्तावेज़ देखें, फिर आवेदन शुरू करें।'}</p>
     <div className="paper-filters">
       <label className="search-entry"><span className="sr-only">{en ? 'Search services' : 'सेवाएँ खोजें'}</span><Search size={19}/><input type="search" value={searchQuery} onChange={e => onChangeSearch(e.target.value)} placeholder={en ? 'Search Aadhaar, PAN, income…' : 'आधार, पैन, आय प्रमाणपत्र…'}/></label>
       <label><span className="sr-only">{en ? 'Category' : 'श्रेणी'}</span><select value={selectedCategory} onChange={e => onSelectCategory(e.target.value)}>
@@ -1190,7 +1194,10 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
           key={category.key}
           type="button"
           aria-pressed={selectedCategory === category.key}
-          onClick={() => onSelectCategory(category.key)}
+          onClick={event => {
+            onSelectCategory(category.key);
+            event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          }}
         >
           {en ? category.en : category.hi}
         </button>
@@ -1224,7 +1231,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
             <Service3DVisualStage service={srv} lang={lang} globalDisableAnimation={globalDisable3D} variant="card"/>
             <div className="paper-service-body">
               <h3>{shortTitle || title}</h3>
-              <div className="paper-service-meta"><strong>₹{srv.priceInr}</strong>{estimate && <span>{estimate === 'Confirm after review' ? 'Time confirmed after review' : estimate}</span>}</div>
+              <div className="paper-service-meta"><strong>₹{srv.priceInr}</strong>{estimate && <span><Clock size={14} aria-hidden/>{estimate === 'Confirm after review' ? 'Time confirmed after review' : estimate}</span>}</div>
               {requiredCount > 0 && <p className="paper-required-count">
                 {en ? `${requiredCount} ${requiredCount === 1 ? 'document' : 'documents'} required` : `${requiredCount} आवश्यक दस्तावेज़`}
               </p>}
@@ -1238,10 +1245,29 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
         </div>
       </section>;
     })}
+    <SearchShortcut en={en}/>
     <GovernmentForms items={officialForms} en={en}/>
     <LiveDraftPreviewModal isOpen={livePreviewOpen} initialTemplateId={livePreviewTemplateId} lang={lang} services={activeServices} onClose={() => setLivePreviewOpen(false)} onOrderService={onStartOrder}/>
   </section>;
 };
+
+function SearchShortcut({ en }: { en: boolean }) {
+  const [visible, setVisible] = React.useState(false);
+  React.useEffect(() => {
+    const header = document.querySelector('.catalog-top');
+    if (!header) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setVisible(entry.boundingClientRect.bottom < 0);
+    });
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
+  if (!visible) return null;
+  return <button className="directory-return" onClick={() => {
+    document.querySelector('.catalog-top')?.scrollIntoView({ block: 'start' });
+    document.querySelector<HTMLInputElement>('.search-entry input')?.focus({ preventScroll: true });
+  }}><ArrowUp size={16}/>{en ? 'Back to search' : 'खोज पर वापस जाएँ'}</button>;
+}
 
 function EnquiryCard({ item, en }: { item: Enquiry; en: boolean }) {
   const title = item.title[en ? 0 : 1];

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, ArrowRight, Expand } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Expand } from 'lucide-react';
 import type { DigitalService } from '../types';
 import { browseCategory, browseLabels, certificateKey, enquiries, startingFee } from '../data/studioServices';
 
@@ -89,20 +89,47 @@ export function PopularServices({ en, services, browse }: PopularProps) {
     return () => row.removeEventListener('scroll', update);
   }, [stops]);
 
+  // Touch uses native snap scrolling. For mouse dragging, wait until the
+  // pointer has moved before capturing it so ordinary card clicks still work.
+  const drag = React.useRef<{ start: number; left: number; moved: boolean } | null>(null);
+  function startDrag(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    drag.current = { start: event.clientX, left: event.currentTarget.scrollLeft, moved: false };
+  }
+  function moveDrag(event: React.PointerEvent<HTMLDivElement>) {
+    const state = drag.current;
+    if (!state || !(event.buttons & 1)) return;
+    const row = event.currentTarget;
+    const delta = event.clientX - state.start;
+    if (Math.abs(delta) < 6 && !state.moved) return;
+    if (!state.moved) {
+      state.moved = true;
+      row.dataset.dragging = 'true';
+      row.setPointerCapture(event.pointerId);
+    }
+    row.scrollLeft = state.left - delta;
+  }
+  function stopDrag(event: React.PointerEvent<HTMLDivElement>) {
+    drag.current = null;
+    delete event.currentTarget.dataset.dragging;
+  }
+
   if (!items.length) return null;
   return <section className="paper-section studio-popular" aria-labelledby="popular-title">
     <div className="paper-section-heading">
       <h2 id="popular-title">{en ? 'Popular services' : 'लोकप्रिय सेवाएँ'}</h2>
       <button onClick={() => browse('all')}>{en ? 'View all' : 'सभी देखें'} <ArrowRight size={18}/></button>
     </div>
-    <div className="studio-rail" ref={rail}>
+    <div className="studio-rail" ref={rail} role="group" aria-labelledby="popular-title"
+      onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag}
+      onPointerCancel={stopDrag} onLostPointerCapture={stopDrag}>
       {items.map(item => (
         <button key={item.key} onClick={() => browse(item.key)} style={{ backgroundColor: item.color }}>
           <span className="studio-cover" data-identity-art={item.newArt} aria-hidden="true" style={{ backgroundPosition: item.position }}/>
           <strong>{item.title}</strong>
           <span className="studio-price">
             {item.fee}
-            <ArrowRight size={18}/>
+            <ArrowUpRight size={20}/>
           </span>
         </button>
       ))}

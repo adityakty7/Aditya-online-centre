@@ -1,10 +1,11 @@
 import React from 'react';
 import { PopularServices, SampleFan, type StudioSample } from './StudioCarousels';
 import { DocumentSample } from './DocumentSample';
-import { ArrowRight, Search, FileUp, ListChecks, MapPin, X } from 'lucide-react';
+import { ArrowRight, Search, FileUp, ListChecks, MapPin, X, PackageSearch, ArrowUpRight } from 'lucide-react';
 import { normalizeServiceId } from '../utils/rules';
 import { Explore, NoticeBoard, UpdateStrip, useNoticeBoard } from './HomeDiscovery';
 import { CentreStory, CompareWork, Development, VisitCentre } from './HomeStudio';
+import { FolderArt } from './FolderArt';
 import { FreeTools } from './HomeTools';
 import { HomeGuides } from './HomeGuides';
 import type { AppView, DigitalService, Language, ExamRadarItem } from '../types';
@@ -38,7 +39,7 @@ function OrderingSteps({ en }: { en: boolean }) {
 interface Props {
   lang: Language;
   services: DigitalService[];
-  browse: (category: string) => void;
+  browse: (category: string, query?: string) => void;
   navigate: (view: AppView) => void;
   inspect: (service: DigitalService) => void;
   motionOff: boolean;
@@ -61,15 +62,24 @@ export function PaperStudioHome({ lang, services, browse, navigate, inspect, mot
         <div className="paper-wrap paper-hero-grid">
           <div className="paper-hero-copy">
             <p className="paper-location"><MapPin size={16} aria-hidden="true"/>{en ? 'Kateya, Gopalganj · Bihar' : 'कटेया, गोपालगंज · बिहार'}</p>
-            <h1>{en ? 'Your documents,' : 'आपके दस्तावेज़,'}<br/><em>{en ? 'ready to go.' : 'बिल्कुल तैयार।'}</em></h1>
-            <p className="paper-intro">{en ? 'Online forms, resumes, biodata and photo sizing in Kateya.' : 'कटेया में ऑनलाइन फ़ॉर्म, रिज़्यूमे, बायोडाटा और फ़ोटो रीसाइज़ की सुविधा।'}</p>
-            <div className="paper-actions"><button className="paper-btn primary" onClick={() => browse('all')}>{en ? 'Browse services' : 'सेवाएँ देखें'}<ArrowRight size={18}/></button><button className="paper-btn" onClick={() => navigate('track-order')}>{en ? 'Track order' : 'ऑर्डर ट्रैक करें'}</button></div>
+            <h1>{en ? 'Digital services,' : 'डिजिटल सेवाएँ,'}<br/><em>{en ? 'made simple.' : 'अब और आसान।'}</em></h1>
+            <p className="paper-intro">{en ? 'Get help with online forms, certificates, resumes and more from your local centre in Kateya.' : 'ऑनलाइन फ़ॉर्म, प्रमाणपत्र, रिज़्यूमे और अन्य कामों के लिए कटेया के अपने सेंटर से मदद पाएँ।'}</p>
+            <form className="desk-search" role="search" onSubmit={event => {
+              event.preventDefault();
+              const value = new FormData(event.currentTarget).get('service');
+              browse('all', String(value ?? '').trim());
+            }}>
+              <Search aria-hidden="true" size={21}/>
+              <input name="service" type="search" maxLength={120} aria-label={en ? 'Search services' : 'सेवाएँ खोजें'}
+                placeholder={en ? 'Search Aadhaar, PAN…' : 'पैन, आधार, आय प्रमाणपत्र…'}/>
+              <button>{en ? 'Search' : 'खोजें'} <ArrowUpRight size={18}/></button>
+            </form>
+            <div className="paper-actions">
+              <button className="primary" onClick={() => browse('all')}>{en ? 'Browse services' : 'सेवाएँ देखें'} <ArrowRight size={17}/></button>
+              <button onClick={() => navigate('track-order')}><PackageSearch size={17}/>{en ? 'Track order' : 'ऑर्डर ट्रैक करें'}</button>
+            </div>
           </div>
-          <picture className="paper-art">
-            <source media="(max-width: 680px)" srcSet={artwork + 'studio-desk-small.webp'}/>
-            <img src={artwork + 'studio-desk.webp'} width="1536" height="1024" fetchPriority="high"
-              alt={en ? 'Resume and floral biodata samples on a wooden tray' : 'लकड़ी की ट्रे में रिज़्यूमे और बायोडाटा के नमूने'}/>
-          </picture>
+          <div className="folder-scene"><FolderArt/></div>
         </div>
       </section>
       <UpdateStrip en={en} notices={notices} motionOff={motionOff}/>

@@ -67,6 +67,7 @@ interface CustomerPortalViewsProps {
   onSelectOrderNumber: (orderNumber: string) => void;
   userProfile: UserProfile | null;
   verifiedCustomerId?: string;
+  openAccount: () => void;
   settings: CenterSettings;
   onSaveProfile: (updated: {
     displayName: string;
@@ -102,6 +103,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   onSelectOrderNumber,
   userProfile,
   verifiedCustomerId,
+  openAccount,
   settings,
   onSaveProfile,
   onSubmitUpiPayment,
@@ -109,6 +111,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   onCancelOrder,
   onNavigate,
 }) => {
+  const [showSample, setShowSample] = React.useState(false);
   const [lookupInput, setLookupInput] = React.useState(
     selectedOrderNumber || (orders[0]?.orderNumber ?? '')
   );
@@ -154,11 +157,11 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
     const orderNumber = selectedOrderNumber.trim().toUpperCase();
     if (orderNumber) {
       return orders.find((order) => order.orderNumber.toUpperCase() === orderNumber) ||
-        DEMO_SAMPLE_ORDERS.find((order) => order.orderNumber === orderNumber) ||
+        (!verifiedCustomerId && DEMO_SAMPLE_ORDERS.find((order) => order.orderNumber === orderNumber)) ||
         null;
     }
     return orders[0] || null;
-  }, [orders, selectedOrderNumber]);
+  }, [orders, selectedOrderNumber, verifiedCustomerId]);
 
   const canPayOrder = Boolean(settings.isUpiConfigured && verifiedCustomerId && activeOrder &&
     activeOrder.customerId === verifiedCustomerId &&
@@ -271,6 +274,34 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   // ============================================================================
   // MODE: CUSTOMER PORTAL & ORDER LEDGER
   // ============================================================================
+  const en = lang === 'en';
+  if (!verifiedCustomerId && (mode === 'dashboard' || !showSample)) {
+    return <section className="paper-wrap portal-welcome">
+      <div>
+        <p className="desk-kicker">{en ? 'Customer portal' : 'ग्राहक पोर्टल'}</p>
+        <h1>{mode === 'track-order'
+          ? (en ? 'Track your order' : 'अपना ऑर्डर ट्रैक करें')
+          : (en ? 'Your account' : 'आपका खाता')}</h1>
+        <p>{en ? 'Sign in with the Google account you used for your order. You can check its status, view payment details and download your files.'
+          : 'ऑर्डर करते समय इस्तेमाल किए गए Google खाते से लॉगिन करें। यहाँ आप ऑर्डर की स्थिति और भुगतान का विवरण देख सकते हैं और अपनी फ़ाइलें डाउनलोड कर सकते हैं।'}</p>
+        <div className="paper-actions">
+          <button className="paper-btn primary" onClick={openAccount}>
+            {en ? 'Sign in to your account' : 'खाते में लॉगिन करें'} <ArrowUpRight size={18}/>
+          </button>
+          {mode === 'track-order' && <button className="paper-btn" data-testid="track-sample-order-chip" onClick={() => {
+            onSelectOrderNumber(DEMO_SAMPLE_ORDERS[0].orderNumber);
+            setShowSample(true);
+          }}>{en ? 'View a sample order' : 'ऑर्डर का नमूना देखें'}</button>}
+        </div>
+      </div>
+      <ol className="portal-steps">
+        <li><FileText/><span>{en ? 'Order received' : 'ऑर्डर मिला'}</span></li>
+        <li><Clock/><span>{en ? 'Work in progress' : 'काम जारी है'}</span></li>
+        <li><Download/><span>{en ? 'Files ready to download' : 'फ़ाइलें डाउनलोड के लिए तैयार'}</span></li>
+      </ol>
+    </section>;
+  }
+
   if (mode === 'dashboard') {
     return (
       <div className="bg-[#F7F3EA] min-h-screen">
@@ -282,12 +313,12 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                 <div className="flex flex-wrap items-center gap-3">
                   <BrandLogo variant="badge" lang={lang} showSubtitle={false} />
                   <div className="font-mono-tabular text-xs font-bold uppercase tracking-[0.2em] text-[#FF5C35]">
-                    03. CUSTOMER PORTAL & ARCHIVE
+                    {en ? 'My account' : 'मेरा खाता'}
                   </div>
                 </div>
                 <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#F7F3EA] tracking-tight">
                   {lang === 'en'
-                    ? 'Customer Portal & Order History'
+                    ? 'Your orders and profile'
                     : 'ग्राहक पोर्टल और ऑर्डर इतिहास'}
                 </h1>
                 <p className="text-xs sm:text-sm text-[#D8D3C8] max-w-xl">
@@ -567,18 +598,17 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
               <div className="flex flex-wrap items-center gap-3">
                 <BrandLogo variant="badge" lang={lang} showSubtitle={false} />
                 <div className="font-mono-tabular text-xs font-bold uppercase tracking-[0.2em] text-[#FF5C35]">
-                  02. LIVE WORKFLOW & DELIVERABLE VAULT
+                  {en ? 'Customer portal' : 'ग्राहक पोर्टल'}
                 </div>
               </div>
               <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#F7F3EA] tracking-tight">
-                {lang === 'en'
-                  ? 'Track Order Status, Payment & Downloads'
-                  : 'ऑर्डर की स्थिति, भुगतान और डाउनलोड ट्रैक करें'}
+                {verifiedCustomerId ? (en ? 'Track your order' : 'अपना ऑर्डर ट्रैक करें')
+                  : (en ? 'Sample order' : 'ऑर्डर का नमूना')}
               </h1>
-              <p className="text-xs sm:text-sm text-[#D8D3C8] max-w-2xl">
-                {lang === 'en'
-                  ? 'Enter your Order ID (e.g., AOC-20261018-D101) or choose from your orders below.'
-                  : 'अपना ऑर्डर नंबर दर्ज करें या नीचे दिए गए अपने ऑर्डर में से चुनें।'}
+              <p className="text-sm text-[#D8D3C8] max-w-2xl">
+                {verifiedCustomerId
+                  ? (en ? 'Enter your order ID or choose an order below.' : 'ऑर्डर आईडी डालें या नीचे अपना ऑर्डर चुनें।')
+                  : (en ? 'These are examples. Sign in to see your own orders.' : 'यह एक उदाहरण है। अपने ऑर्डर देखने के लिए लॉगिन करें।')}
               </p>
             </div>
 
@@ -604,28 +634,16 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                   className="w-full min-h-[46px] pl-10 pr-4 py-2 bg-transparent text-sm font-mono-tabular text-[#F7F3EA] focus:outline-none"
                 />
               </div>
-              <div className="flex items-center justify-between text-[11px] font-mono-tabular text-[#A09D96]">
-                <span>{lang === 'en' ? 'INSTANT DEMO:' : 'डेमो आईडी:'}</span>
-                <button
-                  type="button"
-                  data-testid="track-sample-order-chip"
-                  onClick={() => {
-                    setLookupInput('AOC-20261018-D101');
-                    onSelectOrderNumber('AOC-20261018-D101');
-                    setFeedbackMsg(null);
-                  }}
-                  className="px-2.5 py-0.5 rounded-full bg-[#FF5C35]/15 hover:bg-[#FF5C35]/30 border border-[#FF5C35]/40 text-[#FFB547] font-bold transition-colors"
-                >
-                  AOC-20261018-D101 ↗
-                </button>
-              </div>
+              {!verifiedCustomerId && <button type="button" className="paper-btn" onClick={openAccount}>
+                {en ? 'Sign in to view my orders' : 'अपने ऑर्डर देखने के लिए लॉगिन करें'}
+              </button>}
             </div>
           </div>
 
           {orders.length > 0 && (
             <div className="pt-4 border-t border-[#272732] flex flex-wrap items-center gap-2">
               <span className="font-mono-tabular text-xs uppercase tracking-wider text-[#A09D96] mr-1">
-                {lang === 'en' ? 'YOUR ORDERS:' : 'आपके ऑर्डर:'}
+                {verifiedCustomerId ? (en ? 'Your orders' : 'आपके ऑर्डर') : (en ? 'Sample orders' : 'ऑर्डर के नमूने')}
               </span>
               {orders.map((ord) => {
                 const isSelected = activeOrder?.orderNumber === ord.orderNumber;

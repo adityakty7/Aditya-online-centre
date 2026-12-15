@@ -1783,6 +1783,8 @@ export default function App() {
 
         {(currentView === 'track-order' || currentView === 'dashboard') && (
           <CustomerPortalViews
+            key={fbUser?.uid || 'guest'}
+            openAccount={openAccount}
             mode={currentView}
             lang={lang}
             orders={orders}
@@ -2165,7 +2167,7 @@ export default function App() {
         }
       }}/>
 
-      {/* Floating WhatsApp Quick-Support Widget (6206800799) */}
+      {/* WhatsApp quick support */}
       <a
         href={BUSINESS_INFO.whatsappUrl}
         rel="noopener noreferrer"
@@ -2175,21 +2177,10 @@ export default function App() {
             ? `WhatsApp Quick Support ${BUSINESS_INFO.whatsappDisplay}`
             : `व्हाट्सएप सहायता ${BUSINESS_INFO.whatsappDisplay}`
         }
-        className="fixed bottom-6 right-6 z-40 group hidden lg:flex items-center gap-2.5 pl-3.5 pr-4 py-2.5 rounded-full bg-[#101014]/90 hover:bg-[#101014] text-white border border-emerald-500/50 hover:border-emerald-400 shadow-[0_12px_30px_-6px_rgba(16,185,129,0.45)] backdrop-blur-md transition-all duration-300 hover:-translate-y-1"
+        title={lang === 'en' ? 'WhatsApp support' : 'WhatsApp सहायता'}
+        className="fixed bottom-5 right-4 z-40 items-center justify-center rounded-full"
       >
-        <span className="relative flex h-3 w-3">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-          <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500" />
-        </span>
-        <MessageCircle className="w-4 h-4 text-emerald-400 shrink-0 transition-transform group-hover:scale-110" />
-        <div className="text-left leading-tight">
-          <div className="font-mono-tabular text-[11px] uppercase tracking-wider text-emerald-400 font-bold">
-            {lang === 'en' ? 'WHATSAPP HELP' : 'व्हाट्सएप सहायता'}
-          </div>
-          <div className="font-mono-tabular text-xs font-extrabold text-white">
-            6206800799
-          </div>
-        </div>
+        <MessageCircle size={25}/>
       </a>
     </div>
   );

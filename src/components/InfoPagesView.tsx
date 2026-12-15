@@ -10,7 +10,6 @@ import {
   getActiveSocialLinks,
   SocialLinkItem,
 } from '../config/businessInfo';
-import { BrandLogo } from './BrandLogo';
 import {
   sanitizeString,
   validateContactMessageInput,
@@ -116,8 +115,8 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
               <Shield className="w-4 h-4 text-[#FFB547]" />
               <span>
                 {lang === 'en'
-                  ? '06 // DATA ISOLATION & PRIVACY PROTOCOL'
-                  : '06 // ग्राहक डेटा और दस्तावेज़ सुरक्षा'}
+                  ? 'Your information'
+                  : 'ग्राहक डेटा और दस्तावेज़ सुरक्षा'}
               </span>
             </div>
             <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#F7F3EA] tracking-tight">
@@ -132,7 +131,7 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
           <div className="border-t-2 border-b border-[#101014] divide-y divide-[#DCD4C6] text-sm text-[#4A463E] leading-relaxed">
             <div className="py-6 grid grid-cols-1 sm:grid-cols-12 gap-4">
               <div className="sm:col-span-3 font-mono-tabular text-xs font-bold uppercase text-[#C83713]">
-                01 // COLLECTION
+                {lang === 'en' ? 'Information collected' : 'आपकी जानकारी'}
               </div>
               <div className="sm:col-span-9 text-[#101014]">
                 {lang === 'en'
@@ -143,7 +142,7 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
 
             <div className="py-6 grid grid-cols-1 sm:grid-cols-12 gap-4">
               <div className="sm:col-span-3 font-mono-tabular text-xs font-bold uppercase text-[#C83713]">
-                02 // PRIVATE VAULT
+                {lang === 'en' ? 'Document storage' : 'दस्तावेज़ों का संग्रह'}
               </div>
               <div className="sm:col-span-9 text-[#101014]">
                 {lang === 'en'
@@ -154,7 +153,7 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
 
             <div className="py-6 grid grid-cols-1 sm:grid-cols-12 gap-4">
               <div className="sm:col-span-3 font-mono-tabular text-xs font-bold uppercase text-[#C83713]">
-                03 // ZERO SECRETS
+                {lang === 'en' ? 'Passwords and OTPs' : 'पासवर्ड और ओटीपी'}
               </div>
               <div className="sm:col-span-9 text-[#101014]">
                 {lang === 'en'
@@ -205,8 +204,8 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
               <FileText className="w-4 h-4 text-[#FFB547]" />
               <span>
                 {lang === 'en'
-                  ? '07 // SERVICE TERMS & CONDITIONS'
-                  : '07 // सेवा की शर्तें और नियम'}
+                  ? 'Aditya Online Centre'
+                  : 'सेवा की शर्तें और नियम'}
               </span>
             </div>
             <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#F7F3EA] tracking-tight">
@@ -221,7 +220,7 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
           <div className="border-t-2 border-b border-[#101014] divide-y divide-[#DCD4C6] text-sm leading-relaxed">
             <div className="py-6 grid grid-cols-1 sm:grid-cols-12 gap-4">
               <div className="sm:col-span-3 font-mono-tabular text-xs font-bold uppercase text-[#C83713]">
-                01 // DISCLOSURE
+                {lang === 'en' ? 'Service scope' : 'सेवा का दायरा'}
               </div>
               <div className="sm:col-span-9 text-[#101014]">
                 {lang === 'en'
@@ -232,7 +231,7 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
 
             <div className="py-6 grid grid-cols-1 sm:grid-cols-12 gap-4">
               <div className="sm:col-span-3 font-mono-tabular text-xs font-bold uppercase text-[#C83713]">
-                02 // UPI PROTOCOL
+                {lang === 'en' ? 'UPI payments' : 'UPI भुगतान'}
               </div>
               <div className="sm:col-span-9 text-[#101014]">
                 {lang === 'en'
@@ -243,7 +242,7 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
 
             <div className="py-6 grid grid-cols-1 sm:grid-cols-12 gap-4">
               <div className="sm:col-span-3 font-mono-tabular text-xs font-bold uppercase text-[#C83713]">
-                03 // CANCELLATION
+                {lang === 'en' ? 'Cancellation' : 'रद्द करना'}
               </div>
               <div className="sm:col-span-9 text-[#101014]">
                 {lang === 'en'
@@ -333,32 +332,15 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
 
   return (
     <div className="bg-[#F7F3EA] min-h-screen">
-      {/* Dark Charcoal Editorial Masthead */}
-      <section className="editorial-dark-grid text-[#F7F3EA] border-b border-[#272732] py-10 sm:py-14">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <BrandLogo variant="badge" lang={lang} showSubtitle={false} />
-            <div className="font-mono-tabular text-xs font-bold uppercase tracking-[0.2em] text-[#FF5C35]">
-              {lang === 'en'
-                ? '05 // CITIZEN ASSISTANCE & CONTACT DESK'
-                : '05 // आधिकारिक ग्राहक सहायता और संपर्क केंद्र'}
-            </div>
-          </div>
-          <h1
-            id="contact-page-heading"
-            className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#F7F3EA] tracking-tight"
-          >
-            {lang === 'en'
-              ? `Contact ${BUSINESS_INFO.businessName}`
-              : `${BUSINESS_INFO.businessNameHi} से संपर्क करें`}
-          </h1>
-          <p className="text-xs sm:text-sm text-[#D8D3C8] max-w-2xl leading-relaxed">
-            {lang === 'en'
-              ? 'Reach out via WhatsApp, email, or the secure inquiry form for help with resumes, biodata, PDF tools, scholarship applications, and online form assistance.'
-              : 'रिज्यूमे, बायोडाटा, PDF सुधार, छात्रवृत्ति आवेदन और ऑनलाइन फॉर्म सहायता के लिए व्हाट्सएप, ईमेल या नीचे दिए गए सुरक्षित फॉर्म के माध्यम से संपर्क करें।'}
-          </p>
+      <header className="paper-wrap desk-contact">
+        <div>
+          <span className="desk-kicker">{lang === 'en' ? 'Kateya · Gopalganj' : 'कटेया · गोपालगंज'}</span>
+          <h1 id="contact-page-heading">{lang === 'en' ? 'How can we help?' : 'हम आपकी क्या मदद करें?'}</h1>
+          <p>{lang === 'en' ? 'Ask about a service, the documents you need or an existing order. Include your order ID if you have one.'
+            : 'सेवा, ज़रूरी दस्तावेज़ या ऑर्डर के बारे में पूछें। अगर आपके पास ऑर्डर आईडी है तो उसे भी लिखें।'}</p>
         </div>
-      </section>
+        <div className="desk-envelope" aria-hidden="true"><span/><i/></div>
+      </header>
 
       <section
         aria-labelledby="contact-page-heading"
@@ -371,8 +353,8 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
               <div className="flex items-baseline justify-between border-b-2 border-[#101014] pb-3">
                 <h2 className="font-display text-lg font-extrabold text-[#101014]">
                   {lang === 'en'
-                    ? '01 // Contact Details'
-                    : '01 // सीधा संपर्क माध्यम'}
+                    ? 'Get in touch'
+                    : 'सीधा संपर्क माध्यम'}
                 </h2>
               </div>
 
@@ -569,8 +551,8 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
             <div className="border-b-2 border-[#101014] pb-3">
               <h2 className="font-display text-xl font-extrabold text-[#101014]">
                 {lang === 'en'
-                  ? '02 // Send a Contact Message'
-                  : '02 // संपर्क और पूछताछ संदेश भेजें'}
+                  ? 'Send a message'
+                  : 'संपर्क और पूछताछ संदेश भेजें'}
               </h2>
               <p className="text-xs text-[#5C5852] mt-1">
                 {lang === 'en'

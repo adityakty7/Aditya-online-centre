@@ -19,6 +19,12 @@ interface NavbarProps {
   onOpenBackupModal?: () => void;
 }
 
+function focusHomeSection(id: string) {
+  const section = document.getElementById(id);
+  section?.focus({ preventScroll: true });
+  section?.scrollIntoView({ block: 'start' });
+}
+
 export function Navbar({
   currentView, onNavigate, lang, onToggleLang, userEmail, userName,
   isLiveAdmin, sandboxRole, onOpenAuthModal,
@@ -37,7 +43,7 @@ export function Navbar({
   }, [large]);
   React.useEffect(() => {
     if (currentView === 'home' && homeAnchor.current) {
-      document.getElementById(homeAnchor.current)?.focus();
+      focusHomeSection(homeAnchor.current);
       homeAnchor.current = '';
     }
     setOpen(false);
@@ -54,6 +60,22 @@ export function Navbar({
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [open]);
 
+  React.useEffect(() => {
+    if (currentView !== 'home' && currentView !== 'services') return;
+    function shortcut(event: KeyboardEvent) {
+      if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey)) return;
+      if (document.querySelector('dialog[open], [aria-modal="true"]')) return;
+      const search = document.querySelector<HTMLInputElement>('main input[type="search"]');
+      if (!search) return;
+      event.preventDefault();
+      setOpen(false);
+      search.scrollIntoView({ block: 'center' });
+      search.focus({ preventScroll: true });
+    }
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [currentView]);
+
   const items: [AppView | 'samples' | 'tools', string][] = [
     ['home', en ? 'Home' : 'होम'], ['services', en ? 'Services' : 'सेवाएँ'],
     ['samples', en ? 'Work samples' : 'काम के नमूने'], ['track-order', en ? 'Track order' : 'ऑर्डर ट्रैक करें'],
@@ -64,7 +86,7 @@ export function Navbar({
     setOpen(false);
     if (view === 'samples' || view === 'tools') {
       const id = view === 'samples' ? 'work-samples' : 'free-tools';
-      if (currentView === 'home') document.getElementById(id)?.focus();
+      if (currentView === 'home') focusHomeSection(id);
       else { homeAnchor.current = id; onNavigate('home'); }
     } else onNavigate(view);
   }

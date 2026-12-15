@@ -832,15 +832,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
               </span>
             </button>
 
-            <div className="font-mono-tabular text-xs text-[#FFB547] uppercase tracking-wider">
-              {step === 'details'
-                ? lang === 'en'
-                  ? 'STEP 01 / 02 · YOUR DETAILS & DOCUMENTS'
-                  : 'चरण 01 / 02 · विवरण और दस्तावेज़'
-                : lang === 'en'
-                ? 'STEP 02 / 02 · FINAL VERIFICATION & UPI SUMMARY'
-                : 'चरण 02 / 02 · अंतिम जांच और UPI विवरण'}
-            </div>
+            <strong className="text-sm">{lang === 'en' ? 'Step' : 'चरण'} {step === 'details' ? '1' : '2'} / 2</strong>
           </div>
 
           {/* 2-Step Visual Progress Bar */}
@@ -866,13 +858,10 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                   {step === 'details' ? '01' : <Check className="w-4 h-4" />}
                 </span>
                 <div className="min-w-0">
-                  <div className="font-mono-tabular text-[11px] uppercase tracking-wider opacity-80">
-                    {lang === 'en' ? 'STEP 01' : 'चरण 01'}
-                  </div>
                   <div className="text-xs sm:text-sm font-bold truncate">
                     {lang === 'en'
-                      ? 'Your Details & Documents'
-                      : 'आवेदक विवरण और दस्तावेज़ अपलोड'}
+                      ? 'Details & files'
+                      : 'विवरण और फ़ाइलें'}
                   </div>
                 </div>
               </div>
@@ -894,13 +883,10 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                   02
                 </span>
                 <div className="min-w-0">
-                  <div className="font-mono-tabular text-[11px] uppercase tracking-wider opacity-80">
-                    {lang === 'en' ? 'STEP 02' : 'चरण 02'}
-                  </div>
                   <div className="text-xs sm:text-sm font-bold truncate">
                     {lang === 'en'
                       ? 'Review and submit'
-                      : 'दस्तावेज़ जांच और UPI सारांश'}
+                      : 'जाँच और पुष्टि'}
                   </div>
                 </div>
               </div>
@@ -914,13 +900,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
             </div>
           </div>
 
-          <div className="pt-4 flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+          <div className="order-overview pt-4 flex flex-col sm:flex-row sm:items-end justify-between gap-6">
             <div className="space-y-2">
-              <div className="font-mono-tabular text-xs font-bold uppercase tracking-[0.18em] text-[#FF5C35]">
-                {lang === 'en'
-                  ? 'SERVICE ORDER SPECIFICATION'
-                  : 'डिजिटल सेवा ऑर्डर फॉर्म'}
-              </div>
               <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#F7F3EA] tracking-tight">
                 {lang === 'en' ? service.titleEn : service.titleHi}
               </h1>
@@ -929,7 +910,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
               </p>
             </div>
 
-            <div className="shrink-0 bg-[#14141C] border border-[#272732] px-5 py-3.5 sm:text-right">
+            <div className="order-price shrink-0 bg-[#14141C] border border-[#272732] px-5 py-3.5 sm:text-right">
               <div className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#A09D96]">
                 {lang === 'en' ? 'SERVICE FEE' : 'सेवा शुल्क'}
               </div>
@@ -971,7 +952,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
               <div className="flex items-baseline justify-between border-b-2 border-[#101014] pb-3">
                 <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#101014] flex items-center gap-2.5">
                   <span className="font-mono-tabular text-xs font-bold text-[#FF5C35]">
-                    01 //
+                    01
                   </span>
                   <span>
                     {lang === 'en'
@@ -1078,7 +1059,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                 <div className="flex items-baseline justify-between border-b-2 border-[#101014] pb-3">
                   <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#101014] flex items-center gap-2.5">
                     <span className="font-mono-tabular text-xs font-bold text-[#FF5C35]">
-                      02 //
+                      02
                     </span>
                     <span>
                       {lang === 'en'
@@ -1168,7 +1149,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                 <div>
                   <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#101014] flex items-center gap-2.5">
                     <span className="font-mono-tabular text-xs font-bold text-[#FF5C35]">
-                      03 //
+                      03
                     </span>
                     <span>
                       {lang === 'en'
@@ -1530,7 +1511,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                   className="font-display text-base sm:text-lg font-extrabold text-[#101014] flex items-center gap-2.5"
                 >
                   <span className="font-mono-tabular text-xs font-bold text-[#FF5C35]">
-                    04 //
+                    04
                   </span>
                   <span>
                     {lang === 'en'
@@ -1701,7 +1682,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                     : 'सबमिट करने से पहले अपने ऑर्डर की जांच करें'}
                 </h2>
                 <span className="font-mono-tabular text-xs text-[#C83713] font-bold">
-                  STEP 02 // VERIFY
+                  {lang === 'en' ? 'Review your order' : 'ऑर्डर की जाँच करें'}
                 </span>
               </div>
 
@@ -1831,7 +1812,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <button
                 type="button"
-                onClick={() => setStep('details')}
+                onClick={() => { setStep('details'); window.scrollTo({ top: 0 }); }}
                 disabled={isSubmitting}
                 className="min-h-[48px] px-5 py-3 bg-[#FFFDF9] hover:bg-[#EFE9DC] border border-[#101014] text-[#101014] font-semibold text-sm transition-colors"
               >
