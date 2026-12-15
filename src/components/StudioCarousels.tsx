@@ -1,5 +1,6 @@
+import { Words } from './Motion';
 import React from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, Expand } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Expand, Layers, Columns, Award } from 'lucide-react';
 import type { DigitalService } from '../types';
 import { browseCategory, browseLabels, certificateKey, enquiries, startingFee } from '../data/studioServices';
 
@@ -43,6 +44,7 @@ interface PopularProps {
 }
 
 export function PopularServices({ en, services, browse }: PopularProps) {
+  const [stack, setStack] = React.useState(false);
   const rail = React.useRef<HTMLDivElement>(null);
   const [index, setIndex] = React.useState(0);
   const [stops, setStops] = React.useState<number[]>([]);
@@ -74,7 +76,7 @@ export function PopularServices({ en, services, browse }: PopularProps) {
     observer.observe(row);
     measure();
     return () => observer.disconnect();
-  }, [items.length]);
+  }, [items.length,stack]);
 
   React.useEffect(() => {
     const row = rail.current;
@@ -117,9 +119,23 @@ export function PopularServices({ en, services, browse }: PopularProps) {
   if (!items.length) return null;
   return <section className="paper-section studio-popular" aria-labelledby="popular-title">
     <div className="paper-section-heading">
-      <h2 id="popular-title">{en ? 'Popular services' : 'लोकप्रिय सेवाएँ'}</h2>
+      <h2 id="popular-title"><Words text={en ? 'Popular services' : 'लोकप्रिय सेवाएँ'}/></h2>
       <button onClick={() => browse('all')}>{en ? 'View all' : 'सभी देखें'} <ArrowRight size={18}/></button>
     </div>
+    <div className="layout-pick">
+      <button aria-pressed={!stack} onClick={()=>setStack(false)}><Columns size={16}/>{en?'Swipe':'स्वाइप'}</button>
+      <button aria-pressed={stack} onClick={()=>setStack(true)}><Layers size={16}/>{en?'Stack':'स्टैक'}</button>
+    </div>
+    {stack ? <div className="stack-deck">
+      {items.map((item,i)=><button className="stack-card" key={item.key}
+        style={{backgroundColor:item.color,top: 'calc(6rem + '+ i +' * min(4vh,2.25rem))'}}
+        onClick={()=>browse(item.key)}>
+        <span>0{i+1}</span>
+        <div><strong>{item.title}</strong><small>{item.fee}</small></div>
+        <span className="studio-cover" data-identity-art={item.newArt} style={{backgroundPosition:item.position}}/>
+        <ArrowUpRight/>
+      </button>)}
+    </div> : <>
     <div className="studio-rail" ref={rail} role="group" aria-labelledby="popular-title"
       onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag}
       onPointerCancel={stopDrag} onLostPointerCapture={stopDrag}>
@@ -135,6 +151,7 @@ export function PopularServices({ en, services, browse }: PopularProps) {
       ))}
     </div>
     <Controls en={en} index={index} count={stops.length} select={n => rail.current?.scrollTo({ left: stops[n] })}/>
+    </>}
   </section>;
 }
 
@@ -143,63 +160,83 @@ const samples = [
   { image: 'biodata', en: 'Marriage biodata', hi: 'विवाह बायोडाटा', id: 'srv-marriage-biodata', category: 'resume_biodata', color: '#863225' },
   { image: 'forms', en: 'Application form', hi: 'आवेदन फ़ॉर्म', id: 'srv-govt-job-form', category: 'online_forms', color: '#174941' },
   { image: 'photos', en: 'Passport photos', hi: 'पासपोर्ट फ़ोटो', id: 'srv-pdf-resize-merge', category: 'pdf_tools', color: '#503058' },
+  { image:'certificate', en:'Certificate layout', hi:'प्रमाणपत्र का नमूना', id:'', category:certificateKey, color:'#7f481e' },
 ];
+export function CertificateSample({en}:{en:boolean}) {
+  return <span className="sample-certificate">
+    <Award aria-hidden/><b>{en?'Sample':'नमूना'}</b><em>{en?'Certificate of participation':'सहभागिता प्रमाणपत्र'}</em>
+    <i/><i/><i/><small>{en?'Illustration only':'केवल उदाहरण'}</small>
+  </span>;
+}
 export type StudioSample = (typeof samples)[number];
 
 export function SampleFan({ en, open }: { en: boolean; open: (sample: StudioSample) => void }) {
-  const [index, setIndex] = React.useState(0);
-  const start = React.useRef<React.Touch | null>(null);
-  const fan = React.useRef<HTMLDivElement>(null);
-  const lastWheel = React.useRef(0);
-  const count = samples.length;
-  function step(direction: number) {
-    setIndex(current => (current + direction + count) % count);
+  const [turn,setTurn]=React.useState(0);
+  const count=samples.length;
+  const index=((turn%count)+count)%count;
+  const fan=React.useRef<HTMLDivElement>(null);
+  const origin=React.useRef<{x:number;y:number;drag:boolean}|null>(null);
+  const wheelTime=React.useRef(0);
+  const advance=(direction:number)=>setTurn(prev=>prev+direction);
+  function select(next:number) {
+    const delta=(next-index+count)%count;
+    advance(delta>count/2?delta-count:delta);
   }
-  // Only horizontal trackpad gestures turn a card. Vertical scrolling stays native.
-  function wheel(event: React.WheelEvent) {
-    if (event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
-    const elapsed = event.timeStamp - lastWheel.current;
-    if (Math.abs(event.deltaX) < 5) return;
-    lastWheel.current = event.timeStamp;
-    if (elapsed > 180) step(Math.sign(event.deltaX));
-  }
-  function swipe(event: React.TouchEvent) {
-    const origin = start.current;
-    start.current = null;
-    if (!origin || event.touches.length) return;
-    const point = event.changedTouches[0];
-    const dx = point.clientX - origin.clientX;
-    const dy = point.clientY - origin.clientY;
-    if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy) * 1.3) step(dx < 0 ? 1 : -1);
+  function finish(event:React.PointerEvent, cancelled=false) {
+    const state=origin.current;
+    if(!state)return;
+    origin.current=null;
+    const el=event.currentTarget as HTMLDivElement;
+    el.style.removeProperty('--spin');
+    delete el.dataset.rotating;
+    const dx=event.clientX-state.x;
+    if(!cancelled && state.drag && Math.abs(dx)>28)advance(dx<0?1:-1);
   }
   return <section id="work-samples" tabIndex={-1} className="paper-section studio-samples"
-    aria-labelledby="samples-heading" onKeyDown={event => {
-      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    aria-labelledby="samples-heading" onKeyDown={event=>{
+      if(event.key!=='ArrowRight' && event.key!=='ArrowLeft')return;
       event.preventDefault();
-      const direction = event.key === 'ArrowRight' ? 1 : -1;
-      if (fan.current?.contains(event.target as Node)) {
-        const next = (index + direction + count) % count;
-        fan.current.querySelectorAll('button')[next].focus({ preventScroll: true });
-      }
-      step(direction);
+      const direction=event.key==='ArrowRight'?1:-1;
+      advance(direction);
+      if(fan.current?.contains(event.target as Node))requestAnimationFrame(()=>
+        fan.current?.querySelector<HTMLButtonElement>('[data-position="0"]')?.focus({preventScroll:true}));
     }}>
-    <h2 id="samples-heading">{en ? 'Work samples' : 'काम के नमूने'}</h2>
-    <p>{en ? 'Select the centre card to see the full sample.' : 'पूरा नमूना देखने के लिए बीच का कार्ड चुनें।'}</p>
-    <div className="studio-fan" ref={fan} onWheel={wheel} onTouchStart={e => { start.current = e.touches.length === 1 ? e.touches[0] : null; }}
-      onTouchCancel={() => { start.current = null; }} onTouchEnd={swipe}>
-      {samples.map((sample, i) => {
-        const position = (i - index + count + 1) % count - 1;
-        const active = position === 0;
-        return <button key={sample.image} data-position={position} style={{ background: sample.color }}
-          inert={position === 2} tabIndex={active ? 0 : -1} onMouseDown={event => { if (!active) event.preventDefault(); }}
-          aria-haspopup={active ? 'dialog' : undefined}
-          onClick={() => active ? open(sample) : setIndex(i)}>
-          <img loading="lazy" draggable={false} src={'/assets/paper-studio/' + sample.image + '.webp'} alt="" width="560" height="560"/>
-          <strong>{en ? sample.en : sample.hi}<Expand size={18}/></strong>
-        </button>;
-      })}
+    <h2 id="samples-heading"><Words text={en?'Work samples':'काम के नमूने'}/></h2>
+    <p>{en?'Drag to rotate. Tap the centre card to see the full sample.':'घुमाने के लिए स्वाइप करें। पूरा नमूना देखने के लिए बीच का कार्ड चुनें।'}</p>
+    <div className="studio-fan" ref={fan}
+      onWheel={event=>{
+        if(event.ctrlKey || Math.abs(event.deltaX)<=Math.abs(event.deltaY) || Math.abs(event.deltaX)<5)return;
+        if(event.timeStamp-wheelTime.current>180)advance(Math.sign(event.deltaX));
+        wheelTime.current=event.timeStamp;
+      }}
+      onPointerDown={event=>{
+        if(event.isPrimary&&event.button===0)origin.current={x:event.clientX,y:event.clientY,drag:false};
+      }}
+      onPointerMove={event=>{
+        const state=origin.current;
+        if(!state || !event.isPrimary || !(event.buttons&1))return;
+        const dx=event.clientX-state.x;
+        if(!state.drag && (Math.abs(dx)<8 || Math.abs(dx)<Math.abs(event.clientY-state.y)))return;
+        const el=event.currentTarget;
+        if(!state.drag){state.drag=true;el.setPointerCapture(event.pointerId);el.dataset.rotating='true';}
+        el.style.setProperty('--spin',Math.max(-64,Math.min(64,dx*0.29))+'deg');
+      }}
+      onPointerUp={e=>finish(e)} onPointerCancel={e=>finish(e,true)} onLostPointerCapture={e=>{if(e.target===e.currentTarget)finish(e,true);}}>
+      <div className="sample-rotor" style={{transform:'translateZ(calc(-1 * var(--radius))) rotateY(calc('+(-turn*72)+'deg + var(--spin,0deg)))'}}>
+        {samples.map((sample,i)=>{
+          const position=(i-index+count+2)%count-2;
+          const active=position===0;
+          return <button key={sample.image} data-position={position} inert={Math.abs(position)>1}
+            style={{background:sample.color,transform:'rotateY('+i*72+'deg) translateZ(var(--radius)) rotateY('+(-Math.sign(position)*30)+'deg)'}}
+            tabIndex={active?0:-1} aria-haspopup={active?'dialog':undefined}
+            onClick={()=>active?open(sample):select(i)}>
+            {sample.image==='certificate'?<CertificateSample en={en}/>:<img loading="lazy" draggable={false} src={'/assets/paper-studio/'+sample.image+'.webp'} alt="" width="560" height="560"/>}
+            <strong>{en?sample.en:sample.hi}<Expand size={18}/></strong>
+          </button>;
+        })}
+      </div>
     </div>
-    <div className="sr-only" aria-live="polite">{en ? samples[index].en : samples[index].hi}</div>
-    <Controls en={en} index={index} count={count} select={setIndex} loop/>
+    <div className="sr-only" aria-live="polite">{en?samples[index].en:samples[index].hi}</div>
+    <Controls en={en} index={index} count={count} select={select} loop/>
   </section>;
 }

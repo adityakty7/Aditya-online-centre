@@ -1,9 +1,11 @@
+import type { MotionSetting } from './Motion';
 import React from 'react';
 import { AppView, Language, VisualTheme } from '../types';
 import { BRAND_IDENTITY } from '../config/businessInfo';
 import { Menu, X, UserRound, Type } from 'lucide-react';
 
 interface NavbarProps {
+  motion: MotionSetting;
   currentView: AppView;
   onNavigate: (view: AppView) => void;
   lang: Language;
@@ -26,7 +28,7 @@ function focusHomeSection(id: string) {
 }
 
 export function Navbar({
-  currentView, onNavigate, lang, onToggleLang, userEmail, userName,
+  motion, currentView, onNavigate, lang, onToggleLang, userEmail, userName,
   isLiveAdmin, sandboxRole, onOpenAuthModal,
 }: NavbarProps) {
   const [open, setOpen] = React.useState(false);
@@ -35,7 +37,7 @@ export function Navbar({
     catch { return false; }
   });
   const homeAnchor = React.useRef('');
-  const menuButton = React.useRef<HTMLButtonElement>(null);
+  const dialog = React.useRef<HTMLDialogElement>(null);
   const en = lang === 'en';
   React.useEffect(() => {
     document.documentElement.classList.toggle('a11y-large-text', large);
@@ -48,17 +50,11 @@ export function Navbar({
     }
     setOpen(false);
   }, [currentView]);
-  React.useEffect(() => {
-    if (!open) return;
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setOpen(false);
-        menuButton.current?.focus();
-      }
-    }
-    window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [open]);
+  React.useLayoutEffect(() => {
+    const el=dialog.current;
+    if (open) el?.showModal();
+    else el?.close();
+  },[open]);
 
   React.useEffect(() => {
     if (currentView !== 'home' && currentView !== 'services') return;
@@ -83,6 +79,7 @@ export function Navbar({
     ['contact', en ? 'Contact' : 'संपर्क'],
   ];
   function go(view: AppView | 'samples' | 'tools') {
+    dialog.current?.close();
     setOpen(false);
     if (view === 'samples' || view === 'tools') {
       const id = view === 'samples' ? 'work-samples' : 'free-tools';
@@ -104,16 +101,31 @@ export function Navbar({
         <div className="paper-header-actions">
           <button className="paper-language" onClick={() => onToggleLang(en ? 'hi' : 'en')} aria-label={en ? 'हिन्दी में देखें' : 'View in English'}>{en ? 'हिन्दी' : 'English'}</button>
           <button className="paper-account" onClick={onOpenAuthModal} aria-label={en ? 'Account' : 'खाता'}><UserRound size={18}/><span>{userName || (userEmail ? (en ? 'Account' : 'खाता') : (en ? 'Sign in' : 'लॉगिन'))}</span></button>
-          <button className="paper-menu-trigger" ref={menuButton} onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="paper-menu" aria-label={en ? 'Navigation and settings' : 'मेन्यू और सेटिंग्स'}>{open ? <X size={20}/> : <Menu size={20}/>}</button>
+          <button className="paper-menu-trigger" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="paper-menu" aria-label={en ? 'Navigation and settings' : 'मेन्यू और सेटिंग्स'}>{open ? <X size={20}/> : <Menu size={20}/>}</button>
         </div>
       </div>
-      {open && <nav id="paper-menu" aria-label={en ? 'More navigation' : 'अन्य विकल्प'} className="paper-menu paper-wrap">
+      <dialog ref={dialog} id="paper-menu" className="studio-menu" onClose={() => setOpen(false)}
+        aria-label={en ? 'Menu' : 'मेन्यू'}>
+      {open && <div className="paper-wrap">
+        <div className="menu-title"><span>Aditya Online Centre</span>
+          <button autoFocus onClick={() => setOpen(false)} aria-label={en ? 'Close menu' : 'मेन्यू बंद करें'}><X/></button>
+        </div>
+        <nav aria-label={en ? 'More navigation' : 'अन्य विकल्प'} className="paper-menu">
         <div className="paper-menu-main">{navigation}</div>
+        <div className="menu-secondary">
         <button onClick={() => { setOpen(false); onOpenAuthModal(); }}>{en ? 'My account' : 'मेरा खाता'}</button>
         <button onClick={() => go('dashboard')}>{en ? 'Customer portal' : 'ग्राहक पोर्टल'}</button>
         {(isLiveAdmin || sandboxRole === 'admin') && <button onClick={() => go('admin')}>{en ? 'Admin panel' : 'एडमिन पैनल'}</button>}
         <button onClick={() => setLarge(!large)} aria-pressed={large} data-testid="accessibility-font-toggle"><Type size={17}/>{en ? 'Large text' : 'बड़े अक्षर'}</button>
-      </nav>}
+        <button aria-pressed={!motion.off} disabled={motion.reduce} onClick={motion.toggle}>
+          {en ? 'Motion' : 'एनीमेशन'} · {motion.off ? (en ? 'Off' : 'बंद') : (en ? 'On' : 'चालू')}
+          {motion.reduce && (en ? ' (device setting)' : ' (फ़ोन सेटिंग)')}
+        </button>
+        <button onClick={() => onToggleLang(en ? 'hi' : 'en')}>{en ? 'हिन्दी' : 'English'}</button>
+        </div>
+        </nav>
+      </div>}
+      </dialog>
     </header>
   );
 }

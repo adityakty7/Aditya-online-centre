@@ -1,3 +1,5 @@
+import React from 'react';
+import { ArrowUp, Pause, Play, Send, Sparkle } from 'lucide-react';
 import { BUSINESS_INFO, getActiveSocialLinks } from '../config/businessInfo';
 import type { AppView, Language } from '../types';
 
@@ -9,8 +11,28 @@ interface Props {
 }
 export function PaperFooter({ lang, navigate, onStaff, admin }: Props) {
   const en = lang === 'en';
+  const [paused,setPaused]=React.useState(false);
+  const name=en?'ADITYA ONLINE CENTRE':'आदित्य ऑनलाइन सेंटर';
   return <footer className="paper-footer">
     <div className="paper-wrap">
+      <div className="footer-identity">
+        <div className="name-window" aria-hidden="true">
+          <div className="name-track" data-paused={paused}>
+            {[0,1,2].map(i=><span key={i}>{name}<Sparkle fill="currentColor"/></span>)}
+          </div>
+        </div>
+        <div className="footer-tools">
+          <a href={BUSINESS_INFO.whatsappUrl}><Send size={18}/>{en?'Chat on WhatsApp':'WhatsApp पर पूछें'}</a>
+          <button className="pause-name" onClick={()=>setPaused(!paused)}
+            aria-label={en?(paused?'Play scrolling text':'Pause scrolling text'):(paused?'चलाएँ':'स्क्रॉल रोकें')}>
+            {paused?<Play size={18}/>:<Pause size={18}/>}
+          </button>
+          <button className="footer-top" aria-label={en?'Back to top':'ऊपर जाएँ'} onClick={()=>{
+            document.querySelector<HTMLButtonElement>('.paper-wordmark')?.focus({preventScroll:true});
+            window.scrollTo({top:0});
+          }}><ArrowUp/></button>
+        </div>
+      </div>
       <div className="paper-footer-grid">
         <div><button className="paper-footer-brand" onClick={() => navigate('home')}>{en ? 'Aditya Online Centre' : 'आदित्य ऑनलाइन सेंटर'}</button><p>{en ? 'Independent document and online form assistance in Kateya, Gopalganj.' : 'कटेया, गोपालगंज में दस्तावेज़ और ऑनलाइन फ़ॉर्म के लिए स्वतंत्र सहायता केंद्र।'}</p></div>
         <nav aria-label={en ? 'Customer links' : 'ग्राहक लिंक'}><h2>{en ? 'Customer desk' : 'ग्राहक सहायता'}</h2>

@@ -1,3 +1,4 @@
+import { PageMotion, useSiteMotion } from './components/Motion';
 import React from 'react';
 import {
   GoogleAuthProvider,
@@ -109,6 +110,7 @@ function formatTimestampField(val: unknown): string {
 }
 
 export default function App() {
+  const motion = useSiteMotion();
   const [lang, setLang] = React.useState<Language>(() => {
     try {
       if (typeof window !== 'undefined') {
@@ -1665,6 +1667,7 @@ export default function App() {
     <div
       data-theme={theme}
       data-view={currentView}
+      data-effects={motion.off || currentView === 'admin' ? 'off' : 'on'}
       className={`paper-shell min-h-screen flex flex-col ${
         theme === 'royal'
           ? 'bg-[#F4F7FB] text-[#0B1528]'
@@ -1679,7 +1682,9 @@ export default function App() {
         {lang === 'en' ? 'Skip to main content' : 'मुख्य सामग्री पर जाएं'}
       </a>
 
+      <PageMotion view={currentView} off={motion.off || currentView === 'admin'}/>
       <Navbar
+        motion={motion}
         currentView={currentView}
         onNavigate={(view) => {
           if (view === 'services') { setSelectedCategory('all'); setSearchQuery(''); }
@@ -1704,6 +1709,7 @@ export default function App() {
           currentView === 'services' ||
           currentView === 'service-detail') && (
           <CatalogViews
+            motion={motion}
             mode={currentView}
             lang={lang}
             theme={theme}

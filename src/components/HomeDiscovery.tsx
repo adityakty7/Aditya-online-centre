@@ -1,3 +1,4 @@
+import { Words } from './Motion';
 import React from 'react';
 import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import type { DigitalService, ExamRadarItem } from '../types';
@@ -77,7 +78,7 @@ export function Explore({ en, services, browse, inspect }: HomeProps) {
   const matches = orderCatalogServices(services).filter(s => keys.includes(browseCategory(s)));
   const quotes = enquiries.filter(q => keys.includes(q.category));
   return <section className="paper-section explore">
-    <h2>{en ? 'Explore by category' : 'श्रेणी से सेवा खोजें'}</h2>
+    <h2><Words text={en ? 'Explore by category' : 'श्रेणी से सेवा खोजें'}/></h2>
     <div className="explore-grid">{paths.map((path, n) => (
       <button key={path.title[0]} onClick={() => {
         setSelected(n);
@@ -110,7 +111,7 @@ export function NoticeBoard({ notices, en, services, inspect, browse }: HomeProp
     ['Bihar board admissions','बिहार बोर्ड नामांकन','https://www.ofssbihar.net/', 'govt_job_assistance', 'typing'],
   ];
   return <section id="notice-board" className="paper-section">
-    <h2>{en ? 'Forms & opportunities' : 'फ़ॉर्म और नए अवसर'}</h2>
+    <h2><Words text={en ? 'Forms & opportunities' : 'फ़ॉर्म और नए अवसर'}/></h2>
     <div className="notice-list">
       {notices.map(item => {
         const match = services.find(s => normalizeServiceId(s.id) === normalizeServiceId(item.service || ''));

@@ -1,3 +1,4 @@
+import type { MotionSetting } from './Motion';
 import { catalogIcon } from './CatalogIcon';
 import React from 'react';
 import { GovernmentForms, matchingForms } from './GovernmentForms';
@@ -35,6 +36,7 @@ import { LiveDraftPreviewModal } from './LiveDraftPreviewModal';
 import { Service3DVisualStage } from './Service3DVisualStage';
 import {
   Search,
+  X,
   ArrowUp,
   Clock,
   ArrowRight,
@@ -46,6 +48,7 @@ import {
 } from 'lucide-react';
 
 interface CatalogViewsProps {
+  motion: MotionSetting;
   mode: 'home' | 'services' | 'service-detail';
   lang: Language;
   theme?: VisualTheme;
@@ -681,6 +684,7 @@ const InteractiveBundleEstimator: React.FC<{
 
 export const CatalogViews: React.FC<CatalogViewsProps> = ({
   mode,
+  motion,
   checkoutReady,
   lang,
   services,
@@ -696,36 +700,13 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
   documentLibrary = [],
   examRadarItems = INITIAL_EXAM_RADAR_ITEMS,
 }) => {
+  const [previewId, setPreviewId] = React.useState('');
+  React.useEffect(() => { setPreviewId(''); },[mode]);
   const [tool, setTool] = React.useState('');
   const [livePreviewOpen, setLivePreviewOpen] = React.useState(false);
   const [livePreviewTemplateId, setLivePreviewTemplateId] =
     React.useState<LiveDraftTemplateId>('bank-unfreeze');
-  const [globalDisable3D, setGlobalDisable3D] = React.useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return window.localStorage.getItem('aoc_disable_3d_motion_v1') === 'true';
-    } catch {
-      return false;
-    }
-  });
-
-  const handleToggleGlobal3D = () => {
-    setGlobalDisable3D((prev) => {
-      const next = !prev;
-      if (typeof window !== 'undefined') {
-        try {
-          window.localStorage.setItem(
-            'aoc_disable_3d_motion_v1',
-            next ? 'true' : 'false'
-          );
-        } catch {
-          // Ignore storage error
-        }
-      }
-      return next;
-    });
-  };
-
+  const {off:globalDisable3D,toggle:handleToggleGlobal3D} = motion;
   const activeServices = React.useMemo(
     () => services.filter((s) => s.isActive),
     [services]
@@ -1165,6 +1146,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
     { key: 'govt_job_assistance', en: 'Job / Exam', hi: 'नौकरी / परीक्षा' },
     { key: 'voter_id', en: 'Voter ID', hi: 'वोटर आईडी' },
   ].filter(category => category.key === 'all' || visibleCategories.some(item => item.key === category.key));
+  const preview = filteredServices.find(service => service.id === previewId);
   const groupedServices = new Map<string, DigitalService[]>();
   for (const service of filteredServices) {
     const category = browseCategory(service);
@@ -1185,7 +1167,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
         <option value="government_forms">{en ? 'Government forms & scholarships' : 'सरकारी फ़ॉर्म और छात्रवृत्तियाँ'}</option>
         <option value="online_forms">{en ? 'All online forms' : 'सभी ऑनलाइन फ़ॉर्म'}</option>
       </select></label>
-      <button className="paper-btn" title={en ? '3D motion' : '3D एनीमेशन'} aria-pressed={!globalDisable3D} onClick={handleToggleGlobal3D}><Settings2 size={17}/>{en ? '3D motion' : '3D एनीमेशन'} · {globalDisable3D ? (en ? 'Off' : 'बंद') : (en ? 'On' : 'चालू')}</button>
+      <button className="paper-btn" title={en ? '3D motion' : '3D एनीमेशन'} aria-pressed={!globalDisable3D} disabled={motion.reduce} onClick={handleToggleGlobal3D}><Settings2 size={17}/>{en ? '3D motion' : '3D एनीमेशन'} · {globalDisable3D ? (en ? 'Off' : 'बंद') : (en ? 'On' : 'चालू')}</button>
     </div>
     </div>
     <div className="paper-quick-filters" role="group" aria-label={en ? 'Quick category filters' : 'त्वरित श्रेणी फ़िल्टर'}>
@@ -1227,10 +1209,16 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
           const estimate = en ? srv.estimatedTimeEn : srv.estimatedTimeHi;
           const requiredCount = getServiceDocumentRequirements(srv, documentLibrary).filter(document => document.required).length;
           const draft = id === 'srv-marriage-biodata' || id === 'srv-hindi-english-typing';
-          return <article key={srv.id} data-testid={'service-card-' + srv.id} className="paper-service paper-orderable-card">
+          return <article key={srv.id} data-testid={'service-card-' + srv.id} className="paper-service paper-orderable-card"
+            onClick={event=>{
+              if ((event.target as Element).closest('button,a,input') || window.getSelection()?.toString()) return;
+              setPreviewId(srv.id);
+            }}>
             <Service3DVisualStage service={srv} lang={lang} globalDisableAnimation={globalDisable3D} variant="card"/>
             <div className="paper-service-body">
-              <h3>{shortTitle || title}</h3>
+              <h3><button className="preview-trigger" aria-haspopup="dialog" onClick={()=>setPreviewId(srv.id)}>
+                {shortTitle || title}
+              </button></h3>
               <div className="paper-service-meta"><strong>₹{srv.priceInr}</strong>{estimate && <span><Clock size={14} aria-hidden/>{estimate === 'Confirm after review' ? 'Time confirmed after review' : estimate}</span>}</div>
               {requiredCount > 0 && <p className="paper-required-count">
                 {en ? `${requiredCount} ${requiredCount === 1 ? 'document' : 'documents'} required` : `${requiredCount} आवश्यक दस्तावेज़`}
@@ -1245,11 +1233,69 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
         </div>
       </section>;
     })}
+    {preview && <ServiceSheet service={preview} lang={lang} library={documentLibrary} motionOff={globalDisable3D}
+      close={()=>setPreviewId('')} checkoutReady={checkoutReady}
+      details={()=>{setPreviewId('');onInspectService(preview);}}
+      apply={()=>{setPreviewId('');onStartOrder(preview);}}/>}
     <SearchShortcut en={en}/>
     <GovernmentForms items={officialForms} en={en}/>
     <LiveDraftPreviewModal isOpen={livePreviewOpen} initialTemplateId={livePreviewTemplateId} lang={lang} services={activeServices} onClose={() => setLivePreviewOpen(false)} onOrderService={onStartOrder}/>
   </section>;
 };
+
+function ServiceSheet({service,lang,library,motionOff,checkoutReady,close,apply,details}:{
+  service:DigitalService; lang:Language; library:DocumentLibraryItem[]; motionOff:boolean;
+  checkoutReady:boolean; close:()=>void; apply:()=>void; details:()=>void;
+}) {
+  const en=lang==='en';
+  const ref=React.useRef<HTMLDialogElement>(null);
+  const origin=React.useRef<number|null>(null);
+  const docs=getServiceDocumentRequirements(service,library);
+  React.useLayoutEffect(()=>{
+    const element=ref.current!;
+    element.showModal();
+    return ()=>element.close();
+  },[]);
+  return <dialog className="service-sheet" aria-labelledby="sheet-title" ref={ref}
+    onCancel={close} onClick={e=>{ if(e.target===ref.current)close(); }}>
+    <div>
+      <header onTouchStart={e=>{origin.current=e.touches[0].clientY;}}
+        onTouchCancel={()=>{origin.current=null;}}
+        onTouchEnd={e=>{
+          const start=origin.current;
+          origin.current=null;
+          if(start!==null && e.changedTouches[0].clientY-start>65){
+            if(e.cancelable)e.preventDefault();
+            close();
+          }
+        }}>
+        <span>{en?'Service preview':'सेवा की जानकारी'}</span>
+        <button autoFocus aria-label={en?'Close preview':'बंद करें'} onClick={close}><X size={20}/></button>
+      </header>
+      <div className="sheet-scroll">
+        <div className="sheet-intro">
+          <Service3DVisualStage service={service} lang={lang} globalDisableAnimation={motionOff} variant="detail"/>
+          <div>
+            <h2 id="sheet-title">{en?service.titleEn:service.titleHi}</h2>
+            <strong>₹{service.priceInr}</strong>
+            <span><Clock size={15}/>{en?service.estimatedTimeEn:service.estimatedTimeHi}</span>
+          </div>
+        </div>
+        <p>{en?service.descEn:service.descHi}</p>
+        <h3>{en?'Documents':'दस्तावेज़'}</h3>
+        {docs.length ? <ul>{docs.map(item=><li key={item.docId}>
+          <b>{formatCatalogDocLabel(en?item.labelEn:item.labelHi||item.labelEn)}
+            {!item.required && (en?' (optional)':' (वैकल्पिक)')}</b>
+          <span>{item.allowedFormats.join(', ').toUpperCase()} · {en?"Max":"अधिकतम"} {item.maxSizeKb} KB</span>
+        </li>)}</ul> : <p>{service.requiredDocs || (en?'No uploads listed.':'कोई फ़ाइल सूचीबद्ध नहीं है।')}</p>}
+      </div>
+      <div className="sheet-actions">
+        <button className="paper-btn" onClick={details}>{en?'Full details':'पूरा विवरण'}</button>
+        <button className="paper-btn primary" onClick={apply}>{checkoutReady?(en?'Apply':'आवेदन करें'):(en?'Request service':'संपर्क करें')} <ArrowRight size={16}/></button>
+      </div>
+    </div>
+  </dialog>;
+}
 
 function SearchShortcut({ en }: { en: boolean }) {
   const [visible, setVisible] = React.useState(false);

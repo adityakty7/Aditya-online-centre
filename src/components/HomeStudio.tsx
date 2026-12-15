@@ -1,3 +1,4 @@
+import { Words } from './Motion';
 import React from 'react';
 import { ArrowRight, ChevronsLeftRight, Clock, Download, IndianRupee, Languages, MapPin, MessageCircle, Phone, Store, Star } from 'lucide-react';
 import { BUSINESS_INFO as centre } from '../config/businessInfo';
@@ -47,18 +48,30 @@ export function Development({ en, browse }: Pick<HomeProps, 'en' | 'browse'>) {
     { image: 'digital-shop', label: en ? 'Store concept' : 'स्टोर का नमूना', alt: en ? 'Pottery store design on laptop and phones' : 'लैपटॉप और फ़ोन पर मिट्टी के बर्तनों का स्टोर' },
     { image: 'centre-site', label: en ? 'Aditya Online Centre' : 'आदित्य ऑनलाइन सेंटर', alt: en ? 'Online services homepage' : 'सेवा केंद्र का होमपेज' },
   ];
-  const concept = concepts[portfolio];
+  const strip = React.useRef<HTMLDivElement>(null);
   return <section className="web-showcase"  id="digital-studio"><div className="paper-wrap">
-    <div><h2>{en ? 'Your business, online.' : 'आपका व्यवसाय, ऑनलाइन।'}</h2>
+    <div><h2><Words text={en ? 'Your business, online.' : 'आपका व्यवसाय, ऑनलाइन।'}/></h2>
       {enquiries.filter(q => q.artworkPosition).sort((a,b) => (a.startingPrice ?? Infinity) - (b.startingPrice ?? Infinity)).map(q =>
         <button key={q.id} onClick={() => browse(q.category)}>
           {q.title[en ? 0 : 1]}<strong>{q.startingPrice ? startingFee(q.startingPrice,en) : en ? 'Get a quote' : 'शुल्क पूछें'} <ArrowRight size={16}/></strong>
         </button>)}
       <a href={centre.whatsappUrl + '?text=' + encodeURIComponent(en ? 'I would like to discuss a website or app project.' : 'मुझे वेबसाइट या ऐप के बारे में बात करनी है।')} className="paper-btn">{en ? 'Discuss your project' : 'प्रोजेक्ट पर बात करें'}</a>
     </div>
-    <figure><img loading="lazy" width="1152" height="768" src={'/assets/paper-studio/' + concept.image + '.webp'} alt={concept.alt}/>
-      <figcaption>{concepts.map((sample, i) =>
-        <button key={sample.image} aria-pressed={i === portfolio} onClick={() => setPortfolio(i)}>{sample.label}</button>
+    <figure>
+      <div className="portfolio-strip" tabIndex={0} role="region" aria-label={en?'Website portfolio':'वेबसाइट के नमूने'}
+        ref={strip} onScroll={e=>{
+          const el=e.currentTarget;
+          setPortfolio(Math.round(el.scrollLeft/Math.max(el.clientWidth,1)));
+        }}>
+        {concepts.map((sample,i)=><div key={sample.image}>
+          <div className="project-title"><span>0{i+1} / 0{concepts.length}</span>{sample.label}</div>
+          <img loading="lazy" width="1152" height="768" src={'/assets/paper-studio/' + sample.image + '.webp'} alt={sample.alt}/>
+        </div>)}
+      </div>
+      <figcaption>{concepts.map((sample,i)=>
+        <button key={sample.image} aria-pressed={i===portfolio} onClick={()=>{
+          if(strip.current) strip.current.scrollTo({left:strip.current.clientWidth*i});
+        }}>{sample.label} <ArrowRight size={15}/></button>
       )}</figcaption>
     </figure>
   </div></section>;

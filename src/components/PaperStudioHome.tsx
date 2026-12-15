@@ -1,7 +1,9 @@
+import { DigitalDesk, DocumentJourney, useSectionColour } from './StudioScenes';
+import { Words } from './Motion';
 import React from 'react';
-import { PopularServices, SampleFan, type StudioSample } from './StudioCarousels';
+import { CertificateSample, PopularServices, SampleFan, type StudioSample } from './StudioCarousels';
 import { DocumentSample } from './DocumentSample';
-import { ArrowRight, Search, FileUp, ListChecks, MapPin, X, PackageSearch, ArrowUpRight } from 'lucide-react';
+import { ArrowRight, Search, MapPin, X, PackageSearch, ArrowUpRight } from 'lucide-react';
 import { normalizeServiceId } from '../utils/rules';
 import { Explore, NoticeBoard, UpdateStrip, useNoticeBoard } from './HomeDiscovery';
 import { CentreStory, CompareWork, Development, VisitCentre } from './HomeStudio';
@@ -16,26 +18,6 @@ export const formCategories = [
   'voter_id', 'aadhaar', 'pan', 'passport_pcc', 'bihar_land_records', 'driving_licence_vehicle_rc',
   'digital_documents_epfo', 'pension_health_benefits', 'small_business_public_requests',
 ];
-function OrderingSteps({ en }: { en: boolean }) {
-  const steps = [
-    { icon: Search, title: en ? 'Choose a service' : 'सेवा चुनें',
-      text: en ? 'Check the fee, timing and documents you’ll need.' : 'शुल्क, समय और ज़रूरी दस्तावेज़ देखें।' },
-    { icon: FileUp, title: en ? 'Send your details' : 'जानकारी भेजें',
-      text: en ? 'Fill in the form and attach the requested files.' : 'फ़ॉर्म भरें और माँगी गई फ़ाइलें जोड़ें।' },
-    { icon: ListChecks, title: en ? 'Track your order' : 'ऑर्डर ट्रैक करें',
-      text: en ? 'Use your order ID to check progress and get your files.' : 'ऑर्डर आईडी से स्थिति देखें और तैयार फ़ाइलें पाएँ।' },
-  ];
-  return <section className="studio-order" aria-labelledby="order-steps">
-    <div className="paper-wrap">
-      <h2 id="order-steps">{en ? 'How ordering works' : 'ऑर्डर कैसे करें'}</h2>
-      <ol>{steps.map(({ icon: Icon, title, text }) => <li key={title}>
-        <Icon size={29} strokeWidth={1.6} aria-hidden="true"/>
-        <div><h3>{title}</h3><p>{text}</p></div>
-      </li>)}</ol>
-    </div>
-  </section>;
-}
-
 interface Props {
   lang: Language;
   services: DigitalService[];
@@ -50,6 +32,8 @@ interface Props {
 }
 export function PaperStudioHome({ lang, services, browse, navigate, inspect, motionOff, radar, start, tools, children }: Props) {
   const en = lang === 'en';
+  const home = React.useRef<HTMLDivElement>(null);
+  useSectionColour(home,motionOff);
   const notices = useNoticeBoard(radar, en);
   const discovery = { en, browse, services, inspect };
   const [sample, setSample] = React.useState<StudioSample | null>(null);
@@ -57,12 +41,12 @@ export function PaperStudioHome({ lang, services, browse, navigate, inspect, mot
   const dialog = React.useRef<HTMLDialogElement>(null);
   React.useEffect(() => { if (sample) dialog.current?.showModal(); }, [sample]);
   return (
-    <div className="paper-home" data-motion={motionOff ? 'off' : 'on'}>
+    <div ref={home} className="paper-home" data-motion={motionOff ? 'off' : 'on'}>
       <section className="paper-hero">
         <div className="paper-wrap paper-hero-grid">
           <div className="paper-hero-copy">
             <p className="paper-location"><MapPin size={16} aria-hidden="true"/>{en ? 'Kateya, Gopalganj · Bihar' : 'कटेया, गोपालगंज · बिहार'}</p>
-            <h1>{en ? 'Digital services,' : 'डिजिटल सेवाएँ,'}<br/><em>{en ? 'made simple.' : 'अब और आसान।'}</em></h1>
+            <h1><Words text={en ? 'Digital services,' : 'डिजिटल सेवाएँ,'}/><br/><em><Words text={en ? 'made simple.' : 'अब और आसान।'}/></em></h1>
             <p className="paper-intro">{en ? 'Get help with online forms, certificates, resumes and more from your local centre in Kateya.' : 'ऑनलाइन फ़ॉर्म, प्रमाणपत्र, रिज़्यूमे और अन्य कामों के लिए कटेया के अपने सेंटर से मदद पाएँ।'}</p>
             <form className="desk-search" role="search" onSubmit={event => {
               event.preventDefault();
@@ -88,6 +72,7 @@ export function PaperStudioHome({ lang, services, browse, navigate, inspect, mot
         <button className="studio-forms" onClick={() => browse('online_forms')}>
           {en ? 'All online forms' : 'सभी ऑनलाइन फ़ॉर्म'} <ArrowRight size={17}/>
         </button>
+        <DigitalDesk en={en} browse={browse}/>
         <Explore {...discovery}/>
         <NoticeBoard {...discovery} notices={notices}/>
         <SampleFan en={en} open={setSample}/>
@@ -96,7 +81,7 @@ export function PaperStudioHome({ lang, services, browse, navigate, inspect, mot
         {tools}
       </div>
       <Development en={en} browse={browse}/>
-      <OrderingSteps en={en}/>
+      <DocumentJourney en={en} off={motionOff} track={()=>navigate('track-order')}/>
       <div className="paper-wrap">
         <CentreStory en={en} services={services} navigate={() => navigate('contact')}/>
         <HomeGuides en={en} browse={browse}/>
@@ -109,6 +94,7 @@ export function PaperStudioHome({ lang, services, browse, navigate, inspect, mot
           <div className="sample-page" data-zoomed={zoomed}>
             {sample.image === 'resume' || sample.image === 'biodata'
               ? <DocumentSample biodata={sample.image === 'biodata'} lang={lang}/>
+              : sample.image === 'certificate' ? <CertificateSample en={en}/>
               : <img src={artwork + sample.image + '.webp'} alt={en ? sample.en : sample.hi}/>}
           </div>
         </div>

@@ -57,6 +57,32 @@ const trackingCopy: Record<ServiceOrder['status'], [string, string, string]> = {
   'Cancelled': ['ऑर्डर रद्द है', 'No further action is needed for this order.', 'इस ऑर्डर पर अब कोई कार्रवाई ज़रूरी नहीं है।'],
 };
 
+// Only show milestones that actually occurred. A request for information or
+// a cancellation can happen at more than one point in the order.
+function ProgressTrail({order,events,en}:{order:ServiceOrder;events:OrderStatusEvent[];en:boolean}) {
+  const icons:Record<ServiceOrder['status'],typeof Clock>={
+    Submitted:FileText,'Under Review':Search,'Awaiting Payment':CreditCard,
+    'Payment Verification':CreditCard,'In Progress':Clock,'Needs Customer Information':MessageCircle,
+    Completed:CheckCircle2,Delivered:Download,Cancelled:XCircle,
+  };
+  const statuses=[...events].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt)).map(ev=>ev.status);
+  statuses.push(order.status);
+  const steps=statuses.filter((status,i)=>i===0||status!==statuses[i-1]);
+  const trail = React.useRef<HTMLOListElement>(null);
+  React.useLayoutEffect(() => {
+    // Keep the newest status visible without moving the page.
+    if (trail.current) trail.current.scrollLeft = trail.current.scrollWidth;
+  }, [steps.length, order.status, en]);
+  return <ol ref={trail} className="progress-trail" tabIndex={0} aria-label={en?'Order progress':'ऑर्डर की प्रगति'}>
+    {steps.map((status,i)=>{
+      const Icon=icons[status]||Clock;
+      return <li key={i+status} data-status={status} aria-current={i===steps.length-1?'step':undefined}>
+        <span><Icon size={18}/></span>{en?status:trackingCopy[status]?.[0]||status}
+      </li>;
+    })}
+  </ol>;
+}
+
 interface CustomerPortalViewsProps {
   mode: 'track-order' | 'dashboard';
   lang: Language;
@@ -565,7 +591,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   const filesForActiveOrder = activeOrder
     ? orderFiles[activeOrder.orderNumber] ||
       orderFiles[activeOrder.id] ||
-      (mode === 'track-order'
+      (mode === 'track-order' && !verifiedCustomerId
         ? DEMO_SAMPLE_FILES[activeOrder.orderNumber]
         : undefined) ||
       []
@@ -582,7 +608,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   const historyForActiveOrder = activeOrder
     ? orderHistory[activeOrder.orderNumber] ||
       orderHistory[activeOrder.id] ||
-      (mode === 'track-order'
+      (mode === 'track-order' && !verifiedCustomerId
         ? DEMO_SAMPLE_HISTORY[activeOrder.orderNumber]
         : undefined) ||
       []
@@ -772,6 +798,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                 </div>
               </div>
 
+              <ProgressTrail order={activeOrder} events={historyForActiveOrder} en={en}/>
               <section className="tracking-summary">
                 <p>{lang === 'en' ? 'Current status' : 'मौजूदा स्थिति'}</p>
                 <h3>{lang === 'hi' ? trackingCopy[activeOrder.status]?.[0] || activeOrder.status : activeOrder.status}</h3>
