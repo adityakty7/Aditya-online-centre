@@ -99,6 +99,6 @@ export function PageMotion({view,off}:{view:AppView;off:boolean}) {
   if (off) return null;
   return <>
     {intro && <div className="fold-intro" aria-hidden="true"><div><img src={BRAND_IDENTITY.logoUrl} alt=""/></div></div>}
-    {changed && <div className="page-curtain" key={view} aria-hidden="true"/>}
+    {changed && <div className="view-progress" key={view} aria-hidden="true"/>}
   </>;
 }

@@ -108,6 +108,7 @@
 .home-benefits svg { color: var(--clay); flex: none; }
 .centre-counts { background: #1c3c39; color: #fff6e6; border-radius: 1rem; text-align: center; padding: 2.4rem .5rem; }
 .centre-counts div { padding-inline: .4rem; }
+.centre-counts > p { grid-column:1/-1; margin:1rem 4% 0; border-top:1px solid #ffffff42; padding-top:.8rem; font-size:.9rem; }
 .centre-counts div + div { border-left: 1px solid #ffffff52; }
 .centre-counts strong { display: block; color: #ffcd9e; font: italic clamp(2.4rem,5vw,4.7rem)/1.25 Georgia,serif; }
 .founder { grid-template-columns: .7fr 1fr; }

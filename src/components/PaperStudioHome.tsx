@@ -20,6 +20,7 @@ export const formCategories = [
   'digital_documents_epfo', 'pension_health_benefits', 'small_business_public_requests',
 ];
 interface Props {
+  catalogReady: boolean;
   lang: Language;
   services: DigitalService[];
   browse: (category: string, query?: string) => void;
@@ -31,7 +32,7 @@ interface Props {
   tools: React.ReactNode;
   children: React.ReactNode;
 }
-export function PaperStudioHome({ lang, services, browse, navigate, inspect, motionOff, radar, start, tools, children }: Props) {
+export function PaperStudioHome({ catalogReady, lang, services, browse, navigate, inspect, motionOff, radar, start, tools, children }: Props) {
   const en = lang === 'en';
   const home = React.useRef<HTMLDivElement>(null);
   useSectionColour(home,motionOff);
@@ -55,7 +56,7 @@ export function PaperStudioHome({ lang, services, browse, navigate, inspect, mot
               browse('all', String(value ?? '').trim());
             }}>
               <Search aria-hidden="true" size={21}/>
-              <input name="service" type="search" maxLength={120} aria-label={en ? 'Search services' : 'सेवाएँ खोजें'}
+              <input name="service" type="search" autoComplete="off" enterKeyHint="search" maxLength={120} aria-label={en ? 'Search services' : 'सेवाएँ खोजें'}
                 placeholder={en ? 'Search Aadhaar, PAN…' : 'पैन, आधार, आय प्रमाणपत्र…'}/>
               <button>{en ? 'Search' : 'खोजें'} <ArrowUpRight size={18}/></button>
             </form>
@@ -91,7 +92,7 @@ export function PaperStudioHome({ lang, services, browse, navigate, inspect, mot
       <Development en={en} browse={browse}/>
       <DocumentJourney en={en} off={motionOff} track={()=>navigate('track-order')}/>
       <div className="paper-wrap">
-        <CentreStory en={en} services={services} navigate={() => navigate('contact')}/>
+        <CentreStory catalogReady={catalogReady} en={en} services={services} navigate={() => navigate('contact')}/>
         <HomeGuides en={en} browse={browse}/>
         {children}
         <VisitCentre en={en}/>

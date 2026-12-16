@@ -9,7 +9,7 @@ interface NavbarProps {
   motion: MotionSetting;
   light: LightingSetting;
   currentView: AppView;
-  onNavigate: (view: AppView) => void;
+  onNavigate: (view: AppView, options?: { scrollToTop: boolean }) => void;
   lang: Language;
   onToggleLang: (lang: Language) => void;
   theme?: VisualTheme;
@@ -26,7 +26,7 @@ interface NavbarProps {
 function focusHomeSection(id: string) {
   const section = document.getElementById(id);
   section?.focus({ preventScroll: true });
-  section?.scrollIntoView({ block: 'start' });
+  section?.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
 
 export function Navbar({
@@ -45,12 +45,15 @@ export function Navbar({
     document.documentElement.classList.toggle('a11y-large-text', large);
     try { localStorage.setItem('aoc_a11y_large_text', large ? '1' : '0'); } catch { /* Storage is optional. */ }
   }, [large]);
-  React.useEffect(() => {
-    if (currentView === 'home' && homeAnchor.current) {
+  React.useLayoutEffect(() => {
+    setOpen(false);
+    if (currentView !== 'home' || !homeAnchor.current) return;
+    // Let the new view mount and the mobile dialog restore focus first.
+    const frame = requestAnimationFrame(() => {
       focusHomeSection(homeAnchor.current);
       homeAnchor.current = '';
-    }
-    setOpen(false);
+    });
+    return () => cancelAnimationFrame(frame);
   }, [currentView]);
   React.useLayoutEffect(() => {
     const el=dialog.current;
@@ -86,7 +89,7 @@ export function Navbar({
     if (view === 'samples' || view === 'tools') {
       const id = view === 'samples' ? 'work-samples' : 'free-tools';
       if (currentView === 'home') focusHomeSection(id);
-      else { homeAnchor.current = id; onNavigate('home'); }
+      else { homeAnchor.current = id; onNavigate('home', { scrollToTop: false }); }
     } else onNavigate(view);
   }
   const navigation = items.map(([view, label]) => (

@@ -25,15 +25,18 @@ html:has(dialog[open]), body:has(dialog[open]) { overflow:hidden; }
  .studio-menu .menu-secondary button { font-size:.9rem; }
 }
 [data-effects=on] .folder-scene { perspective:900px; touch-action:pan-y pinch-zoom; }
-.fold-intro,.page-curtain { position:fixed; inset:0; z-index:80; pointer-events:none; }
+.fold-intro { position:fixed; inset:0; z-index:80; pointer-events:none; }
 .fold-intro { display:grid; place-items:center; background:#fffaf3; perspective:800px; }
 .fold-intro div { background:white; border-radius:15%; width:7rem; height:7rem; padding:1rem; box-shadow:0 18px 38px #53361622; position:relative; }
 .fold-intro div::before { content:''; position:absolute; inset:0; background:#ff6a31; border-radius:inherit; transform-origin:top left; }
 .fold-intro img { width:100%; height:100%; object-fit:contain; }
-.page-curtain { background:linear-gradient(0deg,#ff7542 0 4%,var(--ink) 4%); }
+.view-progress {
+  position:fixed; inset:0 0 auto; height:3px; z-index:36; pointer-events:none;
+  background:#ea5626; transform-origin:left; opacity:0;
+}
 @media(prefers-reduced-motion:no-preference) {
  [data-effects=on] {
-   & .page-curtain { animation:curtain .42s cubic-bezier(.6,0,.25,1) both; }
+   & .view-progress { animation:view-progress .36s ease-out; }
    & .fold-intro { animation:uncover .24s .55s ease both; }
    & .fold-intro div { animation:fold-logo .55s cubic-bezier(.22,.8,.3,1.1) both; }
    & .fold-intro div::before { animation:fold-paper .45s .06s ease both; }
@@ -57,7 +60,11 @@ html:has(dialog[open]), body:has(dialog[open]) { overflow:hidden; }
    [data-effects=on] .paper-section h2 .reveal-word:nth-child(even) { animation-range:entry 25% entry 120%; }
  }
 }
-@keyframes curtain { 0% { clip-path:inset(0 0 100%); } 35% { clip-path:inset(0); } 100% { clip-path:inset(100% 0 0); visibility:hidden; } }
+@keyframes view-progress {
+  from { transform:scaleX(0); opacity:1; }
+  70% { transform:scaleX(1); opacity:1; }
+  to { transform:scaleX(1); opacity:0; }
+}
 @keyframes fold-logo { from { transform:rotateY(-70deg) rotateZ(-20deg) scale(.66); } }
 @keyframes fold-paper { from { clip-path:polygon(0 0,200% 0,0 200%); } to { clip-path:polygon(0 0,0 0,0 0); } }
 @keyframes uncover { to { opacity:0; } }

@@ -1673,10 +1673,10 @@ export default function App() {
         light={lighting}
         motion={motion}
         currentView={currentView}
-        onNavigate={(view) => {
+        onNavigate={(view, options) => {
           if (view === 'services') { setSelectedCategory('all'); setSearchQuery(''); }
           setCurrentView(view);
-          window.scrollTo({ top: 0, behavior: 'instant' });
+          if (options?.scrollToTop !== false) window.scrollTo({ top: 0, behavior: 'instant' });
         }}
         lang={lang}
         onToggleLang={setLang}
@@ -1706,6 +1706,7 @@ export default function App() {
           currentView === 'services' ||
           currentView === 'service-detail') && (
           <CatalogViews
+            catalogReady={catalogState === 'ready'}
             motion={motion}
             mode={currentView}
             lang={lang}

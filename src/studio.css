@@ -170,9 +170,6 @@
 @keyframes pin { to { transform:translateY(-5px); } }
 .paper-header { background:#fffefaeb; backdrop-filter:saturate(160%) blur(22px); }
 .paper-shell .glass-mobile-dock { backdrop-filter:saturate(155%) blur(24px); background:#ffffffdf; border:1px solid #fffc; }
-[data-effects=on] .page-curtain { background:radial-gradient(ellipse at 75% 100%,#ff8d5d,#fc582c 48%,#a72c10); animation:ink-wave .5s ease-in-out both; }
-@keyframes ink-wave { 0%{clip-path:ellipse(0% 0% at 15% 100%)} 43%{clip-path:ellipse(145% 160% at 15% 100%)} 57%{clip-path:ellipse(145% 160% at 85% 0)} 100%{clip-path:ellipse(0% 0% at 85% 0);visibility:hidden} }
-
 /* The reader's local clock sets the default. Preserve the natural white of paper samples. */
 .light-picker { grid-column:1/-1; display:flex; gap:3px; background:#ffffff0c; border:1px solid #ffffff27; border-radius:2rem; padding:.25rem; margin-block:.5rem; }
 .studio-menu .menu-secondary .light-picker button { flex:1; justify-content:center; display:flex; align-items:center; gap:.36rem; border-radius:2rem; color:#fff; border:none; font-size:.88rem; padding:.55rem; min-height:42px; }
@@ -222,7 +219,7 @@
 [data-light=night] .paper-home .notice-list article { color:var(--chalk); }
 [data-light=night] .paper-service-meta .paper-price { color:white; }
 @media (prefers-reduced-motion:reduce) {
- .page-curtain,.fold-intro { display:none; }
+ .view-progress,.fold-intro { display:none; }
 }
 .workbench { scroll-margin-top:6rem; }
 .meet-desk { position:absolute; z-index:2; pointer-events:auto; bottom:9%; left:0; display:flex; align-items:center; min-height:46px; padding:.25rem 1rem .25rem 3.65rem; border-radius:2rem; font-size:.87rem; font-weight:750; background:#fffc; color:#101c35; backdrop-filter:blur(17px); border:1px solid #fff; gap:.5rem; box-shadow:0 6px 24px #35150624; }

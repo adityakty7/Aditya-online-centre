@@ -88,32 +88,7 @@ const features = [
   [Store,'In-person help in Kateya','कटेया में केंद्र पर मदद'],
 ] as const;
 
-function Counter({ value }: { value: number }) {
-  const node = React.useRef<HTMLElement>(null);
-  const [shown, setShown] = React.useState(value);
-  React.useEffect(() => {
-    const element = node.current;
-    setShown(value);
-    if (!element || element.closest('[data-motion="off"]') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    let frame = 0;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      observer.disconnect();
-      const start = performance.now();
-      function count(now: number) {
-        const progress = Math.min(1, Math.max(0, (now - start) / 850));
-        setShown(Math.round(value * progress));
-        if (progress < 1) frame = requestAnimationFrame(count);
-      }
-      frame = requestAnimationFrame(count);
-    });
-    observer.observe(element);
-    return () => {observer.disconnect(); cancelAnimationFrame(frame);};
-  }, [value]);
-  return <strong ref={node}>{shown}</strong>;
-}
-
-export function CentreStory({ en, services, navigate }: Pick<HomeProps, 'en' | 'services'> & { navigate: () => void }) {
+export function CentreStory({ en, services, navigate, catalogReady }: Pick<HomeProps, 'en' | 'services'> & { navigate: () => void; catalogReady: boolean }) {
   const categories = new Set([...services.map(browseCategory), ...enquiries.map(q => q.category)]);
   return <>
     <section className="paper-section home-benefits">
@@ -121,9 +96,15 @@ export function CentreStory({ en, services, navigate }: Pick<HomeProps, 'en' | '
       <div>{features.map(([Icon, title, hi]) => <span key={title}><Icon/>{en ? title : hi}</span>)}</div>
     </section>
     <section className="centre-counts" aria-label={en ? 'Centre statistics' : 'केंद्र की जानकारी'}>
-      <div><Counter value={services.length + enquiries.length}/>{en ? 'Services & enquiries' : 'सेवाएँ और पूछताछ'}</div>
-      <div><Counter value={categories.size}/>{en ? 'Categories' : 'श्रेणियाँ'}</div>
-      <div><Counter value={freeToolCount}/>{en ? 'Free tools' : 'मुफ़्त टूल'}</div>
+      <div>
+        <strong>{catalogReady ? services.length + enquiries.length : '—'}</strong>
+        {en ? 'Services & enquiries' : 'सेवाएँ और पूछताछ'}
+      </div>
+      <div><strong>{catalogReady ? categories.size : '—'}</strong>{en ? 'Categories' : 'श्रेणियाँ'}</div>
+      <div><strong>{freeToolCount}</strong>{en ? 'Free tools' : 'मुफ़्त टूल'}</div>
+      {catalogReady && <p>{en
+        ? `${services.length} order options · ${enquiries.length} enquiries`
+        : `${services.length} ऑर्डर विकल्प · ${enquiries.length} पूछताछ`}</p>}
     </section>
     <section className="paper-section founder">
       <img src={centre.ownerPhotoUrl} width="640" height="640" loading="lazy" alt={en ? centre.ownerNameEn : centre.ownerNameHi}/>

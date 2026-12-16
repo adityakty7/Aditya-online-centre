@@ -108,6 +108,8 @@
   .paper-section { scroll-margin-top: 4.4rem; }
 }
 @media (min-width: 1024px) {
+  /* Leave room for the 48px WhatsApp button, its inset and a focus gap. */
+  .paper-footer .paper-legal { padding-inline-end: 5rem; }
   .paper-shell [data-testid="floating-whatsapp-widget"] { display: inline-flex; width: 48px; height: 48px; background: #137352; color: white; border: 2px solid white; box-shadow: 0 4px 12px #29372d25; }
 }
 @media (prefers-reduced-motion: reduce) {
