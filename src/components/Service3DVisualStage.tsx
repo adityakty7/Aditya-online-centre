@@ -1,3 +1,5 @@
+import { serviceObject } from './StudioLooks';
+import { browseCategory } from '../data/studioServices';
 import { catalogIcon } from './CatalogIcon';
 import React from 'react';
 import { artworkForService } from '../utils/catalogArtwork';
@@ -834,7 +836,9 @@ export const Service3DVisualStage: React.FC<Service3DVisualStageProps> = ({
       ? 'service-3d-float-stage'
       : '';
 
-  const illustration = !showCustomImage && variant !== 'preview' ? catalogIcon(service.id) : null;
+  const categoryArt = !showCustomImage && isDarkCard && variant === 'detail'
+    ? serviceObject(browseCategory(service)) : null;
+  const illustration = categoryArt ?? (!showCustomImage && variant !== 'preview' ? catalogIcon(service.id) : null);
   const artwork = artworkForService(service);
   const icon = (
     <img className="service-art-icon" src={artwork.icon} alt="" width={48} height={48} loading="lazy" />

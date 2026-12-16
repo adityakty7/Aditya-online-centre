@@ -1,3 +1,4 @@
+import { CentreMap } from './StudioLooks';
 import { Words } from './Motion';
 import React from 'react';
 import { ArrowRight, ChevronsLeftRight, Clock, Download, IndianRupee, Languages, MapPin, MessageCircle, Phone, Store, Star } from 'lucide-react';
@@ -50,7 +51,8 @@ export function Development({ en, browse }: Pick<HomeProps, 'en' | 'browse'>) {
   ];
   const strip = React.useRef<HTMLDivElement>(null);
   return <section className="web-showcase"  id="digital-studio"><div className="paper-wrap">
-    <div><h2><Words text={en ? 'Your business, online.' : 'आपका व्यवसाय, ऑनलाइन।'}/></h2>
+    <div><div className="studio-sign">Aditya Web Studio</div>
+      <h2><Words text={en ? 'Your business, online.' : 'आपका व्यवसाय, ऑनलाइन।'}/></h2>
       {enquiries.filter(q => q.artworkPosition).sort((a,b) => (a.startingPrice ?? Infinity) - (b.startingPrice ?? Infinity)).map(q =>
         <button key={q.id} onClick={() => browse(q.category)}>
           {q.title[en ? 0 : 1]}<strong>{q.startingPrice ? startingFee(q.startingPrice,en) : en ? 'Get a quote' : 'शुल्क पूछें'} <ArrowRight size={16}/></strong>
@@ -65,7 +67,7 @@ export function Development({ en, browse }: Pick<HomeProps, 'en' | 'browse'>) {
         }}>
         {concepts.map((sample,i)=><div key={sample.image}>
           <div className="project-title"><span>0{i+1} / 0{concepts.length}</span>{sample.label}</div>
-          <img loading="lazy" width="1152" height="768" src={'/assets/paper-studio/' + sample.image + '.webp'} alt={sample.alt}/>
+          <div className="project-display"><img loading="lazy" width="1152" height="768" src={'/assets/paper-studio/' + sample.image + '.webp'} alt={sample.alt}/></div>
         </div>)}
       </div>
       <figcaption>{concepts.map((sample,i)=>
@@ -184,7 +186,6 @@ export function VisitCentre({ en }: { en: boolean }) {
         <a className="paper-btn" href={centre.whatsappUrl}>WhatsApp</a>
       </div>
     </div>
-    <iframe loading="lazy" title={en ? 'Centre area near G.A. High School' : 'जी.ए. हाई स्कूल के पास का क्षेत्र'}
-      src="https://www.google.com/maps?q=G.A.+High+School+Kateya+Gopalganj+Bihar+841437&z=16&output=embed"/>
+    <CentreMap en={en}/>
   </section>;
 }

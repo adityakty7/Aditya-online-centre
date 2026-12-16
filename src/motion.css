@@ -65,64 +65,6 @@ html:has(dialog[open]), body:has(dialog[open]) { overflow:hidden; }
 @keyframes menu-link { from { opacity:.12; transform:translateY(.45em); } to { opacity:1; transform:none; } }
 
 /* The five objects share one perspective plane. Labels stay upright. */
-.workbench { background:#143f3e; color:#fffdf7; border-radius:2rem; display:grid; grid-template-columns: .82fr 1.4fr; grid-template-rows:1fr 1fr; overflow:hidden; }
-.bench-copy,#bench-options { padding:0 clamp(1.3rem,3.5vw,3.6rem); }
-.bench-copy { align-self:end; }
-.bench-copy p { margin-top:.8rem; color:#cbe6df; }
-#bench-options { padding-block:1.2rem; display:flex; align-items:flex-start; flex-wrap:wrap; gap:.5rem; align-content:start; }
-#bench-options :is(a,button) { display:flex; align-items:center; gap:.5rem; background:#fffaf0; color:var(--ink); padding:.6rem 1rem; min-height:44px; font-weight:700; border-radius:2rem; font-size:.9rem; }
-#bench-options :is(a,button):hover { background:#ffe0ac; }
-.bench-stage { grid-area:1/2/3/3; align-self:center; container-type:inline-size; width:100%; padding:2%; background:radial-gradient(ellipse,#387364,transparent 74%); }
-.bench-art { position:relative; width:100%; aspect-ratio:1.4; border-radius:1.4rem; background:radial-gradient(#ffffff25 1px,transparent 1.3px) center/3cqw 3cqw,linear-gradient(130deg,#32685c,#1f514b); box-shadow:inset 0 0 0 1px #fff2, inset 0 0 0 7px #18393522; }
-.prop { position:absolute; display:grid; place-items:center; width:33%; height:43%; touch-action:manipulation; }
-.prop span { position:absolute; bottom:0; color:white; font-weight:700; background:#102b2b; border:1px solid #ffffff3b; padding:.34rem .6rem; line-height:1.25; font-size:clamp(.72rem,2.24cqw,.93rem); border-radius:2rem; display:flex; align-items:center; gap:.22rem; white-space:nowrap; box-shadow:0 4px 10px #041e2930; }
-.prop[aria-pressed=true] span,.prop:hover span { color:#241815; background:#ffb582; }
-.prop[aria-pressed=true] svg { transform:rotate(45deg); }
-.prop i { position:absolute; display:block; width:75%; height:58%; top:7%; filter:drop-shadow(1.5cqw 2.6cqw 1cqw #03141360); }
-.prop :is(b,u,em) { display:block; position:absolute; }
-.prop-laptop { left:32%; top:7%; width:36%; height:45%; }
-.prop-laptop i { transform:perspective(50cqw) rotateX(9deg) rotateZ(2deg); border-radius:1.5cqw; background:#181e30; padding:1.35cqw; box-shadow:0 -.4cqw 0 #bcc4c5; }
-.prop-laptop b { inset:1.25cqw; background:radial-gradient(circle at 65% 70%,#ffcf67,transparent 37%),linear-gradient(138deg,#fc7033 35%,#f5968e 35%,#ef9f8b 50%,#4b40b2 50%); border-radius:.5cqw; }
-.prop-laptop em { top:100%; width:110%; height:33%; left:-5%; background:linear-gradient(#909fae,#f6f9f9); clip-path:polygon(5% 0,95% 0,100% 86%,98% 100%,2% 100%,0 86%); }
-.prop-laptop u { top:104%; width:93%; left:3%; height:14%; background:repeating-linear-gradient(90deg,transparent 0 1.7cqw,#b7c2d1 1.7cqw 2cqw),repeating-linear-gradient(#324357 0 .6cqw,#b6c6d9 .6cqw .85cqw); }
-.prop-file { left:3%; bottom:8%; }
-.prop-file i { background:#e46317; border-radius:1.1cqw; rotate:-11deg; box-shadow:0 1cqw 0 #b3400f; }
-.prop-file b,.prop-file em { inset:-8% 9% 8%; background:linear-gradient(#fffcf0,#e6ded0); border-radius:1cqw; transform:rotate(7deg); }
-.prop-file em { transform:rotate(-3deg); }
-.prop-file u { inset:9% -3% 0 -3%; border-radius:1cqw; background:linear-gradient(155deg,#ffb94b,#ff6026); clip-path:polygon(0 20%,40% 20%,51% 0,100% 0,96% 100%,4% 100%); }
-.prop-identity { left:36%; bottom:3%; width:29%; height:37%; }
-.prop-identity i { border-radius:1cqw; rotate:9deg; background:linear-gradient(#3066da 0 23%,#d7eaff 23%,white); box-shadow:0 .55cqw #88addb; }
-.prop-identity b { inset:33% 62% 12% 7%; border-radius:.5cqw; background:radial-gradient(circle at 50% 35%,#315ba1 0 23%,transparent 25%),radial-gradient(circle at 50% 100%,#315ba1 0 40%,transparent 42%),#a9cbf7; }
-.prop-identity u { top:36%; left:46%; width:44%; height:6%; background:#344e74; box-shadow:0 1.7cqw #839cbe,0 3.4cqw #839cbe; }
-.prop-cap { left:1%; top:5%; }
-.prop-cap i { rotate:-9deg; }
-.prop-cap b { inset:36% 21% 1%; border-radius:0 0 50% 50%; background:linear-gradient(100deg,#18172f,#48497c,#16142d); }
-.prop-cap em { inset:-6% -6% 21%; background:linear-gradient(165deg,#8181c4,#25234a); clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); }
-.prop-cap u { left:51%; top:35%; width:42%; height:53%; border:solid #ffcb59; border-width:.6cqw .65cqw 0 0; transform:skewY(14deg); }
-.prop-cap u::after { content:''; position:absolute; bottom:-1cqw; right:-1.25cqw; background:#ffae26; width:2cqw; height:3cqw; border-radius:1cqw 1cqw 0 0; }
-.prop-printer { right:1%; top:27%; height:48%; }
-.prop-printer i { rotate:5deg; border-radius:1.8cqw; background:linear-gradient(#fbfdff,#d4dbe1 49%,#9eafbe 50%,#dde3eb 78%,#8292a8); box-shadow:0 .65cqw #535e71; }
-.prop-printer b { inset:-30% 16% 78%; background:linear-gradient(white,#dadde1); box-shadow:0 .8cqw 0 #232739; }
-.prop-printer em { inset:63% 14% 12%; background:#25314a; border-radius:.5cqw; }
-.prop-printer u { inset:73% 21% -15%; background:repeating-linear-gradient(transparent 0 1.4cqw,#8b98af 1.4cqw 1.85cqw),#fff; border:.9cqw solid white; transform:skewX(-12deg); }
-.prop-printer i::after { content:''; position:absolute; top:33%; right:9%; width:1.4cqw; height:1.4cqw; background:#2fd8af; border-radius:50%; box-shadow:0 0 0 .3cqw #14675d; }
-[data-effects=on] .prop i { transition:translate .32s,scale .32s; }
-.prop:is(:hover,[aria-pressed=true]) i { translate:0 -1.25cqw; scale:1.07; }
-@media(max-width:800px) {
- .workbench { display:flex; flex-direction:column; border-radius:1.35rem; }
- .bench-copy { padding:1.4rem 1.1rem .5rem; align-self:start; }
- .bench-copy p { font-size:.9rem; }
- .bench-stage { padding:2%; }
- .bench-art { aspect-ratio:1.14; }
- #bench-options { padding: .65rem .85rem 1.05rem; min-height:7rem; }
- #bench-options :is(a,button) { font-size:.82rem; padding:.55rem .85rem; }
- .prop span { padding:.3rem .45rem; }
- .prop span svg { display:none; }
- .prop[aria-pressed=true] span { outline:2px solid #ffb582; outline-offset:2px; }
- .prop i { height:48%; top:9%; }
- .prop-printer { top:23%; }
-}
-
 /* A paper trail that builds as the visitor reads. */
 .journey { background:#19253d; color:white; }
 .journey-layout { display:grid; grid-template-columns:1fr 1fr; align-items:start; padding:5rem 0; gap:5%; }

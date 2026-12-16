@@ -1,3 +1,4 @@
+import { useLighting } from './components/StudioLooks';
 import { PageMotion, useSiteMotion } from './components/Motion';
 import React from 'react';
 import {
@@ -111,6 +112,7 @@ function formatTimestampField(val: unknown): string {
 
 export default function App() {
   const motion = useSiteMotion();
+  const lighting = useLighting();
   const [lang, setLang] = React.useState<Language>(() => {
     try {
       if (typeof window !== 'undefined') {
@@ -1667,6 +1669,7 @@ export default function App() {
     <div
       data-theme={theme}
       data-view={currentView}
+      data-light={currentView==='admin'?'day':lighting.mode}
       data-effects={motion.off || currentView === 'admin' ? 'off' : 'on'}
       className={`paper-shell min-h-screen flex flex-col ${
         theme === 'royal'
@@ -1684,6 +1687,7 @@ export default function App() {
 
       <PageMotion view={currentView} off={motion.off || currentView === 'admin'}/>
       <Navbar
+        light={lighting}
         motion={motion}
         currentView={currentView}
         onNavigate={(view) => {

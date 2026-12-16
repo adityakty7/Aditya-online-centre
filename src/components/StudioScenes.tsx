@@ -1,5 +1,7 @@
+import { Cafe } from './Cafe';
+import { PaperPal } from './StudioLooks';
 import React from 'react';
-import { ArrowUpRight, Check, Download, Paperclip, Pencil, Plus, File, MessageCircle } from 'lucide-react';
+import { ArrowUpRight, Check, Download, Paperclip, Pencil, File, MessageCircle } from 'lucide-react';
 import { certificateKey } from '../data/studioServices';
 import { buildServiceWhatsAppUrl } from '../utils/rules';
 import { Words } from './Motion';
@@ -15,20 +17,19 @@ const objects = [
 export function DigitalDesk({en,browse}:{en:boolean;browse:(key:string)=>void}) {
   const [selected,setSelected] = React.useState(0);
   const current=objects[selected];
-  return <section className="paper-section workbench" aria-labelledby="bench-title">
+  return <section className="paper-section workbench" tabIndex={-1} aria-labelledby="bench-title">
     <div className="bench-copy">
       <h2 id="bench-title"><Words text={en?'Your digital desk':'आपकी डिजिटल डेस्क'}/></h2>
-      <p>{en?'Pick an object to find a service.':'सेवा ढूँढने के लिए डेस्क पर कोई चीज़ चुनें।'}</p>
+      <p>{en?'Pick a spot in the room or choose a service below.':'कमरे में कोई निशान या नीचे दी गई सेवा चुनें।'}</p>
+      <PaperPal happy={selected!==0}/>
     </div>
-    <div className="bench-stage">
-      <div className="bench-art">
-        {objects.map((item,index)=><button key={item.key} type="button"
-          className={'prop prop-'+item.key} aria-pressed={index===selected}
-          aria-controls="bench-options" onClick={()=>setSelected(index)}>
-          <i aria-hidden="true"><b/><em/><u/></i>
-          <span><Plus size={13} aria-hidden/>{item.name[en?0:1]}</span>
-        </button>)}
-      </div>
+    <Cafe names={objects.map(item=>item.name[en?0:1])} active={selected} choose={setSelected}/>
+    <div className="desk-types">
+      {objects.map((item,index)=><button key={item.key} type="button"
+        className={'prop-'+item.key} aria-pressed={index===selected}
+        aria-controls="bench-options" onClick={()=>setSelected(index)}>
+        {item.name[en?0:1]}
+      </button>)}
     </div>
     <div id="bench-options" aria-live="polite">
       {current.links.map(([key,title,hindi])=><button key={key} onClick={()=>browse(key)}>

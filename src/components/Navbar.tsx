@@ -1,3 +1,4 @@
+import { type LightingSetting, LightPicker } from './StudioLooks';
 import type { MotionSetting } from './Motion';
 import React from 'react';
 import { AppView, Language, VisualTheme } from '../types';
@@ -6,6 +7,7 @@ import { Menu, X, UserRound, Type } from 'lucide-react';
 
 interface NavbarProps {
   motion: MotionSetting;
+  light: LightingSetting;
   currentView: AppView;
   onNavigate: (view: AppView) => void;
   lang: Language;
@@ -28,7 +30,7 @@ function focusHomeSection(id: string) {
 }
 
 export function Navbar({
-  motion, currentView, onNavigate, lang, onToggleLang, userEmail, userName,
+  light, motion, currentView, onNavigate, lang, onToggleLang, userEmail, userName,
   isLiveAdmin, sandboxRole, onOpenAuthModal,
 }: NavbarProps) {
   const [open, setOpen] = React.useState(false);
@@ -113,6 +115,7 @@ export function Navbar({
         <nav aria-label={en ? 'More navigation' : 'अन्य विकल्प'} className="paper-menu">
         <div className="paper-menu-main">{navigation}</div>
         <div className="menu-secondary">
+        <LightPicker en={en} light={light}/>
         <button onClick={() => { setOpen(false); onOpenAuthModal(); }}>{en ? 'My account' : 'मेरा खाता'}</button>
         <button onClick={() => go('dashboard')}>{en ? 'Customer portal' : 'ग्राहक पोर्टल'}</button>
         {(isLiveAdmin || sandboxRole === 'admin') && <button onClick={() => go('admin')}>{en ? 'Admin panel' : 'एडमिन पैनल'}</button>}

@@ -12,5 +12,6 @@ import './paper-studio.css';
 import './home.css';
 import './centre.css';
 import './motion.css';
+import './studio.css';
 
 createRoot(document.getElementById('root')!).render(<App />);

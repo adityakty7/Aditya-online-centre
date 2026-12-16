@@ -1,6 +1,7 @@
+import { serviceObject } from './StudioLooks';
 import { Words } from './Motion';
 import React from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, Expand, Layers, Columns, Award } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Expand, Layers, Columns, LayoutGrid, Clapperboard, X, Award } from 'lucide-react';
 import type { DigitalService } from '../types';
 import { browseCategory, browseLabels, certificateKey, enquiries, startingFee } from '../data/studioServices';
 
@@ -44,7 +45,9 @@ interface PopularProps {
 }
 
 export function PopularServices({ en, services, browse }: PopularProps) {
-  const [stack, setStack] = React.useState(false);
+  const [layout,setLayout]=React.useState<'grid'|'swipe'|'stack'>('grid');
+  const tour=React.useRef<HTMLDialogElement>(null);
+  const [playing,setPlaying]=React.useState(false);
   const rail = React.useRef<HTMLDivElement>(null);
   const [index, setIndex] = React.useState(0);
   const [stops, setStops] = React.useState<number[]>([]);
@@ -76,7 +79,7 @@ export function PopularServices({ en, services, browse }: PopularProps) {
     observer.observe(row);
     measure();
     return () => observer.disconnect();
-  }, [items.length,stack]);
+  }, [items.length,layout]);
 
   React.useEffect(() => {
     const row = rail.current;
@@ -89,7 +92,7 @@ export function PopularServices({ en, services, browse }: PopularProps) {
     update();
     row.addEventListener('scroll', update);
     return () => row.removeEventListener('scroll', update);
-  }, [stops]);
+  }, [stops,layout]);
 
   // Touch uses native snap scrolling. For mouse dragging, wait until the
   // pointer has moved before capturing it so ordinary card clicks still work.
@@ -122,11 +125,34 @@ export function PopularServices({ en, services, browse }: PopularProps) {
       <h2 id="popular-title"><Words text={en ? 'Popular services' : 'लोकप्रिय सेवाएँ'}/></h2>
       <button onClick={() => browse('all')}>{en ? 'View all' : 'सभी देखें'} <ArrowRight size={18}/></button>
     </div>
-    <div className="layout-pick">
-      <button aria-pressed={!stack} onClick={()=>setStack(false)}><Columns size={16}/>{en?'Swipe':'स्वाइप'}</button>
-      <button aria-pressed={stack} onClick={()=>setStack(true)}><Layers size={16}/>{en?'Stack':'स्टैक'}</button>
+    <div className="popular-modes">
+      <div className="layout-pick">
+        <button aria-pressed={layout==='grid'} onClick={()=>setLayout('grid')}><LayoutGrid size={16}/>{en?'Grid':'ग्रिड'}</button>
+        <button aria-pressed={layout==='swipe'} onClick={()=>setLayout('swipe')}><Columns size={16}/>{en?'Swipe':'स्वाइप'}</button>
+        <button aria-pressed={layout==='stack'} onClick={()=>setLayout('stack')}><Layers size={16}/>{en?'Stack':'स्टैक'}</button>
+      </div>
+      <button className="open-tour" onClick={()=>{setPlaying(true);tour.current?.showModal();}}>
+        <Clapperboard size={18}/>{en?'Tour':'देखें'}
+      </button>
     </div>
-    {stack ? <div className="stack-deck">
+    <dialog className="service-tour" ref={tour} aria-label={en?'Popular service tour':'लोकप्रिय सेवाएँ'} onClose={()=>setPlaying(false)}>
+      <button autoFocus className="close-tour" onClick={()=>tour.current?.close()} aria-label={en?'Close tour':'बंद करें'}><X/></button>
+      {playing && <div className="tour-scroll" tabIndex={0}>
+        {items.map((item,i)=><section key={item.key} data-category={item.key}>
+          <div><small>0{i+1} / 0{items.length}</small>{serviceObject(item.key)}
+            <h3>{item.title}</h3><p>{item.fee}</p>
+            <button onClick={()=>{tour.current?.close();browse(item.key);}}>{en?'Explore services':'सेवाएँ देखें'}<ArrowUpRight size={19}/></button>
+            {i<items.length-1&&<button className="next-scene" onClick={e=>e.currentTarget.closest('section')?.nextElementSibling?.scrollIntoView()}>{en?'Next':'आगे'} ↓</button>}
+          </div>
+        </section>)}
+      </div>}
+    </dialog>
+    {layout==='grid'?<div className="popular-grid">
+      {items.map(item=><button key={item.key} data-category={item.key} onClick={()=>browse(item.key)}>
+        {serviceObject(item.key)}
+        <span><strong>{item.title}</strong><small>{item.fee}</small></span><ArrowUpRight size={20}/>
+      </button>)}
+    </div>:layout==='stack'? <div className="stack-deck">
       {items.map((item,i)=><button className="stack-card" key={item.key}
         style={{backgroundColor:item.color,top: 'calc(6rem + '+ i +' * min(4vh,2.25rem))'}}
         onClick={()=>browse(item.key)}>

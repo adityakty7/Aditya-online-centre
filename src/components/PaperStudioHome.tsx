@@ -1,3 +1,4 @@
+import { PaperPal } from './StudioLooks';
 import { DigitalDesk, DocumentJourney, useSectionColour } from './StudioScenes';
 import { Words } from './Motion';
 import React from 'react';
@@ -63,7 +64,14 @@ export function PaperStudioHome({ lang, services, browse, navigate, inspect, mot
               <button onClick={() => navigate('track-order')}><PackageSearch size={17}/>{en ? 'Track order' : 'ऑर्डर ट्रैक करें'}</button>
             </div>
           </div>
-          <div className="folder-scene"><FolderArt/></div>
+          <div className="folder-scene">
+            <FolderArt/>
+            <button className="meet-desk" onClick={()=>{
+              const desk=home.current?.querySelector<HTMLElement>('.workbench');
+              desk?.focus({preventScroll:true});
+              desk?.scrollIntoView({block:'start',behavior:motionOff?'instant':'smooth'});
+            }}><PaperPal/>{en?'Visit 3D desk':'3D डेस्क देखें'}<ArrowRight size={16}/></button>
+          </div>
         </div>
       </section>
       <UpdateStrip en={en} notices={notices} motionOff={motionOff}/>

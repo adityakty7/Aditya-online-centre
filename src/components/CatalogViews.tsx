@@ -1,3 +1,4 @@
+import { PaperPal } from './StudioLooks';
 import type { MotionSetting } from './Motion';
 import { catalogIcon } from './CatalogIcon';
 import React from 'react';
@@ -16,7 +17,6 @@ import {
 import { INITIAL_SERVICES, SERVICE_CATEGORIES } from '../data/initialCatalog';
 import { BUSINESS_INFO } from '../config/businessInfo';
 import { browseCategory, browseLabels, certificateKey, enquiries, startingFee, type Enquiry } from '../data/studioServices';
-import { FolderArt } from './FolderArt';
 import { PaperStudioHome, formCategories } from './PaperStudioHome';
 import { catalogueCategoryPriority, orderCatalogServices } from '../utils/catalogArtwork';
 import {
@@ -771,9 +771,9 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
     );
 
     return (
-      <div className="editorial-cream-grid min-h-screen">
+      <div className="editorial-cream-grid min-h-screen studio-detail" data-category={browseCategory(selectedService)}>
         {/* Dramatic Dark 3D Glass Monograph Header */}
-        <section className="editorial-dark-grid text-[#F7F3EA] border-b border-white/15 relative overflow-hidden">
+        <section className="detail-banner text-[#F7F3EA] border-b border-white/15 relative overflow-hidden">
 
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10">
             {/* Top Navigation & Editorial Index */}
@@ -816,6 +816,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
 
               {/* Price & Turnaround 3D Frosted Glass Block + 3D Visual Stage */}
               <div className="lg:col-span-4 rounded-3xl glass-obsidian-panel p-6 flex flex-col justify-between space-y-5">
+                <div className="detail-art">
                 <Service3DVisualStage
                   service={selectedService}
                   lang={lang}
@@ -823,6 +824,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                   variant="detail"
                   isDarkCard
                 />
+                </div>
                 <div className="flex items-baseline justify-between border-b border-white/15 pb-4">
                   <div>
                     <div className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#D8D3C8]">
@@ -1156,7 +1158,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
   }
   return <section id="service-catalog-section" className="paper-catalog paper-wrap" data-motion={globalDisable3D ? 'off' : 'on'}>
     <div className="catalog-top">
-    <div className="directory-illustration"><FolderArt/></div>
+    <div className="directory-illustration"><PaperPal happy/></div>
     <h1>{en ? 'Find a service' : 'सेवा खोजें'}</h1>
     <p className="directory-intro">{en ? 'Compare fees, check documents and start your application.' : 'शुल्क और ज़रूरी दस्तावेज़ देखें, फिर आवेदन शुरू करें।'}</p>
     <div className="paper-filters">
@@ -1209,7 +1211,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
           const estimate = en ? srv.estimatedTimeEn : srv.estimatedTimeHi;
           const requiredCount = getServiceDocumentRequirements(srv, documentLibrary).filter(document => document.required).length;
           const draft = id === 'srv-marriage-biodata' || id === 'srv-hindi-english-typing';
-          return <article key={srv.id} data-testid={'service-card-' + srv.id} className="paper-service paper-orderable-card"
+          return <article key={srv.id} data-testid={'service-card-' + srv.id} data-category={browseCategory(srv)} className="paper-service paper-orderable-card"
             onClick={event=>{
               if ((event.target as Element).closest('button,a,input') || window.getSelection()?.toString()) return;
               setPreviewId(srv.id);
@@ -1256,7 +1258,7 @@ function ServiceSheet({service,lang,library,motionOff,checkoutReady,close,apply,
     element.showModal();
     return ()=>element.close();
   },[]);
-  return <dialog className="service-sheet" aria-labelledby="sheet-title" ref={ref}
+  return <dialog data-category={browseCategory(service)} className="service-sheet" aria-labelledby="sheet-title" ref={ref}
     onCancel={close} onClick={e=>{ if(e.target===ref.current)close(); }}>
     <div>
       <header onTouchStart={e=>{origin.current=e.touches[0].clientY;}}
