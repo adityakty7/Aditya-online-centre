@@ -806,7 +806,9 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                 <p>{lang === 'en' ? 'Current status' : 'मौजूदा स्थिति'}</p>
                 <h3>{lang === 'hi' ? trackingCopy[activeOrder.status]?.[0] || activeOrder.status : activeOrder.status}</h3>
                 <strong>{lang === 'en' ? 'Next step' : 'अगला कदम'}</strong>
-                <div>{trackingCopy[activeOrder.status]?.[lang === 'en' ? 1 : 2]}</div>
+                <div>{activeOrder.status==='Submitted'&&activeOrder.paymentStatus==='Verified'
+                  ?(en?'Payment verified. The centre will review your request.':'भुगतान की पुष्टि हो गई। केंद्र अब आवेदन जाँचेगा।')
+                  :trackingCopy[activeOrder.status]?.[lang === 'en' ? 1 : 2]}</div>
                 {readyToDownload.length > 0 && <div className="tracking-primary-action">
                   {readyToDownload.length === 1 ? (
                     <a className="paper-btn primary" href={readyToDownload[0].dataUrl} download={readyToDownload[0].fileName} target="_blank" rel="noopener noreferrer">

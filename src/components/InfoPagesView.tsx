@@ -414,10 +414,10 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
             </div>
 
             {/* Verified Business Information Ledger */}
-            <dl className="divide-y divide-[#DCD4C6] border-t-2 border-b border-[#101014] text-sm">
+            <div className="divide-y divide-[#DCD4C6] border-t-2 border-b border-[#101014] text-sm">
               <div className="py-4 flex items-start gap-3">
                 <Globe className="w-4 h-4 text-[#FF5C35] shrink-0 mt-1" />
-                <div>
+                <dl>
                   <dt className="font-mono-tabular text-xs font-bold uppercase text-[#5C5852]">
                     {lang === 'en'
                       ? 'Business Name & Service Area'
@@ -434,12 +434,12 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
                         : BUSINESS_INFO.serviceAreaHi}
                     </span>
                   </dd>
-                </div>
+                </dl>
               </div>
 
               <div className="py-4 flex items-start gap-3">
                 <MapPin className="w-4 h-4 text-[#FF5C35] shrink-0 mt-1" />
-                <div>
+                <dl>
                   <dt className="font-mono-tabular text-xs font-bold uppercase text-[#5C5852]">
                     {lang === 'en' ? 'Business Address' : 'केंद्र का पता'}
                   </dt>
@@ -448,12 +448,12 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
                       ? BUSINESS_INFO.addressEn
                       : BUSINESS_INFO.addressHi}
                   </dd>
-                </div>
+                </dl>
               </div>
 
               <div className="py-4 flex items-start gap-3">
                 <MessageCircle className="w-4 h-4 text-[#FF5C35] shrink-0 mt-1" />
-                <div>
+                <dl>
                   <dt className="font-mono-tabular text-xs font-bold uppercase text-[#5C5852]">
                     {lang === 'en' ? 'WhatsApp Contact' : 'व्हाट्सएप नंबर'}
                   </dt>
@@ -466,13 +466,13 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
                       {BUSINESS_INFO.whatsappNumber}
                     </a>
                   </dd>
-                </div>
+                </dl>
               </div>
 
               {BUSINESS_INFO.phone.trim().length > 0 && (
                 <div className="py-4 flex items-start gap-3">
                   <Phone className="w-4 h-4 text-[#FF5C35] shrink-0 mt-1" />
-                  <div>
+                  <dl>
                     <dt className="font-mono-tabular text-xs font-bold uppercase text-[#5C5852]">
                       {lang === 'en' ? 'Phone Number' : 'फ़ोन नंबर'}
                     </dt>
@@ -481,13 +481,13 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
                         +91 {BUSINESS_INFO.phone}
                       </a>
                     </dd>
-                  </div>
+                  </dl>
                 </div>
               )}
 
               <div className="py-4 flex items-start gap-3">
                 <Mail className="w-4 h-4 text-[#FF5C35] shrink-0 mt-1" />
-                <div>
+                <dl>
                   <dt className="font-mono-tabular text-xs font-bold uppercase text-[#5C5852]">
                     {lang === 'en' ? 'Business Email' : 'आधिकारिक ईमेल'}
                   </dt>
@@ -499,12 +499,12 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
                       {BUSINESS_INFO.email}
                     </a>
                   </dd>
-                </div>
+                </dl>
               </div>
 
               <div className="py-4 flex items-start gap-3">
                 <Calendar className="w-4 h-4 text-[#FF5C35] shrink-0 mt-1" />
-                <div>
+                <dl>
                   <dt className="font-mono-tabular text-xs font-bold uppercase text-[#5C5852]">
                     {lang === 'en'
                       ? 'Working Days & Hours'
@@ -516,9 +516,9 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
                       : BUSINESS_INFO.workingDaysHi}
                     <br/>{lang==="en"?"First reply in 30–60 minutes during working hours":"काम के समय में पहला जवाब 30–60 मिनट में"}
                   </dd>
-                </div>
+                </dl>
               </div>
-            </dl>
+            </div>
 
             {activeSocialLinks.length > 0 && (
               <div className="space-y-3">

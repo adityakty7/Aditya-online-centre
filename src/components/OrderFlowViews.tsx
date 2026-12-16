@@ -795,6 +795,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
         : 'कुछ अटैचमेंट हटाएँ। एक ऑर्डर में अधिकतम 12 फ़ाइलें हो सकती हैं।');
       return;
     }
+    setConsent(false);
     setStep('review');
     window.scrollTo({ top: 0, behavior:"instant" });
   };

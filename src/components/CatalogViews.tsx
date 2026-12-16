@@ -1138,7 +1138,13 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
       (selectedCategory === 'online_forms' && item.category === certificateKey);
     return matches && enquiryScore(item)>0;
   });
-  const best=(key:string)=>Math.max(0,...filteredServices.filter(s=>browseCategory(s)===key).map(score),...visibleEnquiries.filter(s=>s.category===key).map(enquiryScore));
+  const ranks=new Map<string,number>();
+  const record=(key:string,rank:number)=>ranks.set(key,Math.max(ranks.get(key)??0,rank));
+  if(query){
+    for(const srv of filteredServices)record(browseCategory(srv),score(srv));
+    for(const item of visibleEnquiries)record(item.category,enquiryScore(item));
+  }
+  const best=(key:string)=>ranks.get(key)??0;
   visibleEnquiries.sort((a,b)=>enquiryScore(b)-enquiryScore(a));
   if(query)visibleCategories.sort((a,b)=>best(b.key)-best(a.key));
   const quickCategories = [

@@ -54,7 +54,12 @@ export function GovernmentForms({ items, en }: { items: Form[]; en: boolean }) {
       group.sort((a, b) => rank(a) - rank(b) || (a.deadline ?? '').localeCompare(b.deadline ?? ''));
       return group.length > 0 && <section key={category} className="mt-5" aria-labelledby={`gov-group-${category}`}>
         <h3 id={`gov-group-${category}`} className="mb-3 text-lg font-bold">{en ? labelEn : labelHi}</h3>
-        <div className="paper-service-list">{group.map(f => {
+        {category==='certificate' && <p className="category-hint">{en?'Choose the service for your state, district and local office. For Bihar, confirm the block or circle and the issuing authority before submitting.':'राज्य, ज़िला और स्थानीय कार्यालय देखकर सेवा चुनें। बिहार में आवेदन से पहले प्रखंड या अंचल और प्रमाणपत्र जारी करने वाला अधिकारी जाँचें।'}</p>}
+        {category==='scholarship' && <p className="category-hint">{en?'Check the academic year, eligible course, income limit and student deadline in the latest official notice. Institute verification can have a different deadline. Dates below are saved references and may change.':'नए नोटिस में सत्र, कोर्स, आय सीमा और छात्र की अंतिम तिथि जाँचें। संस्थान के सत्यापन की तारीख अलग हो सकती है। नीचे दी तारीखें बदल सकती हैं।'}</p>}
+        {([false,true] as const).map(archive=>{
+          const cards=group.filter(f=>(rank(f)===2)===archive);
+          if(!cards.length)return null;
+          const grid=<div className="paper-service-list">{cards.map(f => {
           const ended = rank(f) === 2;
           const artCategory = category === 'scholarship' ? 'scholarship_admission' :
             f.portal.includes('eci.gov.in') ? 'voter_id' :
@@ -66,12 +71,20 @@ export function GovernmentForms({ items, en }: { items: Form[]; en: boolean }) {
               <h4>{f.name[i]}</h4>
               {f.otp && <span className="gov-otp">{f.otp === 'required' ? (en ? 'OTP verification' : 'OTP सत्यापन') : (en ? 'OTP may be required' : 'OTP की ज़रूरत हो सकती है')}</span>}
               <p>{f.summary[i]}</p>
-              {f.deadline && <small>{ended ? (en ? 'Application window ended' : 'आवेदन अवधि समाप्त') : (en ? 'Student application deadline' : 'छात्र आवेदन की अंतिम तिथि')} · {new Date(f.deadline).toLocaleDateString(en ? 'en-IN' : 'hi-IN', {dateStyle:'medium',timeZone:'Asia/Kolkata'})}</small>}
+              {f.portal.includes('passportindia.gov.in')&&<details className="project-preview">
+                <summary>{en?'Before your appointment':'अपॉइंटमेंट से पहले'}</summary>
+                <p>{en?'Use Passport Seva’s Document Advisor for your case. Check your centre and time, bring the appointment reference, originals and any requested self-attested copies. For reissue, check the old passport requirements.':'Passport Seva के Document Advisor में अपनी सूची देखें। केंद्र और समय जाँचें। अपॉइंटमेंट नंबर, मूल दस्तावेज़ और माँगी गई स्वप्रमाणित प्रतियाँ ले जाएँ। रीइश्यू के लिए पुराने पासपोर्ट की शर्तें जाँचें।'}</p>
+              </details>}
+              {f.deadline && <small>{ended ? (en ? 'Listed date passed. Check for extensions' : 'दी गई तिथि बीती। विस्तार की सूचना जाँचें') : (en ? 'Student application deadline' : 'छात्र आवेदन की अंतिम तिथि')} · {new Date(f.deadline).toLocaleDateString(en ? 'en-IN' : 'hi-IN', {dateStyle:'medium',timeZone:'Asia/Kolkata'})}</small>}
               <div className="paper-service-actions"><a className="paper-btn primary" href={f.portal} target="_blank" rel="noreferrer">{en ? 'Official portal' : 'आधिकारिक पोर्टल'}</a>
               {!ended && !f.freeRegistration && <a className="paper-details-link" href={buildServiceWhatsAppUrl(f.name[i])}>{en ? 'Ask the centre' : 'केंद्र से पूछें'}</a>}</div>
             </div>
           </article>;
-        })}</div>
+          })}</div>;
+          return archive?<details className="doc-policy" key="previous">
+            <summary>{en?'Past application windows':'पुरानी आवेदन अवधि'} ({cards.length})</summary>{grid}
+          </details>:<div key="current">{grid}</div>;
+        })}
       </section>;
     })}
   </section>;
