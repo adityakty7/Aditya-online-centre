@@ -45,7 +45,7 @@ interface PopularProps {
 }
 
 export function PopularServices({ en, services, browse }: PopularProps) {
-  const [layout,setLayout]=React.useState<'grid'|'swipe'|'stack'>('grid');
+  const [layout,setLayout]=React.useState<'grid'|'swipe'|'stack'>('stack');
   const tour=React.useRef<HTMLDialogElement>(null);
   const [playing,setPlaying]=React.useState(false);
   const rail = React.useRef<HTMLDivElement>(null);

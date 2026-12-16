@@ -145,7 +145,7 @@ html:has(dialog[open]), body:has(dialog[open]) { overflow:hidden; }
 @keyframes art-zoom { from { transform:scale(.74) rotate(-7deg); } }
 @keyframes breathe { 50% { box-shadow:0 0 0 9px #1b69532e; } }
 
-/* Swipe is the compact default. Stack mode uses normal page scrolling. */
+/* Stack is the default and uses normal page scrolling. */
 .layout-pick { display:flex; width:fit-content; margin:-.55rem 0 .6rem; padding:.2rem; border:1px solid var(--rule); border-radius:3rem; background:var(--sheet); }
 .layout-pick button { display:flex; align-items:center; gap:.5rem; padding:.6rem 1rem; min-height:38px; font-size:.83rem; font-weight:700; border-radius:2rem; }
 .layout-pick [aria-pressed=true] { color:white; background:var(--ink); }
