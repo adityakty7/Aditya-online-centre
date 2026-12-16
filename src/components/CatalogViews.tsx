@@ -1,3 +1,8 @@
+import {ProjectPreview, CategoryHint} from './ProjectPreview';
+import {choices,fieldsFor} from '../utils/orderOptions';
+import { ServicePolicy } from './ServicePolicy';
+import { rankMatch } from '../utils/serviceSearch';
+import { routeUrl } from '../utils/routes';
 import { PaperPal } from './StudioLooks';
 import type { MotionSetting } from './Motion';
 import { catalogIcon } from './CatalogIcon';
@@ -80,13 +85,6 @@ function formatCatalogDocLabel(raw: string): string {
  * Showcases both Job Resume (ATS-Ready) and Marriage Biodata tabs with an interactive
  * comparison slider (0% to 100%) and direct 1-click Order action.
  */
-const searchAliases: Record<string, string[]> = {
-  'srv-aadhaar-pan-update': ['aadhar', 'adhar', 'adhaar', 'aadhar card', 'aadharcard', 'aadhaar card'],
-  'srv-bihar-residence-certificate': ['niwas', 'nivas', 'awasiy', 'awasiya', 'domicile', 'resident certificate'],
-  'srv-bihar-income-certificate': ['aay', 'aay praman patra', 'income certificate'],
-  'srv-bihar-caste-certificate': ['jati', 'jaati', 'caste certificate'],
-};
-
 const BeforeAfterTransformationStudio: React.FC<{
   lang: Language;
   services: DigitalService[];
@@ -123,7 +121,7 @@ const BeforeAfterTransformationStudio: React.FC<{
             </h2>
             <p className="text-xs sm:text-sm text-[#D8D3C8] max-w-2xl">
               {lang === 'en'
-                ? 'Slide to compare what customers photograph on their phone (Before) versus the formatted deliverable prepared at Aditya Online Center (After).'
+                ? 'Slide to compare what customers photograph on their phone (Before) versus the formatted deliverable prepared at Aditya Online Centre (After).'
                 : 'स्लाइडर को बाएं-दाएं खिसकाकर देखें कि ग्राहक द्वारा भेजे गए साधारण नोट्स (Before) को हम कैसे आकर्षक PDF (After) में बदलते हैं।'}
             </p>
           </div>
@@ -294,7 +292,7 @@ const BeforeAfterTransformationStudio: React.FC<{
                   <span className="font-bold text-[#16A34A]">
                     ✓ A4 PRINT-READY + WHATSAPP PDF
                   </span>
-                  <span>PREPARED BY ADITYA ONLINE CENTER</span>
+                  <span>PREPARED BY ADITYA ONLINE CENTRE</span>
                 </div>
               </div>
 
@@ -731,31 +729,25 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
     return [...entries.values()].sort((a, b) => priority(a.key) - priority(b.key));
   }, [categories, activeServices]);
 
-  const filteredServices = React.useMemo(() => {
-    return orderCatalogServices(activeServices).filter((srv) => {
-      const matchesCat =
-        selectedCategory === 'all' || browseCategory(srv) === selectedCategory ||
-        (selectedCategory === 'online_forms' && formCategories.includes(srv.category));
-      const q = searchQuery.trim().toLowerCase();
-      if (!q) return matchesCat;
-      return (
-        matchesCat &&
-        ((searchAliases[normalizeServiceId(srv.id)] ?? []).includes(q) ||
-          (srv.category === 'pan' && ['pan card', 'pancard'].includes(q)) ||
-          srv.titleEn.toLowerCase().includes(q) ||
-          srv.titleHi.toLowerCase().includes(q) ||
-          srv.descEn.toLowerCase().includes(q) ||
-          srv.descHi.toLowerCase().includes(q) ||
-          (normalizeServiceId(srv.id) === 'srv-bihar-residence-certificate' && 'resident certificate domicile'.includes(q)) ||
-          srv.requiredDocs.toLowerCase().includes(q))
-      );
-    });
-  }, [activeServices, selectedCategory, searchQuery]);
+  const score=(s:DigitalService)=>{
+    const label=categoriesToDisplay.find(c=>c.key===browseCategory(s));
+    return rankMatch(searchQuery,s.id,[s.titleEn,s.titleHi],[s.descEn,s.descHi],[label?.labelEn,label?.labelHi].join(' '));
+  };
+  const filteredServices = React.useMemo(() => orderCatalogServices(activeServices).filter(srv=>
+    (selectedCategory==='all'||browseCategory(srv)===selectedCategory||
+      (selectedCategory==='online_forms'&&formCategories.includes(srv.category))) && score(srv)>0
+  ).sort((a,b)=>score(b)-score(a)), [activeServices,selectedCategory,searchQuery,categoriesToDisplay]);
+  const en = lang === 'en';
+  const [copied,setCopied]=React.useState(false);
 
   if (mode === 'service-detail' && selectedService) {
     const customFields: ServiceCustomField[] = (() => {
       try {
-        return JSON.parse(selectedService.customFieldsJson || '[]');
+        const tasks=choices[selectedService.id];
+        const fields=JSON.parse(selectedService.customFieldsJson || '[]');
+        if(!tasks)return fields;
+        return [{id:'request',type:'select',required:true,labelEn:tasks.map(t=>t[1]).join(' / '),labelHi:tasks.map(t=>t[2]).join(' / ')},
+          ...fieldsFor(selectedService.id,tasks[0][0],fields)];
       } catch {
         return [];
       }
@@ -789,6 +781,10 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                 </span>
               </button>
 
+              <button type="button" className="copy-service" onClick={async()=>{
+                try {await navigator.clipboard.writeText(location.href);setCopied(true);setTimeout(()=>setCopied(false),2000);}
+                catch { window.prompt(en?'Copy link':'लिंक कॉपी करें',location.href); }
+              }}>{copied?(en?'Copied':'कॉपी हो गया'):(en?'Copy link':'लिंक कॉपी करें')}</button>
               <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 font-mono-tabular text-xs text-[#D8D3C8]">
                 <span>
                   {lang === 'en'
@@ -862,6 +858,8 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                     </span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
+                  <CategoryHint id={browseCategory(selectedService)} en={en}/>
+                  <ServicePolicy en={en}/>
                   <a
                     href={buildServiceWhatsAppUrl(selectedService.titleEn)}
                     rel="noopener noreferrer"
@@ -1031,7 +1029,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
 
                 <ol className="space-y-4 text-xs sm:text-sm text-[#D8D3C8]">
                   <li className="flex items-start gap-3">
-                    <span className="font-mono-tabular text-xs font-bold text-[#FF5C35] pt-0.5">
+                    <span className="font-mono-tabular text-xs font-bold text-[#FFCE99] pt-0.5">
                       01.
                     </span>
                     <span>
@@ -1041,7 +1039,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                     </span>
                   </li>
                   <li className="flex items-start gap-3">
-                    <span className="font-mono-tabular text-xs font-bold text-[#FF5C35] pt-0.5">
+                    <span className="font-mono-tabular text-xs font-bold text-[#FFCE99] pt-0.5">
                       02.
                     </span>
                     <span>
@@ -1051,7 +1049,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                     </span>
                   </li>
                   <li className="flex items-start gap-3">
-                    <span className="font-mono-tabular text-xs font-bold text-[#FF5C35] pt-0.5">
+                    <span className="font-mono-tabular text-xs font-bold text-[#FFCE99] pt-0.5">
                       03.
                     </span>
                     <span>
@@ -1090,7 +1088,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
     );
   }
 
-  const en = lang === 'en';
+
   const browse = (category: string, query = '') => {
     onSelectCategory(category);
     onChangeSearch(query);
@@ -1133,11 +1131,16 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
     c.key === 'all' || activeServices.some(s => browseCategory(s) === c.key) || enquiries.some(item => item.category === c.key)
   );
   const query = searchQuery.trim().toLowerCase();
+  const epfo=['epfo','pf','ईपीएफओ'].includes(query);
+  const enquiryScore=(item:Enquiry)=>rankMatch(query,item.id,item.title,[...item.description,item.keywords],item.category);
   const visibleEnquiries = enquiries.filter(item => {
     const matches = selectedCategory === 'all' || selectedCategory === item.category ||
       (selectedCategory === 'online_forms' && item.category === certificateKey);
-    return matches && [...item.title, ...item.description, item.keywords].join(' ').toLowerCase().includes(query);
+    return matches && enquiryScore(item)>0;
   });
+  const best=(key:string)=>Math.max(0,...filteredServices.filter(s=>browseCategory(s)===key).map(score),...visibleEnquiries.filter(s=>s.category===key).map(enquiryScore));
+  visibleEnquiries.sort((a,b)=>enquiryScore(b)-enquiryScore(a));
+  if(query)visibleCategories.sort((a,b)=>best(b.key)-best(a.key));
   const quickCategories = [
     { key: 'all', en: 'All', hi: 'सभी' },
     { key: 'aadhaar', en: 'Aadhaar', hi: 'आधार' },
@@ -1187,11 +1190,19 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
         </button>
       ))}
     </div>
+    {!searchQuery && selectedCategory==='all' && <details className="jump-catalog">
+      <summary>{en?'Browse by category':'श्रेणी से खोजें'} · {filteredServices.length} {en?'order options':'ऑर्डर विकल्प'} · {visibleEnquiries.length} {en?'enquiries':'पूछताछ'}</summary>
+      <div>{visibleCategories.filter(c=>c.key!=='all').map(c=>
+        <button key={c.key} onClick={()=>onSelectCategory(c.key)}>{en?c.labelEn:c.labelHi} <b>{(groupedServices.get(c.key)?.length||0)+visibleEnquiries.filter(i=>i.category===c.key).length}</b></button>)}
+        <button onClick={()=>onSelectCategory('government_forms')}>{en?'Official portals':'आधिकारिक पोर्टल'} <b>{officialForms.length}</b></button>
+      </div></details>}
     {(searchQuery || selectedCategory !== 'all') && <div className="search-results">
-      <span role="status">{filteredServices.length + visibleEnquiries.length + officialForms.length} {en ? 'results' : 'परिणाम'}</span>
+      <span role="status">{filteredServices.length + visibleEnquiries.length + officialForms.length + Number(epfo)} {en ? 'results' : 'परिणाम'}</span>
       <button onClick={() => browse('all')}>{en ? 'Clear filters' : 'फ़िल्टर हटाएँ'}</button>
     </div>}
-    {filteredServices.length === 0 && !visibleEnquiries.length && !officialForms.length && <div className="paper-empty"><p>{en ? 'No services match your search.' : 'इस खोज से कोई सेवा नहीं मिली।'}</p><button className="paper-btn" onClick={() => browse('all')}>{en ? 'Show all services' : 'सभी सेवाएँ देखें'}</button></div>}
+    {filteredServices.length === 0 && !visibleEnquiries.length && !officialForms.length && !epfo && <div className="paper-empty"><p>{en ? 'No services match your search.' : 'इस खोज से कोई सेवा नहीं मिली।'}</p><button className="paper-btn" onClick={() => browse('all')}>{en ? 'Show all services' : 'सभी सेवाएँ देखें'}</button></div>}
+    {query && officialForms.some(f=>f.name.some(name=>name.toLowerCase().startsWith(query))) && <GovernmentForms items={officialForms} en={en}/>}
+    {epfo && <a className="paper-btn" target="_blank" rel="noopener noreferrer" href="https://www.epfindia.gov.in/">{en?'EPFO official portal ↗':'ईपीएफओ आधिकारिक पोर्टल ↗'}</a>}
     {visibleCategories.map(category => {
       const cards = groupedServices.get(category.key) ?? [];
       const requests = visibleEnquiries.filter(item => item.category === category.key);
@@ -1203,6 +1214,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
           <h2 id={headingId}>{en ? category.labelEn : category.labelHi}</h2>
           <span>{count} {en ? (count === 1 ? 'service' : 'services') : 'सेवाएँ'}</span>
         </div>
+        <CategoryHint id={category.key} en={en}/>
         <div className="paper-service-list">{cards.map(srv => {
           const id = normalizeServiceId(srv.id);
           const original = INITIAL_SERVICES.find(service => service.id === id);
@@ -1221,12 +1233,12 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
               <h3><button className="preview-trigger" aria-haspopup="dialog" onClick={()=>setPreviewId(srv.id)}>
                 {shortTitle || title}
               </button></h3>
-              <div className="paper-service-meta"><strong>₹{srv.priceInr}</strong>{estimate && <span><Clock size={14} aria-hidden/>{estimate === 'Confirm after review' ? 'Time confirmed after review' : estimate}</span>}</div>
+              <div className="paper-service-meta"><strong>₹{srv.priceInr}</strong>{estimate && <span><Clock size={14} aria-hidden/>{srv.estimatedTimeEn?.toLowerCase().includes('review') ? (en?'First reply in 30–60 min during opening hours':'काम के समय जवाब 30–60 मिनट में') : estimate}</span>}</div>
               {requiredCount > 0 && <p className="paper-required-count">
                 {en ? `${requiredCount} ${requiredCount === 1 ? 'document' : 'documents'} required` : `${requiredCount} आवश्यक दस्तावेज़`}
               </p>}
               <p className="paper-card-description">{en ? srv.descEn : srv.descHi}</p>
-              <div className="paper-service-actions"><button className="paper-btn primary" onClick={() => onStartOrder(srv)}>{checkoutReady ? (en ? 'Apply' : 'आवेदन करें') : (en ? 'Request service' : 'सेवा के लिए संपर्क') }</button><button className="paper-details-link" onClick={() => onInspectService(srv)}>{en ? 'Service details' : 'सेवा विवरण'}</button></div>
+              <div className="paper-service-actions"><button className="paper-btn primary" onClick={() => onStartOrder(srv)}>{checkoutReady ? (en ? 'Apply' : 'आवेदन करें') : (en ? 'Request service' : 'सेवा के लिए संपर्क') }</button><a className="paper-details-link" href={routeUrl('service-detail',srv.id)} onClick={e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();onInspectService(srv)}}}>{en ? 'Service details' : 'सेवा विवरण'}</a></div>
             <div className="paper-service-links"><a href={buildServiceWhatsAppUrl(srv.titleEn)} data-testid={'whatsapp-order-' + srv.id} title="WhatsApp" aria-label={'WhatsApp · ' + title}><MessageCircle size={19}/></a>
             {draft && <button onClick={() => { setLivePreviewTemplateId(id === 'srv-marriage-biodata' ? 'marriage-biodata' : 'bank-unfreeze'); setLivePreviewOpen(true); }}>{en ? 'Preview a draft' : 'ड्राफ़्ट देखें'}</button>}</div>
             </div></article>;
@@ -1240,7 +1252,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
       details={()=>{setPreviewId('');onInspectService(preview);}}
       apply={()=>{setPreviewId('');onStartOrder(preview);}}/>}
     <SearchShortcut en={en}/>
-    <GovernmentForms items={officialForms} en={en}/>
+    {(!query || !officialForms.some(f=>f.name.some(name=>name.toLowerCase().startsWith(query)))) && <GovernmentForms items={officialForms} en={en}/>}
     <LiveDraftPreviewModal isOpen={livePreviewOpen} initialTemplateId={livePreviewTemplateId} lang={lang} services={activeServices} onClose={() => setLivePreviewOpen(false)} onOrderService={onStartOrder}/>
   </section>;
 };
@@ -1284,12 +1296,13 @@ function ServiceSheet({service,lang,library,motionOff,checkoutReady,close,apply,
           </div>
         </div>
         <p>{en?service.descEn:service.descHi}</p>
+        <ServicePolicy en={en}/>
         <h3>{en?'Documents':'दस्तावेज़'}</h3>
         {docs.length ? <ul>{docs.map(item=><li key={item.docId}>
           <b>{formatCatalogDocLabel(en?item.labelEn:item.labelHi||item.labelEn)}
             {!item.required && (en?' (optional)':' (वैकल्पिक)')}</b>
           <span>{item.allowedFormats.join(', ').toUpperCase()} · {en?"Max":"अधिकतम"} {item.maxSizeKb} KB</span>
-        </li>)}</ul> : <p>{service.requiredDocs || (en?'No uploads listed.':'कोई फ़ाइल सूचीबद्ध नहीं है।')}</p>}
+        </li>)}</ul> : <p>{en?'No uploads listed.':'कोई फ़ाइल सूचीबद्ध नहीं है।'}</p>}
       </div>
       <div className="sheet-actions">
         <button className="paper-btn" onClick={details}>{en?'Full details':'पूरा विवरण'}</button>
@@ -1332,8 +1345,9 @@ function EnquiryCard({ item, en }: { item: Enquiry; en: boolean }) {
         <strong>{item.startingPrice ? startingFee(item.startingPrice, en) : (en ? 'Fee on enquiry' : 'शुल्क पूछें')}</strong>
       </div>
       <p>{item.description[en ? 0 : 1]}</p>
+      <ProjectPreview id={item.id} en={en}/>
       <div className="paper-service-actions">
-        <a className="paper-btn primary" href={BUSINESS_INFO.whatsappUrl + '?text=' + encodeURIComponent(message)}>
+        <a className="paper-btn primary" href={BUSINESS_INFO.whatsappUrl + '?text=' + encodeURIComponent(message+(item.artworkPosition?(en?" Please include delivery dates, revisions, support and recurring charges.":" डिलीवरी, संशोधन, सपोर्ट और नियमित खर्च भी बताएँ।"):""))}>
           {en ? 'Get a WhatsApp quote' : 'WhatsApp पर शुल्क पूछें'}
         </a>
       </div>

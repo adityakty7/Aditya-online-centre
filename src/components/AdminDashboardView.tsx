@@ -1,3 +1,5 @@
+import {CloseFiles} from "./CloseFiles";
+import {hasPermission,stopReuse,needsVerification} from '../utils/orderOptions';
 import React from 'react';
 import {
   AdminSection,
@@ -106,6 +108,7 @@ interface AdminDashboardViewProps {
   onOpenBackupModal?: () => void;
   orders: ServiceOrder[];
   orderFiles: Record<string, OrderFile[]>;
+  onInspectOrder?:(id:string)=>void;
   orderHistory?: Record<string, OrderStatusEvent[]>;
   services: DigitalService[];
   settings: CenterSettings;
@@ -157,7 +160,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   onOpenBackupModal,
   orders,
   orderFiles,
-  orderHistory = {},
+  orderHistory = {}, onInspectOrder,
   services,
   settings,
   categories = SERVICE_CATEGORIES,
@@ -947,6 +950,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     [orders, selectedOrderId]
   );
 
+  React.useEffect(()=>{
+    if(isLiveAdmin && selectedOrder)onInspectOrder?.(selectedOrder.orderNumber);
+  },[selectedOrder?.orderNumber,isLiveAdmin,onInspectOrder]);
+
   const [editPrice, setEditPrice] = React.useState<number>(
     selectedOrder?.priceInr || 80
   );
@@ -1336,12 +1343,17 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     }
     const reader = new FileReader();
     reader.onload = async () => {
+      try {
       await onAdminUploadDeliverable(selectedOrder, {
         fileName: sanitizeString(file.name, 140),
         mimeType: file.type,
         sizeBytes: file.size,
         dataUrl: String(reader.result || ''),
       });
+      } catch {
+        setStatusMessage({type:'error',text:'File not delivered. Check payment, order status and connection.'});
+        return;
+      }
       setStatusMessage({
         type: 'success',
         text:
@@ -3044,6 +3056,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             <button
                               type="button"
                               onClick={async () => {
+                                if(!window.confirm('Confirm you received ₹'+selectedOrder.priceInr+' for '+selectedOrder.orderNumber+' in your account or at the counter.'))return;
                                 await onAdminUpdateOrder(
                                   selectedOrder,
                                   {
@@ -3056,7 +3069,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                         ? 'In Progress'
                                         : selectedOrder.status,
                                   },
-                                  `Admin manually verified UPI payment (UTR: ${
+                                  `Centre verified payment (reference: ${
                                     selectedOrder.paymentUtr || 'Confirmed'
                                   })`
                                 );
@@ -3169,6 +3182,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                   type="button"
                                   data-testid={`admin-quick-stage-${sIdx + 1}`}
                                   onClick={async () => {
+                                    if(needsVerification(st,selectedOrder.priceInr,selectedOrder.paymentStatus)){
+                                      setStatusMessage({type:'error',text:'Verify the payment first.'});return;
+                                    }
                                     setEditStatus(st);
                                     await onAdminUpdateOrder(
                                       selectedOrder,
@@ -3235,6 +3251,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             type="button"
                             data-testid="admin-save-order-status-btn"
                             onClick={async () => {
+                              if(needsVerification(editStatus,editPrice,selectedOrder.paymentStatus)){
+                                setStatusMessage({type:'error',text:'Verify the payment first.'});return;
+                              }
+                              if(editPrice!==selectedOrder.priceInr && selectedOrder.paymentStatus==='Verified'){
+                                setStatusMessage({type:'error',text:'The verified fee cannot be changed.'});return;
+                              }
                               await onAdminUpdateOrder(
                                 selectedOrder,
                                 {
@@ -3266,9 +3288,17 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         {/* 3. Authorized Customer Files & Final Deliverable Upload / URL */}
                         <div className="bg-[#FFFDF9] p-4 rounded-xl border border-[#E6DFD3] space-y-3">
                           <div className="text-xs font-bold text-[#101014]">
-                            Order Files & Final Deliverable PDF (File or URL)
+                            Order files and final delivery
                           </div>
+                          {isLiveAdmin&&<CloseFiles key={selectedOrder.id} order={selectedOrder} history={orderHistory[selectedOrder.orderNumber]}/>}
 
+                          <p className="doc-policy">
+                            {hasPermission(orderHistory[selectedOrder.orderNumber]||[],selectedOrder.customerId)
+                              ? 'Customer allows supporting document reuse until withdrawal.'
+                              : (orderHistory[selectedOrder.orderNumber]||[]).some(e=>e.note===stopReuse)
+                                ? 'Permission withdrawn. Remove saved documents after application completion.'
+                                : 'No confirmed permission to reuse. Arrange manual removal after the application is complete.'}
+                          </p>
                           <ul className="space-y-1.5 text-xs">
                             {(
                               orderFiles[selectedOrder.orderNumber] ||
@@ -3306,6 +3336,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             ))}
                           </ul>
 
+                          {!isLiveAdmin && <>
                           {/* Attach Deliverable PDF URL */}
                           <div className="pt-1 space-y-2">
                             <label
@@ -3352,6 +3383,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             </div>
                           </div>
 
+                          </>}
+                          {needsVerification('Delivered',selectedOrder.priceInr,selectedOrder.paymentStatus)?
+                            <p className="text-red-800 text-sm">Verify payment to start work or upload a final document.</p>:
                           <div className="pt-2 flex flex-wrap gap-2">
                             <label className="min-h-[40px] px-3 py-2 bg-[#F7F3EA] hover:bg-[#EFE9DC] border border-[#D4CCBE] text-[#101014] text-xs font-semibold rounded-lg cursor-pointer flex items-center gap-1.5">
                               <Upload className="w-3.5 h-3.5" />
@@ -3364,15 +3398,15 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                               />
                             </label>
 
-                            <button
+                            {!isLiveAdmin&&<button
                               type="button"
                               data-testid="admin-quick-deliver-pdf-btn"
                               onClick={handleQuickDeliverSamplePdf}
                               className="min-h-[40px] px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg transition-colors"
                             >
-                              + Generate & Deliver Final PDF
-                            </button>
-                          </div>
+                              Preview sample PDF (sandbox)
+                            </button>}
+                          </div>}
                         </div>
                       </div>
                     ) : (
@@ -3948,6 +3982,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             <button
                               type="button"
                               onClick={async () => {
+                                if(!window.confirm('Confirm you received ₹'+ord.priceInr+' for '+ord.orderNumber+' in your account or at the counter.'))return;
                                 await onAdminUpdateOrder(
                                   ord,
                                   {
@@ -3958,7 +3993,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                         ? 'In Progress'
                                         : ord.status,
                                   },
-                                  `Admin manually verified UPI payment (UTR: ${
+                                  `Centre verified payment (reference: ${
                                     ord.paymentUtr || 'Confirmed'
                                   })`
                                 );

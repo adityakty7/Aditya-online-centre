@@ -55,7 +55,7 @@ export function PopularServices({ en, services, browse }: PopularProps) {
     const prices = services.filter(s => browseCategory(s) === cover.key).map(s => s.priceInr);
     const quote = enquiries.find(item => item.category === cover.key);
     if (quote?.startingPrice) prices.push(quote.startingPrice);
-    if (!prices.length && !quote) return [];
+    // Keep all eight category positions stable while live fees arrive.
     const minimum = Math.min(...prices);
     const label = browseLabels.find(entry => entry.key === cover.key);
     const fee = quote || new Set(prices).size > 1 ? startingFee(minimum, en) : '₹' + minimum;
@@ -156,7 +156,7 @@ export function PopularServices({ en, services, browse }: PopularProps) {
       {items.map((item,i)=><button className="stack-card" key={item.key}
         style={{backgroundColor:item.color,top: 'calc(6rem + '+ i +' * min(4vh,2.25rem))'}}
         onClick={()=>browse(item.key)}>
-        <span>0{i+1}</span>
+        <span aria-hidden="true">0{i+1} · {item.title}</span>
         <div><strong>{item.title}</strong><small>{item.fee}</small></div>
         <span className="studio-cover" data-identity-art={item.newArt} style={{backgroundPosition:item.position}}/>
         <ArrowUpRight/>

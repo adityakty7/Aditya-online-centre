@@ -197,6 +197,7 @@ export interface ServiceOrder {
 }
 
 export interface OrderFile {
+  documentTypeId?: string;
   fileId: string;
   orderId: string;
   customerId: string;

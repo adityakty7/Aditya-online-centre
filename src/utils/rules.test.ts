@@ -101,7 +101,7 @@ test('generateOrderNumber creates valid formatted AOC order numbers', () => {
 });
 
 test('BUSINESS_INFO centralized configuration matches verified owner details and hides unconfigured links', () => {
-  assert.equal(BUSINESS_INFO.businessName, 'Aditya Online Center');
+  assert.equal(BUSINESS_INFO.businessName, 'Aditya Online Centre');
   assert.equal(BUSINESS_INFO.serviceAreaEn, 'Kateya, Gopalganj, Bihar, India');
   assert.equal(
     BUSINESS_INFO.addressEn,
@@ -1031,11 +1031,11 @@ test('Google sign-in errors offer a retry or support without mobile or demo logi
 });
 
 test('Official Brand Identity, Uploaded Transparent PNG Logo, Simplified Square Favicon & HTML Metadata', () => {
-  assert.equal(BRAND_IDENTITY.brandName, 'ADITYA ONLINE CENTER');
+  assert.equal(BRAND_IDENTITY.brandName, 'ADITYA ONLINE CENTRE');
   assert.equal(BRAND_IDENTITY.taglineEn, 'Your Digital World, Simplified.');
   assert.equal(
     BRAND_IDENTITY.logoUrl,
-    '/assets/aistudio/Aditya_Online_Center_Logo_Transparent_59adeda5.png'
+    '/centre.webp'
   );
   assert.equal(BRAND_IDENTITY.colors.charcoalBlack, '#101014');
   assert.equal(BRAND_IDENTITY.colors.neonEmberOrange, '#FF5C35');
@@ -1067,7 +1067,7 @@ test('Official Brand Identity, Uploaded Transparent PNG Logo, Simplified Square 
     ),
     true
   );
-  assert.match(indexHtml, /Aditya Online Center — Your Digital World, Simplified\./);
+  assert.match(indexHtml, /Aditya Online Centre — Your Digital World, Simplified\./);
   assert.match(indexHtml, /href="\/favicon\.svg"/);
   assert.match(
     indexHtml,
@@ -1078,7 +1078,7 @@ test('Official Brand Identity, Uploaded Transparent PNG Logo, Simplified Square 
   const sitemapHtmlPath = new URL('../../public/sitemap.html', import.meta.url);
   assert.equal(fs.existsSync(sitemapHtmlPath), true);
   const sitemapHtml = fs.readFileSync(sitemapHtmlPath, 'utf8');
-  assert.match(sitemapHtml, /HTML Sitemap — Aditya Online Center/);
+  assert.match(sitemapHtml, /HTML Sitemap — Aditya Online Centre/);
   assert.match(sitemapHtml, /srv-modern-resume/);
 
   const sitemapXmlPath = new URL('../../public/sitemap.xml', import.meta.url);
@@ -1257,4 +1257,77 @@ test('JPEG size targeting adjusts quality in both directions and reports unattai
   assert.ok(larger.bytes >= 600 && larger.bytes <= 800);
   assert.equal(fitJpegToSize(encode, 0.9, 1100, 1300).bytes, 1000);
   assert.equal(fitJpegToSize(encode, 0.9, 10, 20).bytes, 50);
+});
+
+import {readRoute,routeUrl} from './routes';
+import {rankMatch} from './serviceSearch';
+import {allowReuse,stopReuse,hasPermission,filesFor,fieldsFor,needsVerification} from './orderOptions';
+import {removalPlan} from '../../api/_retention.js';
+
+test('Public links round-trip, invalid routes never select a default service',()=>{
+  const link=routeUrl('service-detail','srv-pan-new-provider');
+  assert.equal(readRoute(link.slice(1)).serviceId,'srv-pan-new-provider');
+  assert.equal(readRoute('?view=service-detail').serviceId,'');
+  assert.equal(readRoute('?view=__proto__').view,'home');
+  assert.equal(readRoute('?view=order-confirmation').view,'track-order');
+  assert.equal(readRoute('?view=services&category=pan').category,'pan');
+});
+
+test('Local spelling, Devanagari and exact service searches outrank description matches',()=>{
+  for(const [q,id] of [['आय प्रमाण पत्र','srv-bihar-income-certificate'],['niwas','srv-bihar-residence-certificate'],['aadhar','srv-aadhaar-pan-update'],['पैन','srv-pan-new-provider'],['website','website']]){
+    assert.ok(rankMatch(q,id,[])>rankMatch(q,'other',[],[q]));
+  }
+  assert.equal(rankMatch('pan','other',['Panchayat']),0);
+  assert.equal(rankMatch('ration','other',['Registration']),0);
+});
+
+test('Public sitemap links are unique, escaped and never include checkout or profiles',()=>{
+  const xml=fs.readFileSync(new URL('../../public/sitemap.xml',import.meta.url),'utf8');
+  const links=Array.from(xml.matchAll(/<loc>(.*?)<\/loc>/g),m=>m[1]);
+  assert.equal(new Set(links).size,links.length);
+  assert.ok(links.some(url=>url.includes('service-detail&amp;service=srv-pan-new-provider')));
+  assert.doesNotMatch(xml,/view=(dashboard|order-form|admin|track-order)/);
+});
+
+test('Minimal data for status, corrections and education',()=>{
+  const documents=['doc-bank-passbook','doc-aadhaar-card','doc-10th-marksheet','doc-fee-receipt'].map(docId=>({docId,required:true,labelEn:docId,labelHi:docId}));
+  const docs=getServiceDocumentRequirements({id:'srv-scholarship-admission',documentRequirementsJson:JSON.stringify(documents)});
+  assert.equal(docs.length,2);
+  assert.equal(docs.some(d=>d.required),false);
+  assert.deepEqual(filesFor('status',docs),[]);
+  assert.deepEqual(filesFor('reprint',docs),[]);
+  assert.deepEqual(filesFor('admission',docs).map(d=>d.docId),['doc-10th-marksheet']);
+  assert.deepEqual(fieldsFor('srv-aadhaar-pan-update','status',[]),[]);
+  assert.equal(fieldsFor('srv-pan-correction-reprint','correction',[])[0].type,'select');
+});
+
+test('Only verified paid work can progress through the admin workflow',()=>{
+  for(const status of ['In Progress','Completed','Delivered'] as const){
+    assert.ok(needsVerification(status,80,'Pending Verification'));
+    assert.ok(needsVerification(status,80,'Unpaid'));
+    assert.ok(!needsVerification(status,80,'Verified'));
+    assert.ok(!needsVerification(status,0,'Unpaid'));
+  }
+  assert.ok(!needsVerification('Under Review',80,'Unpaid'));
+});
+
+test('Document reuse is opt-in, scoped to the owner and permanently revoked for the given order',()=>{
+  const grant={actorUid:'one',actorRole:'customer',note:allowReuse};
+  const revoke={...grant,note:stopReuse};
+  assert.ok(!hasPermission([],'one'));
+  assert.ok(!hasPermission([grant],'two'));
+  assert.ok(!hasPermission([{...grant,actorRole:'admin'}],'one'));
+  assert.ok(hasPermission([grant],'one'));
+  assert.ok(!hasPermission([revoke,grant],'one'));
+});
+
+test('Manual cleanup protects open orders, consented documents, receipts and other users',()=>{
+  const order={orderNumber:'O',customerId:'A',status:'Delivered'};
+  const files=['customer_document','payment_receipt','final_deliverable'].map(fileCategory=>({fileCategory,customerId:'A',orderId:'O'}));
+  files.push({...files[0],customerId:'B'});
+  assert.throws(()=>removalPlan({...order,status:'In Progress'},[],files));
+  const grant={actorUid:'A',actorRole:'customer',note:allowReuse};
+  assert.deepEqual(removalPlan(order,[grant],files).remove,[files[2]]);
+  assert.deepEqual(removalPlan(order,[],files).remove,[files[0],files[2]]);
+  assert.deepEqual(removalPlan(order,[grant,{...grant,note:stopReuse}],files).remove,[files[0],files[2]]);
 });

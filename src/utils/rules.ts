@@ -1177,7 +1177,18 @@ export function getServiceDocumentRequirements(
     fallbackHi,
     libraryItems
   );
-  if (service.id !== 'srv-modern-resume') return requirements;
+  // Limit the centre's intake to preparation. Identity and banking details belong on the official portal.
+  const minimize = ['srv-aadhaar-pan-update','srv-scholarship-admission','srv-citizen-form-support'].includes(service.id||"");
+  if (service.id !== 'srv-modern-resume') return requirements
+    .filter(d => !(minimize || service.id==='srv-hindi-english-typing') || !['doc-aadhaar-card','doc-bank-passbook','doc-pan-card'].includes(d.docId))
+    .map(d=>{
+      if (minimize) return {...d,required:false,
+        instructionsEn:'Only if needed for this request. Mask ID and account numbers.',
+        instructionsHi:'केवल ज़रूरत पर जोड़ें। पहचान और खाता संख्या छुपाएँ।'};
+      if(service.id?.startsWith('srv-bihar-land-') && d.docId==='doc-handwritten-draft')
+        return {...d,labelEn:'Relevant land record (redacted)',labelHi:'संबंधित भूमि रिकॉर्ड (निजी जानकारी ढकें)', instructionsEn:'Share only the relevant page.',instructionsHi:'केवल संबंधित पन्ना दें।'};
+      return d;
+    });
 
   // Older published versions of the resume still mark this file as required.
   return requirements.map((requirement) => (

@@ -62,7 +62,7 @@ html:has(dialog[open]), body:has(dialog[open]) { overflow:hidden; }
 @keyframes fold-paper { from { clip-path:polygon(0 0,200% 0,0 200%); } to { clip-path:polygon(0 0,0 0,0 0); } }
 @keyframes uncover { to { opacity:0; } }
 @keyframes menu-in { from { clip-path:inset(0 0 100%); } to { clip-path:inset(0); } }
-@keyframes menu-link { from { opacity:.12; transform:translateY(.45em); } to { opacity:1; transform:none; } }
+@keyframes menu-link { from { opacity:.96; transform:translateY(.45em); } to { opacity:1; transform:none; } }
 
 /* The five objects share one perspective plane. Labels stay upright. */
 /* A paper trail that builds as the visitor reads. */

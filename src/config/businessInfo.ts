@@ -6,12 +6,12 @@ export interface SocialLinkItem {
 }
 
 export const BRAND_IDENTITY = {
-  brandName: 'ADITYA ONLINE CENTER',
-  displayNameEn: 'Aditya Online Center',
+  brandName: 'ADITYA ONLINE CENTRE',
+  displayNameEn: 'Aditya Online Centre',
   displayNameHi: 'आदित्य ऑनलाइन सेंटर',
   taglineEn: 'Your Digital World, Simplified.',
   taglineHi: 'आपकी डिजिटल दुनिया, अब और सरल।',
-  logoUrl: '/assets/aistudio/Aditya_Online_Center_Logo_Transparent_59adeda5.png',
+  logoUrl: '/centre.webp',
   faviconSvgUrl: '/favicon.svg',
   colors: {
     charcoalBlack: '#101014',
@@ -52,7 +52,7 @@ export interface BusinessInfoConfig {
 }
 
 export const BUSINESS_INFO: BusinessInfoConfig = {
-  businessName: 'Aditya Online Center',
+  businessName: 'Aditya Online Centre',
   businessNameUpper: BRAND_IDENTITY.brandName,
   businessNameHi: 'आदित्य ऑनलाइन सेंटर',
   taglineEn: BRAND_IDENTITY.taglineEn,

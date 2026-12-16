@@ -1,3 +1,6 @@
+import {OrderBill} from './OrderBill';
+import {DocumentPermission} from './DocumentPermission';
+import {ServicePolicy} from './ServicePolicy';
 import React from 'react';
 import {
   AppView,
@@ -46,7 +49,7 @@ import {
 } from 'lucide-react';
 
 const trackingCopy: Record<ServiceOrder['status'], [string, string, string]> = {
-  'Submitted': ['आवेदन मिला', 'The centre will check your application.', 'केंद्र आपके आवेदन की जाँच करेगा।'],
+  'Submitted': ['आवेदन मिला', 'Pay the order fee before work begins. If you have already paid, wait for verification.', 'काम शुरू होने से पहले शुल्क जमा करें। भुगतान कर चुके हैं तो पुष्टि का इंतज़ार करें।'],
   'Under Review': ['जाँच जारी है', 'The centre is checking your documents.', 'केंद्र आपके दस्तावेज़ जाँच रहा है।'],
   'Awaiting Payment': ['भुगतान की प्रतीक्षा', 'Check the payment details below. If you have paid, submit your reference.', 'नीचे भुगतान विवरण देखें। भुगतान हो चुका है तो उसका रेफ़रेंस भेजें।'],
   'Payment Verification': ['भुगतान की जाँच', 'The centre will verify your payment reference.', 'केंद्र आपके भुगतान रेफ़रेंस की जाँच करेगा।'],
@@ -286,7 +289,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
         type: 'success',
         text:
           lang === 'en'
-            ? 'Information submitted to Aditya Online Center. Status updated to In Progress.'
+            ? 'Information submitted to Aditya Online Centre. Status updated to In Progress.'
             : 'जानकारी भेज दी गई है। ऑर्डर की स्थिति "प्रगति पर" कर दी गई है।',
       });
     } catch (err) {
@@ -820,6 +823,9 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                     </div>
                   )}
               </section>
+              {!isDemoOrder&&verifiedCustomerId===activeOrder.customerId&&<OrderBill en={en} order={activeOrder}/>}
+              {!isDemoOrder&&<DocumentPermission key={activeOrder.id} order={activeOrder} events={historyForActiveOrder} en={en}/>}
+              {!isDemoOrder&&<ServicePolicy en={en} orderId={activeOrder.orderNumber}/>}
               {historyForActiveOrder.length > 0 && <details className="tracking-history">
                 <summary>{lang === 'en' ? 'Order history' : 'ऑर्डर का इतिहास'} ({historyForActiveOrder.length})</summary>
                 <ol>{historyForActiveOrder.map(ev => <li key={ev.historyId}>
@@ -912,7 +918,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                     const trackUpiUri = buildDynamicUpiUri({
                       upiId: settings.upiId,
                       payeeName:
-                        settings.payeeName || 'Aditya Online Center, Kateya',
+                        settings.payeeName || 'Aditya Online Centre, Kateya',
                       amountInr: activeOrder.priceInr,
                       orderNumber: activeOrder.orderNumber,
                     });
@@ -970,7 +976,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                             </div>
                             <div className="text-[#D8D3C8]">
                               {lang === 'en'
-                                ? `Payee: ${settings.payeeName || 'Aditya Online Center, Kateya'}`
+                                ? `Payee: ${settings.payeeName || 'Aditya Online Centre, Kateya'}`
                                 : `प्राप्तकर्ता: ${settings.payeeName || 'आदित्य ऑनलाइन सेंटर, कटेया'}`}
                             </div>
                             <p className="text-xs text-[#F7F3EA] break-all">{settings.payeeName} · {settings.upiId}</p>
@@ -1011,7 +1017,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                     <div>
                       <div className="font-bold">
                         {lang === 'en'
-                          ? 'UPI Payment Verified by Admin'
+                          ? 'Payment verified by centre'
                           : 'एडमिन द्वारा UPI भुगतान सत्यापित'}
                       </div>
                       <div className="text-xs font-mono-tabular mt-0.5">

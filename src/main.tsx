@@ -15,3 +15,4 @@ import './motion.css';
 import './studio.css';
 
 createRoot(document.getElementById('root')!).render(<App />);
+import './audit.css';

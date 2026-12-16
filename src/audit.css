@@ -1,0 +1,40 @@
+.route-state {min-height:55vh;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:1rem;padding:3rem 1rem;text-align:center}
+.route-state h1 {width:100%;font-size:clamp(1.4rem,3vw,2rem);font-weight:800}
+.copy-service {font-size:.85rem;text-decoration:underline;min-height:44px;padding:0 .65rem;color:white}
+.jump-catalog,.doc-policy,.service-policy,.order-options,.project-preview {
+  background:#fffaf2;color:#17202e;border-radius:1rem;border:1px solid #ded5c6;padding:1rem;
+  font-size:.9rem;line-height:1.55;text-align:left;overflow-wrap:anywhere;min-width:0
+}
+.jump-catalog {margin:1rem 0}
+.jump-catalog summary,.doc-policy summary,.service-policy summary,.project-preview summary {cursor:pointer;font-weight:750;padding:.45rem 0;color:#182237}
+.jump-catalog>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.45rem;margin-top:.6rem}
+.jump-catalog button,.order-options label {border:1px solid #ded5c6;display:flex;align-items:center;gap:.6rem;padding:.65rem .85rem;border-radius:.8rem;min-height:44px;font-weight:650;text-align:left;background:white;cursor:pointer}
+.jump-catalog b {margin-left:auto;color:#9f371b}
+.jump-catalog button:hover,.order-options label:has(:checked) {background:#ffeadc;border-color:#cb4118}
+.order-options legend {font-weight:800;font-size:1.05rem}
+.order-options label {margin:.4rem auto}
+.doc-policy input,.order-options input {accent-color:#a83615;max-width:100%}
+.doc-policy select,.doc-policy input[type=file] {display:block;width:100%;max-width:100%;padding:.65rem .4rem;background:white;border-radius:.6rem;border:1px solid #aea596}
+.doc-policy,.service-policy,.project-preview {margin:.8rem 0}
+.doc-policy a,.service-policy a {display:inline-block;text-decoration:underline;color:#9d3317;padding:.5rem .25rem;font-weight:700}
+.doc-policy p,.service-policy p,.project-preview p {font-size:.86rem!important;line-height:1.55!important;color:#303b48!important;margin:.45rem 0!important;display:block!important}
+.doc-policy label {display:block;padding:.55rem;background:#f5eee1;border-radius:.55rem;cursor:pointer}
+.service-policy {background:#fcf3e3;border-left:4px solid #de5b2b}
+.service-policy strong {color:#152338!important;font-size:.94rem!important;line-height:1.45}
+.doc-policy button {margin:.4rem .35rem .4rem 0}
+.stack-card > span:first-child {top:.38rem;font-size:.74rem;line-height:1.25}
+:where(button,a,summary,input,select,textarea):focus-visible {outline:3px solid #1664ba;outline-offset:3px;box-shadow:0 0 0 3px #fff}
+@media(max-width:720px){.paper-service-actions>* {min-height:44px}.sheet-actions {padding-bottom:max(1rem,env(safe-area-inset-bottom))}.order-options label{min-height:48px}}
+.sample-counter {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.45rem}
+.sample-counter b,.sample-counter span {width:100%}
+.sample-counter button {background:#192944;color:#fff;min-width:44px;min-height:44px;padding:.35rem .7rem;border-radius:1rem}
+.category-hint {max-width:70ch;margin:.4rem 0 1rem;font-size:.92rem;line-height:1.5}
+.review-permission {display:flex;gap:.5rem;align-items:flex-start;margin-top:.8rem;font-size:.9rem}
+.print-order {display:none}
+@media print{
+  body:has(>.print-order)>:not(.print-order) {display:none!important}
+  body:has(>.print-order){background:white!important;overflow:visible!important}
+  .print-order {display:block;padding:10mm;font:12pt/1.6 sans-serif;color:black}
+  .print-order h1,.print-order h2 {font-size:16pt;font-weight:700;margin:1.5rem 0 .6rem}
+  .print-order hr {margin-top:2rem}
+}

@@ -139,6 +139,7 @@ export function CentreStory({ en, services, navigate }: Pick<HomeProps, 'en' | '
 
 function Reviews({ en }: { en: boolean }) {
   const published = CUSTOMER_TESTIMONIALS.filter(review => review.publishedOn);
+  const [publish, setPublish]=React.useState(false);
   const [stars, setStars] = React.useState(0);
   const message = en ? 'My experience at Aditya Online Centre' : 'आदित्य ऑनलाइन सेंटर में मेरा अनुभव';
   return <section className="paper-section">
@@ -154,13 +155,14 @@ function Reviews({ en }: { en: boolean }) {
     <div className="review-invite">
       <div><h3>{en ? 'How was your experience?' : 'आपका अनुभव कैसा रहा?'}</h3>
         <p>{en ? 'Choose a rating and share your feedback with Aditya on WhatsApp.' : 'रेटिंग चुनें और WhatsApp पर आदित्य को अपनी राय भेजें।'}</p>
+        <label className="review-permission"><input type="checkbox" checked={publish} onChange={e=>setPublish(e.target.checked)}/>{en?'You may publish my feedback anonymously (optional).':'मेरी राय बिना नाम के प्रकाशित कर सकते हैं (वैकल्पिक)।'}</label>
       </div>
       <div className="rating">
         {[1,2,3,4,5].map(n => <button key={n} onClick={() => setStars(n)} aria-pressed={stars === n} aria-label={n + ' / 5'}>
           <Star fill={n <= stars ? 'currentColor' : 'none'}/>
         </button>)}
       </div>
-      <a className="paper-btn primary" href={centre.whatsappUrl + '?text=' + encodeURIComponent(message + (stars ? ' · ' + stars + '/5' : '') + ' — ')}>
+      <a className="paper-btn primary" href={centre.whatsappUrl + '?text=' + encodeURIComponent(message + (stars ? ' · ' + stars + '/5' : '') + (publish?(en?' · Anonymous publication permitted':' · बिना नाम प्रकाशन की अनुमति'):(en?' · Private feedback':' · निजी राय')) + ' — ')}>
         {en ? 'Write a review' : 'समीक्षा लिखें'}
       </a>
     </div>

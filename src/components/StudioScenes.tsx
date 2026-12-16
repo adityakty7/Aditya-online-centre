@@ -44,7 +44,7 @@ const chapters = [
   { icon:File, title:['Choose a service','सेवा चुनें'], copy:['Check the fee, time and document list before you start.','शुरू करने से पहले शुल्क, समय और दस्तावेज़ों की सूची देखें।'] },
   { icon:Pencil, title:['Fill in your details','विवरण भरें'], copy:['Enter your name and contact number as requested on the form.','फ़ॉर्म में अपना नाम और संपर्क नंबर भरें।'] },
   { icon:Paperclip, title:['Attach your files','फ़ाइलें जोड़ें'], copy:['Upload only the files listed for your service.','अपनी सेवा के लिए माँगी गई फ़ाइलें ही जोड़ें।'] },
-  { icon:Check, title:['Review and submit','जाँच कर ऑर्डर भेजें'], copy:['Confirm your details and sign in with Google. Keep your order ID for tracking.','विवरण जाँचें और Google से लॉगिन करें। अपना ऑर्डर नंबर संभालकर रखें।'] },
+  { icon:Check, title:['Review and submit','जाँच कर ऑर्डर भेजें'], copy:['Confirm your details and sign in with Google. Pay against your order ID. Work starts after payment verification.','विवरण जाँचें और Google से लॉगिन करें। ऑर्डर नंबर मिलने पर भुगतान करें। पुष्टि के बाद काम शुरू होगा।'] },
   { icon:Download, title:['Get your documents','दस्तावेज़ पाएँ'], copy:['Track progress and download your files when the centre makes them available.','ऑर्डर ट्रैक करें और सेंटर की ओर से उपलब्ध कराई गई फ़ाइलें डाउनलोड करें।'] },
 ];
 

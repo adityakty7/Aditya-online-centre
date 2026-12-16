@@ -1,3 +1,4 @@
+import {rankMatch} from '../utils/serviceSearch';
 import { artworkForService } from '../utils/catalogArtwork';
 import { buildServiceWhatsAppUrl } from '../utils/rules';
 
@@ -31,7 +32,7 @@ export function matchingForms(category: string, search: string) {
     const matches = ['all', 'government_forms', 'online_forms'].includes(category) ||
       (category === 'scholarship_admission' && f.category === 'scholarship') ||
       (category === 'other_online_forms' && f.category !== 'scholarship');
-    return matches && [...f.name, ...f.summary].join(' ').toLowerCase().includes(q);
+    return matches && rankMatch(q,'',f.name,f.summary)>0;
   });
 }
 

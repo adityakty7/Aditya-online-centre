@@ -154,7 +154,7 @@
 @keyframes desk-open { from { opacity:.1; transform:translateY(24px) rotate(-5deg) scale(.93); } }
 @keyframes desk-drift { from { transform:translateY(5px); } to { transform:translateY(-8px); } }
 @keyframes desk-fly { from { transform:translate(-6px,7px); } to { transform:translate(5px,-6px); } }
-@keyframes desk-rise { from { translate:0 24px; opacity:.6; } to { translate:0 0; opacity:1; } }
+@keyframes desk-rise { from { translate:0 24px; opacity:1; } to { translate:0 0; opacity:1; } }
 
 /* Service directory */
 .catalog-top {

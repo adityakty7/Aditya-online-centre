@@ -1,3 +1,4 @@
+import { ServicePolicy } from './ServicePolicy';
 import React from 'react';
 import {
   AppView,
@@ -121,7 +122,7 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
             </div>
             <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#F7F3EA] tracking-tight">
               {lang === 'en'
-                ? 'Privacy Policy — Aditya Online Center'
+                ? 'Privacy Policy — Aditya Online Centre'
                 : 'गोपनीयता नीति — आदित्य ऑनलाइन सेंटर'}
             </h1>
           </div>
@@ -135,7 +136,7 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
               </div>
               <div className="sm:col-span-9 text-[#101014]">
                 {lang === 'en'
-                  ? '1. Purpose of Data Collection: Aditya Online Center (Kateya, Gopalganj, Bihar, India) collects only the information and supporting documents strictly required to prepare your requested resume, biodata, PDF formatting, or online form application.'
+                  ? '1. Purpose of Data Collection: Aditya Online Centre (Kateya, Gopalganj, Bihar, India) collects only the information and supporting documents strictly required to prepare your requested resume, biodata, PDF formatting, or online form application.'
                   : '1. डेटा संग्रह का उद्देश्य: आदित्य ऑनलाइन सेंटर (कटेया, गोपालगंज, बिहार, भारत) केवल वही जानकारी और दस्तावेज़ एकत्र करता है जो आपके द्वारा मांगे गए रिज्यूमे, बायोडाटा, PDF या ऑनलाइन फॉर्म को तैयार करने के लिए आवश्यक हैं।'}
               </div>
             </div>
@@ -167,8 +168,8 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
               </h2>
               <div className="space-y-3 text-[#101014] sm:col-span-9">
                 <p>{lang === 'en'
-                  ? 'Order files remain available for processing, corrections, and delivery. The site currently has no automatic deletion date. To ask how long your documents will be kept or to request deletion, email the center from the address on your order. Include your Order ID and say which files you want removed.'
-                  : 'ऑर्डर पूरा करने, सुधार करने और डिलीवरी के लिए फ़ाइलें रखी जाती हैं। साइट पर उन्हें अपने-आप हटाने की कोई तय तारीख नहीं है। फ़ाइलें कितने समय तक रखी जाएँगी यह पूछने या हटाने के लिए, ऑर्डर में इस्तेमाल किए गए ईमेल से सेंटर को लिखें। ऑर्डर आईडी और हटाने वाली फ़ाइलें बताएँ।'}</p>
+                  ? 'We use your files through application completion, including any requested correction. Without separate permission, staff should remove them after completion. There is no automatic deletion schedule. With your permission we can keep supporting documents for future orders until you withdraw it in order tracking. Payment proofs and voice notes are excluded from reuse. Contact us to request manual deletion.'
+                  : 'आवेदन या सुधार पूरा होने तक फ़ाइलें इस्तेमाल होंगी। अलग अनुमति न हो तो काम पूरा होने पर कर्मचारी इन्हें हटाएँगे। अपने आप हटाने की व्यवस्था नहीं है। आपकी अनुमति पर सहायक दस्तावेज़ आगे के ऑर्डर के लिए रख सकते हैं। ट्रैकिंग में अनुमति वापस ले सकते हैं। भुगतान प्रमाण और आवाज़ का दोबारा उपयोग नहीं होता। फ़ाइल हटवाने के लिए संपर्क करें।'}</p>
                 <a
                   href={`${BUSINESS_INFO.mailtoUrl}?subject=${encodeURIComponent('Order document deletion request')}`}
                   className="inline-flex min-h-[44px] items-center gap-2 font-bold text-[#9F2D17] underline underline-offset-4"
@@ -224,7 +225,7 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
               </div>
               <div className="sm:col-span-9 text-[#101014]">
                 {lang === 'en'
-                  ? '1. Independent Cyber Cafe Assistance: Aditya Online Center is an independent private digital services center in Kateya, Gopalganj, Bihar, India. We provide typing, document formatting, and online form-filling assistance. We are not affiliated with any government department and do not issue official government certificates.'
+                  ? '1. Independent Cyber Cafe Assistance: Aditya Online Centre is an independent private digital services center in Kateya, Gopalganj, Bihar, India. We provide typing, document formatting, and online form-filling assistance. We are not affiliated with any government department and do not issue official government certificates.'
                   : '1. स्वतंत्र डिजिटल सेवा केंद्र: आदित्य ऑनलाइन सेंटर कटेया, गोपालगंज, बिहार, भारत में एक स्वतंत्र निजी डिजिटल सेवा केंद्र है। हम टाइपिंग, दस्तावेज़ सुधार और फॉर्म भरने में सहायता प्रदान करते हैं। हम किसी सरकारी विभाग से संबद्ध नहीं हैं।'}
               </div>
             </div>
@@ -251,6 +252,8 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
               </div>
             </div>
           </div>
+
+          <ServicePolicy en={lang==="en"}/>
 
           {/* Web Hosting Information */}
           <div className="bg-[#101014] text-[#F7F3EA] p-6 sm:p-8 space-y-4">
@@ -511,6 +514,7 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
                     {lang === 'en'
                       ? BUSINESS_INFO.workingDaysEn
                       : BUSINESS_INFO.workingDaysHi}
+                    <br/>{lang==="en"?"First reply in 30–60 minutes during working hours":"काम के समय में पहला जवाब 30–60 मिनट में"}
                   </dd>
                 </div>
               </div>
@@ -577,7 +581,7 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
                     </h3>
                     <p className="text-xs text-emerald-900 leading-relaxed">
                       {lang === 'en'
-                        ? 'Thank you for contacting Aditya Online Center. Your inquiry has been recorded in our system for admin review.'
+                        ? 'Thank you for contacting Aditya Online Centre. Your inquiry has been recorded in our system for admin review.'
                         : 'आदित्य ऑनलाइन सेंटर से संपर्क करने के लिए धन्यवाद। आपका संदेश हमारे सिस्टम में दर्ज कर लिया गया है।'}
                     </p>
                     <div className="pt-1 text-xs font-mono-tabular text-emerald-800">

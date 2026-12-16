@@ -19,7 +19,7 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'Aditya Online Center — Digital Services & Cyber Cafe',
+          name: 'Aditya Online Centre — Digital Services & Cyber Cafe',
           short_name: 'Aditya Online',
           description:
             'Trusted online digital services & cyber cafe for Kateya, Gopalganj, Bihar. Resume, Biodata, PDF tools, Government Form & Scholarship assistance.',
@@ -69,6 +69,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff2}'],
+          globIgnores: ['**/pdf.worker*','**/pdf-*.js','**/AdminDashboardView-*.js','**/ProjectBackupModal-*.js','**/downloads/**','**/*.png','**/*-vietnamese-*.woff2','**/*-latin-ext-*.woff2'],
           // Keep the offline document under a separate cache key. All public
           // homepage URLs then request the current Vercel release when online.
           navigateFallback: null,

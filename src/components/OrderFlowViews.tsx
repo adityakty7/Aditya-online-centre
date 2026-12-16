@@ -1,3 +1,8 @@
+import {OrderBill} from './OrderBill';
+import {ServicePolicy} from './ServicePolicy';
+import {ReuseFile} from './DocumentPermission';
+import {ReduceFile} from './ReduceFile';
+import {choices,fieldsFor,filesFor} from '../utils/orderOptions';
 import React from 'react';
 import {
   AppView,
@@ -58,6 +63,7 @@ export interface PendingUploadItem {
 }
 
 interface OrderFlowViewsProps {
+  orders:ServiceOrder[];
   mode: 'order-form' | 'order-confirmation';
   lang: Language;
   service: DigitalService | null;
@@ -77,6 +83,7 @@ interface OrderFlowViewsProps {
     formResponsesSummary: string;
     customerNotes: string;
     uploads: PendingUploadItem[];
+    consent?:boolean;
     voiceNoteDataUrl?: string;
     paymentMode?: string;
   }) => Promise<void>;
@@ -85,7 +92,7 @@ interface OrderFlowViewsProps {
 }
 
 export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
-  mode,
+  mode, orders,
   lang,
   service,
   documentLibrary = [],
@@ -271,21 +278,30 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
     }
   }, [userProfile]);
 
+  const en=lang==='en';
+  const options=choices[service?.id||'']||[];
+  const [task,setTask]=React.useState(options[0]?.[0]||'');
+  const [consent,setConsent]=React.useState(false);
+  const revision=React.useRef(0);
+  const [reading,setReading]=React.useState(0);
+  React.useLayoutEffect(()=>{
+    window.scrollTo({top:0,behavior:'instant'});
+  },[step,mode]);
   const customFields: ServiceCustomField[] = React.useMemo(() => {
     if (!service) return [];
     try {
-      return JSON.parse(service.customFieldsJson || '[]');
+      return fieldsFor(service.id,task,JSON.parse(service.customFieldsJson || '[]'));
     } catch {
       return [];
     }
-  }, [service]);
+  }, [service?.id,service?.customFieldsJson,task]);
 
   // Structured document requirements from single source of truth
   const docRequirements: StructuredDocRequirement[] = React.useMemo(() => {
     if (!service) return [];
-    return getServiceDocumentRequirements(service, documentLibrary)
+    return filesFor(task,getServiceDocumentRequirements(service, documentLibrary))
       .sort((a, b) => Number(b.required) - Number(a.required));
-  }, [service, documentLibrary]);
+  }, [service, documentLibrary,task]);
 
   React.useEffect(() => {
     const initial: Record<string, string> = {};
@@ -294,6 +310,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
         initial[f.id] = f.options[0];
       }
     }
+    revision.current++;
+    setConsent(false);
     setCustomValues(initial);
     setUploadsByDocId({});
     setAdditionalUploads([]);
@@ -320,6 +338,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
     const list: PendingUploadItem[] = [];
     for (const [docId, files] of Object.entries(uploadsByDocId)) {
       const req = docRequirements.find((r) => r.docId === docId);
+      if(!req)continue;
       for (const f of files) {
         list.push({
           ...f,
@@ -390,7 +409,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
 
             <p className="text-sm sm:text-base text-[#D8D3C8] max-w-2xl leading-relaxed">
               {lang === 'en'
-                ? 'Aditya Online Center has received your order and documents. Use your order number to track its status or contact the center.'
+                ? 'Aditya Online Centre has received your order and documents. Use your order number to track its status or contact the center.'
                 : 'आदित्य ऑनलाइन सेंटर को आपका ऑर्डर और दस्तावेज़ मिल गए हैं। स्थिति देखने या सेंटर से संपर्क करने के लिए ऑर्डर नंबर का उपयोग करें।'}
             </p>
 
@@ -424,6 +443,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
         </section>
 
         <section className="max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-8">
+          <OrderBill en={en} order={confirmedOrder}/>
           {/* Dynamic UPI QR + WhatsApp Dispatch Card on Confirmation */}
           <div className="rounded-2xl bg-[#101014] text-[#F7F3EA] border border-[#272732] p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
             {showUpi && <div className="md:col-span-4 flex flex-col items-center justify-center bg-white p-4 rounded-xl border-2 border-[#FFB547]">
@@ -547,7 +567,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
             <button
               type="button"
               onClick={() => onTrackSpecificOrder(confirmedOrder.orderNumber)}
-              className="min-h-[48px] px-6 py-3.5 bg-[#FF5C35] hover:bg-[#E54922] text-white font-bold text-sm transition-colors flex items-center justify-center gap-2"
+              className="min-h-[48px] px-6 py-3.5 bg-[#B43617] hover:bg-[#982D11] text-white font-bold text-sm transition-colors flex items-center justify-center gap-2"
             >
               <span>
                 {lang === 'en'
@@ -586,7 +606,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('services')}
-            className="min-h-[44px] px-5 py-2.5 bg-[#FF5C35] hover:bg-[#E54922] text-white text-sm font-semibold"
+            className="min-h-[44px] px-5 py-2.5 bg-[#B43617] hover:bg-[#982D11] text-white text-sm font-semibold"
           >
             {lang === 'en' ? 'Browse All Services' : 'सभी सेवाएं देखें'}
           </button>
@@ -598,11 +618,9 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
   // Handle file selection for a specific document requirement
   const handleSlotFileChange = (
     req: StructuredDocRequirement,
-    e: React.ChangeEvent<HTMLInputElement>
+    file:File
   ) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-
+    const epoch=revision.current;
     setSlotErrors((prev) => {
       const next = { ...prev };
       delete next[req.docId];
@@ -610,7 +628,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
     });
     setErrorMsg(null);
 
-    const file = files[0];
+
     const validation = validateFileForDocumentRequirement(
       { name: file.name, type: file.type, size: file.size },
       req
@@ -621,12 +639,16 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
         ...prev,
         [req.docId]: lang === 'en' ? validation.errorEn! : validation.errorHi!,
       }));
-      e.target.value = '';
+
       return;
     }
 
     const reader = new FileReader();
+    setReading(n=>n+1);
+    reader.onloadend=()=>setReading(n=>n-1);
+    reader.onerror=()=>setErrorMsg(en?'File could not be read.':'फ़ाइल पढ़ नहीं सके।');
     reader.onload = () => {
+      if(epoch!==revision.current)return;
       const dataUrl = String(reader.result || '');
       const newItem: PendingUploadItem = {
         id: `up-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -654,7 +676,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
       });
     };
     reader.readAsDataURL(file);
-    e.target.value = '';
+
   };
 
   const handleRemoveSlotFile = (docId: string, fileId: string) => {
@@ -704,9 +726,14 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
       return;
     }
 
+    const epoch=revision.current;
+    setReading(n=>n+1);
     const reader = new FileReader();
+    reader.onloadend=()=>setReading(n=>n-1);
+    reader.onerror=()=>setErrorMsg(en?'File could not be read.':'फ़ाइल पढ़ नहीं सके।');
     reader.onload = () => {
       const dataUrl = String(reader.result || '');
+      if(epoch!==revision.current)return;
       setAdditionalUploads((prev) => [
         ...prev,
         {
@@ -769,10 +796,11 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
       return;
     }
     setStep('review');
-    window.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0, behavior:"instant" });
   };
 
-  const formattedResponsesSummary = customFields
+  const selectedTask=options.find(item=>item[0]===task);
+  const formattedResponsesSummary = (selectedTask?selectedTask[1]+' / '+selectedTask[2]+' · ':'')+customFields
     .map((f) => {
       const val = sanitizeString(customValues[f.id] || 'N/A', 400);
       return `${f.labelEn}: ${val}`;
@@ -801,6 +829,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
         ),
         customerNotes: sanitizeString(customerNotes, 950),
         uploads: allFlattenedUploads,
+        consent:consent&&allFlattenedUploads.some(f=>f.documentTypeId!=='doc-additional-supporting'),
         voiceNoteDataUrl: voiceNoteDataUrl || undefined,
         paymentMode: settings.isUpiConfigured ? paymentMode : 'Pay at Shop Counter',
       });
@@ -851,7 +880,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                 <span
                   className={`w-7 h-7 rounded-lg font-mono-tabular text-xs font-extrabold flex items-center justify-center shrink-0 ${
                     step === 'details'
-                      ? 'bg-[#FF5C35] text-white'
+                      ? 'bg-[#B43617] text-white'
                       : 'bg-emerald-500 text-white'
                   }`}
                 >
@@ -876,7 +905,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                 <span
                   className={`w-7 h-7 rounded-lg font-mono-tabular text-xs font-extrabold flex items-center justify-center shrink-0 ${
                     step === 'review'
-                      ? 'bg-[#FF5C35] text-white'
+                      ? 'bg-[#B43617] text-white'
                       : 'bg-white/10 text-[#9E988E]'
                   }`}
                 >
@@ -951,7 +980,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
             <div className="space-y-6">
               <div className="flex items-baseline justify-between border-b-2 border-[#101014] pb-3">
                 <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#101014] flex items-center gap-2.5">
-                  <span className="font-mono-tabular text-xs font-bold text-[#FF5C35]">
+                  <span className="font-mono-tabular text-xs font-bold text-[#AD3519]">
                     01
                   </span>
                   <span>
@@ -1054,11 +1083,20 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
             </div>
 
             {/* 02 // SERVICE-SPECIFIC DYNAMIC PARAMETERS */}
+            {options.length>0&&<fieldset className="order-options">
+              <legend>{en?'What do you need?':'आपको कौन सी सहायता चाहिए?'}</legend>
+              {options.map(([id,label,hi])=><label key={id}><input type="radio" name="task" value={id} checked={task===id}
+                disabled={reading>0} onChange={()=>{
+                  if((totalAttachedFilesCount||Object.values(customValues).some(Boolean))&&!window.confirm(en?'Switch request and clear service answers and attachments?':'अनुरोध बदलें और सेवा के जवाब व फ़ाइलें हटाएँ?'))return;
+                  setTask(id);
+                }}/>{en?label:hi}</label>)}
+            </fieldset>}
+            <p className="doc-policy">{en?'Enter OTPs, passwords and full ID or bank numbers only on official portals. Never send them to staff.':'OTP, पासवर्ड, पूरी पहचान या बैंक संख्या सिर्फ़ आधिकारिक पोर्टल पर खुद भरें। कर्मचारी को कभी न भेजें।'}</p>
             {customFields.length > 0 && (
               <div className="space-y-6">
                 <div className="flex items-baseline justify-between border-b-2 border-[#101014] pb-3">
                   <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#101014] flex items-center gap-2.5">
-                    <span className="font-mono-tabular text-xs font-bold text-[#FF5C35]">
+                    <span className="font-mono-tabular text-xs font-bold text-[#AD3519]">
                       02
                     </span>
                     <span>
@@ -1144,11 +1182,11 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
             )}
 
             {/* 03 // DYNAMIC DOCUMENT CHECKLIST UPLOADS (Per-Document Slots) */}
-            <div className="space-y-6">
+            {!docRequirements.length?<p className="doc-policy">{en?"No documents needed for this request.":"इस अनुरोध के लिए फ़ाइलें ज़रूरी नहीं हैं।"}</p>:<div key={task} className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b-2 border-[#101014] pb-3">
                 <div>
                   <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#101014] flex items-center gap-2.5">
-                    <span className="font-mono-tabular text-xs font-bold text-[#FF5C35]">
+                    <span className="font-mono-tabular text-xs font-bold text-[#AD3519]">
                       03
                     </span>
                     <span>
@@ -1240,7 +1278,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                                 isUploaded
                                   ? 'bg-emerald-600 text-white shadow-sm'
                                   : req.required
-                                  ? 'bg-[#FF5C35]/15 text-[#C83713] border border-[#FF5C35]/40'
+                                  ? 'bg-[#FF5C35]/15 text-[#A93112] border border-[#FF5C35]/40'
                                   : 'bg-[#EFE9DC] text-[#5C5852]'
                               }`}
                             >
@@ -1254,7 +1292,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                               {cleanTitle}
                             </h3>
                             {req.required ? (
-                              <span className="font-mono-tabular text-[11px] font-bold uppercase tracking-wider text-[#C83713] bg-[#FFECE8] border border-[#FF5C35]/40 px-2.5 py-0.5 rounded-full">
+                              <span className="font-mono-tabular text-[11px] font-bold uppercase tracking-wider text-[#A93112] bg-[#FFECE8] border border-[#FF5C35]/40 px-2.5 py-0.5 rounded-full">
                                 {lang === 'en' ? 'Required' : 'अनिवार्य'}
                               </span>
                             ) : (
@@ -1304,8 +1342,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                               fileInputRefs.current[req.docId] = el;
                             }}
                             accept={acceptAttr}
-                            multiple={req.allowMultiple}
-                            onChange={(e) => handleSlotFileChange(req, e)}
+                            aria-label={cleanTitle} tabIndex={-1}
+                            onChange={e=>{const file=e.target.files?.[0];if(file)handleSlotFileChange(req,file);e.target.value=''}}
                             className="sr-only"
                           />
                           <button
@@ -1340,6 +1378,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                         </div>
                       </div>
 
+                      <ReduceFile req={req} en={en} attach={file=>handleSlotFileChange(req,file)}/>
+                      {canSubmitOnline&&<ReuseFile orders={orders} docId={req.docId} en={en} attach={file=>handleSlotFileChange(req,file)}/>}
                       {/* Slot Error Message */}
                       {slotError && (
                         <div className="mt-3 p-3 bg-red-50 border border-red-200 text-xs text-red-800 flex items-center gap-2">
@@ -1434,7 +1474,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                 })}
               </div>
 
-              {/* Optional Additional Supporting Documents Upload Section */}
+              {!options.length && service.id!=='srv-citizen-form-support' && (
               <div className="p-5 bg-[#EFE9DC] border border-[#DCD4C6] space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
@@ -1449,7 +1489,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                     <p className="text-xs text-[#4A463E] mt-0.5">
                       {lang === 'en'
                         ? 'Attach another document only if the center needs it for this service. Use a masked ID where the official portal accepts it.'
-                        : 'कोई अन्य मार्कशीट, बैंक पासबुक या अतिरिक्त दस्तावेज़ यहाँ जोड़ सकते हैं।'}
+                        : 'केवल ज़रूरी दस्तावेज़ जोड़ें। निजी नंबर ढक दें।'}
                     </p>
                   </div>
 
@@ -1500,8 +1540,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                     ))}
                   </ul>
                 )}
-              </div>
-            </div>
+              </div>)}
+            </div>}
 
             {/* 04 // SPECIAL INSTRUCTIONS + VOICE NOTE RECORDER */}
             <div className="space-y-4">
@@ -1510,7 +1550,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                   htmlFor="order-special-notes"
                   className="font-display text-base sm:text-lg font-extrabold text-[#101014] flex items-center gap-2.5"
                 >
-                  <span className="font-mono-tabular text-xs font-bold text-[#FF5C35]">
+                  <span className="font-mono-tabular text-xs font-bold text-[#AD3519]">
                     04
                   </span>
                   <span>
@@ -1519,7 +1559,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                       : 'अतिरिक्त निर्देश और वॉइस नोट (हमें बोलकर बताएं)'}
                   </span>
                 </label>
-                <span className="font-mono-tabular text-[11px] font-bold text-[#C83713]">
+                <span className="font-mono-tabular text-[11px] font-bold text-[#A93112]">
                   {lang === 'en'
                     ? 'HINDI / BHOJPURI / ENGLISH AUDIO SUPPORTED'
                     : 'हिंदी / भोजपुरी / अंग्रेजी ऑडियो समर्थित'}
@@ -1567,7 +1607,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                         type="button"
                         data-testid="voice-note-record-btn"
                         onClick={handleStartVoiceRecording}
-                        className="min-h-[42px] px-4 py-2 rounded-xl bg-[#FF5C35] hover:bg-[#E54922] text-white text-xs font-bold flex items-center gap-2 transition-colors shadow-sm"
+                        className="min-h-[42px] px-4 py-2 rounded-xl bg-[#B43617] hover:bg-[#982D11] text-white text-xs font-bold flex items-center gap-2 transition-colors shadow-sm"
                       >
                         <Mic className="w-4 h-4" />
                         <span>
@@ -1648,7 +1688,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                       : 'सभी आवश्यक दस्तावेज़ संलग्न हैं · समीक्षा के लिए तैयार'}
                   </span>
                 ) : (
-                  <span className="text-[#C83713] font-bold flex items-center gap-1.5">
+                  <span className="text-[#A93112] font-bold flex items-center gap-1.5">
                     <AlertCircle className="w-4 h-4" />
                     {lang === 'en'
                       ? `MISSING: ${completeness.missingDocsEn.join(', ')}`
@@ -1659,8 +1699,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
 
               <button
                 type="submit"
-                disabled={isPreparingVoice}
-                className="min-h-[48px] px-7 py-3.5 bg-[#FF5C35] hover:bg-[#E54922] disabled:opacity-60 text-white font-bold text-sm transition-colors flex items-center gap-2 w-full sm:w-auto justify-center"
+                disabled={isPreparingVoice||reading>0}
+                className="min-h-[48px] px-7 py-3.5 bg-[#B43617] hover:bg-[#982D11] disabled:opacity-60 text-white font-bold text-sm transition-colors flex items-center gap-2 w-full sm:w-auto justify-center"
               >
                 <span>
                   {lang === 'en'
@@ -1681,7 +1721,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                     ? 'Check Your Order Before Sending'
                     : 'सबमिट करने से पहले अपने ऑर्डर की जांच करें'}
                 </h2>
-                <span className="font-mono-tabular text-xs text-[#C83713] font-bold">
+                <span className="font-mono-tabular text-xs text-[#A93112] font-bold">
                   {lang === 'en' ? 'Review your order' : 'ऑर्डर की जाँच करें'}
                 </span>
               </div>
@@ -1771,10 +1811,15 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
               </div>
             </div>
 
+            <ServicePolicy en={en}/>
+            {allFlattenedUploads.some(f=>f.documentTypeId!=='doc-additional-supporting')&&<div className="doc-policy">
+              <p>{en?'Staff use files through application completion. Removal afterwards is manual.':'आवेदन पूरा होने तक कर्मचारी फ़ाइलें इस्तेमाल करेंगे। इसके बाद इन्हें कर्मचारी हटाते हैं।'}</p>
+              <label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> {en?'Optional — Keep my supporting documents for future orders until I withdraw permission in order tracking.':'वैकल्पिक — ट्रैकिंग में अनुमति वापस लेने तक मेरे सहायक दस्तावेज़ आगे के ऑर्डर के लिए रखें।'}</label>
+            </div>}
             <div data-testid="upi-payment-summary-card" className="rounded-2xl border border-[#272732] bg-[#101014] p-5 text-white sm:p-7">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
                 <h3 className="font-display text-xl font-extrabold">
-                  {lang === 'en' ? 'Total fee' : 'कुल शुल्क'}
+                  {lang === 'en' ? 'Centre fee' : 'केंद्र शुल्क'}
                 </h3>
                 <span className="font-mono-tabular text-2xl font-extrabold">₹{service.priceInr}</span>
               </div>
@@ -1812,7 +1857,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <button
                 type="button"
-                onClick={() => { setStep('details'); window.scrollTo({ top: 0 }); }}
+                onClick={() => { setStep('details'); window.scrollTo({ top: 0, behavior:"instant" }); }}
                 disabled={isSubmitting}
                 className="min-h-[48px] px-5 py-3 bg-[#FFFDF9] hover:bg-[#EFE9DC] border border-[#101014] text-[#101014] font-semibold text-sm transition-colors"
               >
@@ -1827,7 +1872,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                 data-testid="confirm-place-order-btn"
                 disabled={isSubmitting}
                 onClick={handleConfirmSubmit}
-                className="min-h-[48px] px-7 py-3.5 bg-[#FF5C35] hover:bg-[#E54922] disabled:opacity-60 text-white font-bold text-sm transition-colors flex items-center justify-center gap-2"
+                className="min-h-[48px] px-7 py-3.5 bg-[#B43617] hover:bg-[#982D11] disabled:opacity-60 text-white font-bold text-sm transition-colors flex items-center justify-center gap-2"
               >
                 <span>
                   {isSubmitting

@@ -9,10 +9,14 @@ export function browseCategory(service: DigitalService) {
   if (id === 'srv-aadhaar-pan-update') return 'aadhaar';
   if (id.startsWith('srv-bihar-ration-')) return 'ration_card';
   if (id === 'srv-citizen-form-support' || id === 'srv-bihar-land-lpc') return certificateKey;
+  if(id.startsWith('srv-fssai-'))return 'business_registration';
   return service.category;
 }
 
 export const browseLabels = [
+  { key:'business_registration',labelEn:'Food business registration',labelHi:'खाद्य व्यवसाय पंजीकरण' },
+  { key:'small_business_public_requests',labelEn:'RTI & public grievances',labelHi:'सूचना अधिकार और शिकायत' },
+  { key:'digital_documents_epfo', labelEn:'Document preparation',labelHi:'दस्तावेज़ की तैयारी' },
   { key: 'ecommerce', labelEn: 'Online stores', labelHi: 'ऑनलाइन स्टोर' },
   { key: 'software', labelEn: 'Custom software', labelHi: 'कस्टम सॉफ़्टवेयर' },
   { key: 'aadhaar', labelEn: 'Aadhaar Card', labelHi: 'आधार कार्ड' },

@@ -9,7 +9,7 @@ export interface AdityaSymbolIconProps {
 
 /**
  * Simplified square A-symbol vector mark inspired directly by the official
- * Aditya Online Center 3D metallic silver + neon ember orange logo.
+ * Aditya Online Centre 3D metallic silver + neon ember orange logo.
  * Used at ultra-small sizes or alongside the official transparent PNG.
  */
 export const AdityaSymbolIcon: React.FC<AdityaSymbolIconProps> = ({
@@ -101,7 +101,7 @@ export interface BrandLogoProps {
 }
 
 /**
- * Official Reusable Brand Logo Lockup for Aditya Online Center.
+ * Official Reusable Brand Logo Lockup for Aditya Online Centre.
  * Uses the uploaded transparent PNG (`/assets/aistudio/Aditya_Online_Center_Logo_Transparent_59adeda5.png`)
  * while preserving its aspect ratio, transparency, and crisp contrast on dark/cream surfaces.
  */
@@ -130,7 +130,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         <div className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-[#0A0D12] border border-[#FF5C35]/40 flex items-center justify-center p-1 shrink-0 overflow-hidden">
           <img
             src={BRAND_IDENTITY.logoUrl}
-            alt="Aditya Online Center Official Logo"
+            alt="Aditya Online Centre Official Logo"
             width={56}
             height={56}
             loading="eager"
@@ -169,7 +169,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         <div className="w-14 h-14 rounded-2xl bg-[#161822] border border-white/15 flex items-center justify-center p-1.5 shrink-0 shadow-[0_8px_24px_rgba(255,92,53,0.2)]">
           <img
             src={BRAND_IDENTITY.logoUrl}
-            alt="Aditya Online Center Logo"
+            alt="Aditya Online Centre Logo"
             width={52}
             height={52}
             loading="lazy"
@@ -216,7 +216,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         >
           <img
             src={BRAND_IDENTITY.logoUrl}
-            alt="Aditya Online Center Logo"
+            alt="Aditya Online Centre Logo"
             width={36}
             height={36}
             loading={priority ? 'eager' : 'lazy'}
@@ -257,7 +257,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       <div className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#14161F] border border-[#FF5C35]/40 group-hover:border-[#FFB547] flex items-center justify-center p-1 shrink-0 shadow-[0_4px_16px_rgba(255,92,53,0.25)] transition-all">
         <img
           src={BRAND_IDENTITY.logoUrl}
-          alt="Aditya Online Center Logo"
+          alt="Aditya Online Centre Logo"
           width={40}
           height={40}
           loading="eager"
@@ -268,7 +268,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       <div className="leading-tight min-w-0">
         <div className="font-display font-extrabold text-[13px] sm:text-base tracking-tight text-[#F7F3EA] truncate">
           {lang === 'en'
-            ? 'ADITYA ONLINE CENTER'
+            ? 'ADITYA ONLINE CENTRE'
             : BRAND_IDENTITY.displayNameHi}
         </div>
         <div className="font-mono-tabular text-[9.5px] sm:text-[10px] tracking-[0.12em] uppercase text-[#FFB547] truncate">

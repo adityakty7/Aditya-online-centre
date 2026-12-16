@@ -30,7 +30,7 @@ interface Service3DVisualStageProps {
 
 /**
  * Renders 12 distinct, high-craft 3D isometric vector sculptures in the
- * Aditya Online Center brand palette (#101014, #FF5C35, #FFB547, #D4D8E2, #F7F3EA).
+ * Aditya Online Centre brand palette (#101014, #FF5C35, #FFB547, #D4D8E2, #F7F3EA).
  * Uses illustrative, non-misleading iconography (no official government seals).
  */
 const Builtin3DIllustrationSvg: React.FC<{

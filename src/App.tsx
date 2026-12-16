@@ -1,3 +1,5 @@
+import { allowReuse, needsVerification } from './utils/orderOptions';
+import {readRoute,routeUrl,pageMeta} from './utils/routes';
 import { useLighting } from './components/StudioLooks';
 import { PageMotion, useSiteMotion } from './components/Motion';
 import React from 'react';
@@ -77,14 +79,8 @@ import {
 import { PaperFooter } from './components/PaperFooter';
 import { Navbar } from './components/Navbar';
 import { CatalogViews } from './components/CatalogViews';
-import { OrderFlowViews, PendingUploadItem } from './components/OrderFlowViews';
-import { CustomerPortalViews } from './components/CustomerPortalViews';
-import { AdminDashboardView } from './components/AdminDashboardView';
-import {
-  ContactSubmissionPayload,
-  InfoPagesView,
-} from './components/InfoPagesView';
-import { ProjectBackupModal } from './components/ProjectBackupModal';
+import type { PendingUploadItem } from './components/OrderFlowViews';
+import type { ContactSubmissionPayload } from './components/InfoPagesView';
 import { setCachedDriveToken } from './utils/googleDrive';
 import {
   Home,
@@ -98,6 +94,12 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
+
+const AdminDashboardView=React.lazy(()=>import('./components/AdminDashboardView').then(m=>({default:m.AdminDashboardView})));
+const CustomerPortalViews=React.lazy(()=>import('./components/CustomerPortalViews').then(m=>({default:m.CustomerPortalViews})));
+const InfoPagesView=React.lazy(()=>import('./components/InfoPagesView').then(m=>({default:m.InfoPagesView})));
+const OrderFlowViews=React.lazy(()=>import('./components/OrderFlowViews').then(m=>({default:m.OrderFlowViews})));
+const ProjectBackupModal=React.lazy(()=>import('./components/ProjectBackupModal').then(m=>({default:m.ProjectBackupModal})));
 
 function formatTimestampField(val: unknown): string {
   if (!val) return new Date().toISOString();
@@ -136,60 +138,11 @@ export default function App() {
       return 'obsidian';
     }
   });
-  const [currentView, setCurrentView] = React.useState<AppView>(() => {
-    try {
-      if (typeof window !== 'undefined') {
-        const params = new URLSearchParams(window.location.search);
-        const viewParam = params.get('view') as AppView | null;
-        const allowedViews: AppView[] = [
-          'home',
-          'services',
-          'service-detail',
-          'order-form',
-          'order-confirmation',
-          'track-order',
-          'dashboard',
-          'admin',
-          'contact',
-          'privacy',
-          'terms',
-        ];
-        if (viewParam && allowedViews.includes(viewParam)) {
-          return viewParam;
-        }
-      }
-    } catch {
-      // Ignore URL parse errors
-    }
-    return 'home';
-  });
-
-  // Android Hardware Back-Button (popstate) navigation integration
-  React.useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      window.history.pushState({ view: currentView }, '', window.location.href);
-    } catch {
-      // Ignore history errors in sandboxed iframes
-    }
-  }, [currentView]);
-
-  React.useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const handlePopState = (e: PopStateEvent) => {
-      if (e.state && e.state.view) {
-        setCurrentView(e.state.view as AppView);
-      } else if (currentView !== 'home') {
-        setCurrentView('home');
-      }
-    };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, [currentView]);
-
-  const [selectedCategory, setSelectedCategory] = React.useState<
-    ServiceCategoryKey | 'all'
-  >(() => new URLSearchParams(window.location.search).get('category') === 'government_forms' ? 'government_forms' : 'all');
+  const [entry]=React.useState(()=>readRoute(window.location.search));
+  const [currentView,setCurrentView]=React.useState<AppView>(entry.view);
+  const [serviceId,setServiceId]=React.useState(entry.serviceId);
+  const [catalogState,setCatalogState]=React.useState<'loading'|'ready'|'error'>('loading');
+  const [selectedCategory,setSelectedCategory]=React.useState<ServiceCategoryKey>(entry.category);
   const [searchQuery, setSearchQuery] = React.useState('');
 
   React.useEffect(() => {
@@ -306,21 +259,37 @@ export default function App() {
   >([]);
 
   // Active Order Flow & Selection State
-  const [selectedService, setSelectedService] =
-    React.useState<DigitalService | null>(() => {
-      try {
-        if (typeof window !== 'undefined') {
-          const serviceId = new URLSearchParams(window.location.search).get('service');
-          if (serviceId) {
-            const match = INITIAL_SERVICES.find((s) => s.id === normalizeServiceId(serviceId));
-            if (match) return match;
-          }
-        }
-      } catch {
-        // Ignore URL parsing errors
-      }
-      return INITIAL_SERVICES[0];
-    });
+  const needsService=currentView==='service-detail'||currentView==='order-form';
+  const selectedService=services.find(item=>item.isActive&&item.id===serviceId)??null;
+  const historyKey=React.useRef('');
+  React.useEffect(()=>{
+    function restore() {
+      const route=readRoute(location.search);
+      historyKey.current=routeUrl(route.view,route.serviceId,route.category);
+      setCurrentView(route.view);
+      setServiceId(route.serviceId);
+      setSelectedCategory(history.state?.category||route.category);
+      setSearchQuery(history.state?.query||'');
+    }
+    window.addEventListener('popstate',restore);
+    return ()=>window.removeEventListener('popstate',restore);
+  },[]);
+  React.useLayoutEffect(()=>{
+    const key=routeUrl(currentView,serviceId,selectedCategory);
+    const data={view:currentView,category:selectedCategory,query:searchQuery};
+    // Never put free text, order numbers or customer data into shared links.
+    const method=historyKey.current && historyKey.current!==key?'pushState':'replaceState';
+    window.history[method](data,'',key);
+    historyKey.current=key;
+  },[currentView,serviceId,selectedCategory,searchQuery]);
+  React.useEffect(()=>{
+    pageMeta(currentView,lang,selectedService,selectedCategory);
+  },[currentView,lang,selectedService,selectedCategory]);
+  React.useEffect(()=>{
+    if(catalogState!=='loading')return;
+    const timer=window.setTimeout(()=>setCatalogState('error'),25000);
+    return ()=>clearTimeout(timer);
+  },[catalogState]);
   const [confirmedOrder, setConfirmedOrder] =
     React.useState<ServiceOrder | null>(null);
   const [selectedOrderNumber, setSelectedOrderNumber] = React.useState<string>(
@@ -402,6 +371,7 @@ export default function App() {
 
       if (user) {
         setSandboxRole('none');
+        setConfirmedOrder(null);
         setOrders([]);
         setOrderFiles({});
         setOrderHistory({});
@@ -478,8 +448,6 @@ export default function App() {
 
   // 2. Load Public Center Settings & Services from Firestore when available
   React.useEffect(() => {
-    if (!authReady) return;
-
     const settingsRef = doc(db, 'settings', 'payment_config');
     getDocFromServer(settingsRef)
       .then((snap) => {
@@ -579,10 +547,11 @@ export default function App() {
             merged.push(customSrv);
           }
           setServices(merged);
+          if (!snap.metadata.fromCache) setCatalogState('ready');
         }
       },
       () => {
-        // Keep initial built-in catalog when Firestore collection is unavailable
+        setCatalogState('error');
       }
     );
 
@@ -695,7 +664,7 @@ export default function App() {
         // Fallback to SERVICE_CATEGORIES
       });
     return () => unsubServices();
-  }, [authReady, isLiveAdmin]);
+  }, [isLiveAdmin]);
 
   // 3. Attach Real-Time Orders Listener for Authenticated Users
   React.useEffect(() => {
@@ -904,6 +873,7 @@ export default function App() {
     formResponsesSummary: string;
     customerNotes: string;
     uploads: PendingUploadItem[];
+    consent?:boolean;
     voiceNoteDataUrl?: string;
     paymentMode?: string;
   }) => {
@@ -1015,6 +985,11 @@ export default function App() {
         actorName: orderFields.customerName,
       };
       batch.set(historyRef, { ...historyFields, createdAt: serverTimestamp() });
+
+      if(payload.consent && files.length){
+        const permissionRef=doc(collection(orderRef,'history'));
+        batch.set(permissionRef,{...historyFields,historyId:permissionRef.id,note:allowReuse,createdAt:serverTimestamp()});
+      }
 
       // Wait for Firestore to acknowledge the complete order before offering payment.
       await batch.commit();
@@ -1242,33 +1217,28 @@ export default function App() {
     const nowIso = new Date().toISOString();
     const nextStatus = updates.status ?? order.status;
 
+    if(needsVerification(nextStatus,updates.priceInr??order.priceInr,updates.paymentStatus??order.paymentStatus)){
+      window.alert(lang==='en'?'Verify payment before starting or delivering paid work.':'काम शुरू करने या फ़ाइल देने से पहले भुगतान सत्यापित करें।');
+      return;
+    }
+
     if (fbUser && isLiveAdmin) {
       const orderRef = doc(db, 'orders', order.id);
       try {
-        await updateDoc(orderRef, {
-          status: nextStatus,
-          paymentStatus: updates.paymentStatus ?? order.paymentStatus,
-          priceInr: updates.priceInr ?? order.priceInr,
-          estimatedCompletion:
-            updates.estimatedCompletion ?? order.estimatedCompletion,
-          adminNote: updates.adminNote ?? order.adminNote,
-          missingInfoRequest:
-            updates.missingInfoRequest ?? order.missingInfoRequest,
-          hasDeliverable: updates.hasDeliverable ?? order.hasDeliverable,
-          updatedAt: serverTimestamp(),
-        });
-
-        const histId = `hist-${Date.now()}`;
-        await setDoc(doc(db, 'orders', order.id, 'history', histId), {
-          historyId: histId,
-          orderId: order.id,
-          customerId: order.customerId,
-          status: nextStatus,
-          note: sanitizeString(historyNote, 500),
-          actorUid: fbUser.uid,
-          actorRole: 'admin',
-          actorName: 'Aditya Online Center (Admin)',
-          createdAt: serverTimestamp(),
+        const historyRef=doc(collection(orderRef,'history'));
+        await runTransaction(db,async transaction=>{
+          const current=(await transaction.get(orderRef)).data();
+          if(!current||current.customerId!==order.customerId||current.status!==order.status||
+            current.priceInr!==order.priceInr||current.paymentStatus!==order.paymentStatus||
+            (current.paymentUtr||'')!==(order.paymentUtr||'')){
+            throw Error('Order changed. Refresh before verifying.');
+          }
+          transaction.update(orderRef,{...updates,updatedAt:serverTimestamp()});
+          transaction.set(historyRef,{
+            historyId:historyRef.id,orderId:order.id,customerId:order.customerId,
+            status:nextStatus,note:sanitizeString(historyNote,500),actorUid:fbUser.uid,
+            actorRole:'admin',actorName:'Aditya Online Centre',createdAt:serverTimestamp(),
+          });
         });
       } catch (err) {
         handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`);
@@ -1322,23 +1292,36 @@ export default function App() {
       dataUrl: string;
     }
   ) => {
+    if(needsVerification('Delivered',order.priceInr,order.paymentStatus)){
+      window.alert(lang==='en'?'Verify payment before uploading the final file.':'अंतिम फ़ाइल से पहले भुगतान सत्यापित करें।');
+      return;
+    }
     const fileId = `deliv-${Date.now()}`;
     const nowIso = new Date().toISOString();
 
     if (fbUser && isLiveAdmin) {
       try {
-        await setDoc(doc(db, 'orders', order.id, 'files', fileId), {
-          fileId,
-          orderId: order.id,
-          customerId: order.customerId,
-          uploadedByRole: 'admin',
-          fileCategory: 'final_deliverable',
-          fileName: sanitizeString(file.fileName, 150),
-          mimeType: file.mimeType,
-          sizeBytes: file.sizeBytes,
-          dataUrl: file.dataUrl,
-          createdAt: serverTimestamp(),
+        const ref=doc(db,'orders',order.id);
+        const historyRef=doc(collection(ref,'history'));
+        await runTransaction(db,async transaction=>{
+          const current=(await transaction.get(ref)).data();
+          if(!current||current.customerId!==order.customerId||['Cancelled','Delivered'].includes(current.status)||
+            needsVerification('Completed',current.priceInr,current.paymentStatus)){
+            throw Error('Order unavailable or unpaid');
+          }
+          transaction.set(doc(ref,'files',fileId),{
+            fileId,orderId:order.id,customerId:order.customerId,uploadedByRole:'admin',
+            fileCategory:'final_deliverable',fileName:sanitizeString(file.fileName,150),
+            mimeType:file.mimeType,sizeBytes:file.sizeBytes,dataUrl:file.dataUrl,createdAt:serverTimestamp(),
+          });
+          transaction.update(ref,{status:'Completed',hasDeliverable:true,updatedAt:serverTimestamp()});
+          transaction.set(historyRef,{
+            historyId:historyRef.id,orderId:order.id,customerId:order.customerId,status:'Completed',
+            note:'Your completed file is available.',actorUid:fbUser.uid,actorRole:'admin',
+            actorName:'Aditya Online Centre',createdAt:serverTimestamp(),
+          });
         });
+        return;
       } catch (err) {
         handleFirestoreError(
           err,
@@ -1404,7 +1387,7 @@ export default function App() {
       }
       return next;
     });
-    setSelectedService((prev) => (prev?.id === service.id ? service : prev));
+
   };
 
   const handleSaveDocumentLibraryItem = async (item: DocumentLibraryItem) => {
@@ -1709,6 +1692,16 @@ export default function App() {
       />
 
       <main id="main-content" className="flex-1">
+        <React.Suspense fallback={<p role="status" className="route-state">{lang==='en'?'Loading…':'लोड हो रहा है…'}</p>}>
+        {((needsService && !selectedService)||((needsService||currentView==='services')&&catalogState!=='ready')) ?
+          <section className="paper-wrap route-state" role="status">
+            <h1>{catalogState==='loading'?(lang==='en'?'Loading service…':'सेवा लोड हो रही है…'):
+              catalogState==='error'?(lang==='en'?'Could not load the catalogue':'सेवाएँ लोड नहीं हो सकीं'):
+              (lang==='en'?'Service unavailable':'सेवा उपलब्ध नहीं है')}</h1>
+            {catalogState==='error'&&<button className="paper-btn" onClick={()=>location.reload()}>{lang==='en'?'Retry':'दोबारा कोशिश करें'}</button>}
+            {catalogState==='ready'?<button className="paper-btn primary" onClick={()=>{setCurrentView('services');setSelectedCategory('all');setSearchQuery('')}}>{lang==='en'?'All services':'सभी सेवाएँ'}</button>:
+              <button className="paper-btn" onClick={()=>setCurrentView('contact')}>{lang==='en'?'Contact centre':'केंद्र से संपर्क करें'}</button>}
+          </section> : <>
         {(currentView === 'home' ||
           currentView === 'services' ||
           currentView === 'service-detail') && (
@@ -1729,12 +1722,12 @@ export default function App() {
             onChangeSearch={setSearchQuery}
             selectedService={selectedService}
             onInspectService={(srv) => {
-              setSelectedService(srv);
+              setServiceId(srv.id);
               setCurrentView('service-detail');
               window.scrollTo({ top: 0, behavior: 'instant' });
             }}
             onStartOrder={(srv) => {
-              setSelectedService(srv);
+              setServiceId(srv.id);
               setCurrentView('order-form');
               window.scrollTo({ top: 0, behavior: 'instant' });
             }}
@@ -1770,7 +1763,7 @@ export default function App() {
 
         {checkoutReady && (currentView === 'order-form' ||
           (currentView === 'order-confirmation' && confirmedOrder)) && (
-          <OrderFlowViews
+          <OrderFlowViews key={selectedService?.id} orders={orders}
             mode={currentView}
             lang={lang}
             service={selectedService}
@@ -1791,6 +1784,7 @@ export default function App() {
           />
         )}
 
+        </>}
         {(currentView === 'track-order' || currentView === 'dashboard') && (
           <CustomerPortalViews
             key={fbUser?.uid || 'guest'}
@@ -1831,6 +1825,7 @@ export default function App() {
             onOpenBackupModal={() => setBackupModalOpen(true)}
             orders={orders}
             orderFiles={orderFiles}
+            orderHistory={orderHistory} onInspectOrder={setSelectedOrderNumber}
             services={services}
             settings={settings}
             categories={categories}
@@ -1865,6 +1860,7 @@ export default function App() {
             onSubmitContactMessage={handleSubmitContactMessage}
           />
         )}
+        </React.Suspense>
       </main>
 
       {/* Google sign-in and account details */}
@@ -2027,7 +2023,7 @@ export default function App() {
                   </h2>
                   <p className="text-[11px] text-[#9E988E]">
                     {lang === 'en'
-                      ? 'Aditya Online Center · Firebase Auth & Firestore Rules Enforced'
+                      ? 'Aditya Online Centre · Kateya, Bihar'
                       : 'आदित्य ऑनलाइन सेंटर · Firebase Auth सुरक्षा सत्यापन'}
                   </p>
                 </div>
@@ -2076,12 +2072,12 @@ export default function App() {
       )}
 
       {/* Project Source Code & Google Drive Cloud Backup Modal */}
-      <ProjectBackupModal
+      {backupModalOpen && <React.Suspense fallback={null}><ProjectBackupModal
         isOpen={backupModalOpen}
         onClose={() => setBackupModalOpen(false)}
         lang={lang}
         userEmail={fbUser?.email || null}
-      />
+      /></React.Suspense>}
 
       {/* Mobile Floating Frosted-Glass Bottom Dock (Home, Services, Track Order, Account, WhatsApp) */}
       <nav
