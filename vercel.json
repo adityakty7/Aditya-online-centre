@@ -1,5 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/business.js": { "includeFiles": "{api/_business.js,firebase-applet-config.json}" }
+  },
   "rewrites": [
     { "source": "/downloads/paper-studio", "destination": "/index.html" }
   ],
