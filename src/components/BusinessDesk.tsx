@@ -251,10 +251,36 @@ export function BusinessDesk({
   const [month, monthSet] = React.useState(current);
   const [tab, go] = React.useState(0);
   const [data, set] = React.useState<Desk>();
+  const [single, preview] = React.useState<Bill>();
+  // Standalone printouts have their own number space and never enter the cloud ledger.
+  const printOnce = () => {
+    if (
+      !confirm(
+        en
+          ? 'Make a one-off bill? Download it now. It will not appear in the khata or have a verification QR.'
+          : 'एक बार का बिल बनाएं? इसे अभी डाउनलोड करें। यह खाते में सेव नहीं होगा और जाँच QR नहीं मिलेगा।',
+      )
+    )
+      return;
+    const now = Date.now();
+    preview({
+      id: 'LOCAL-' + ist(now).replaceAll('-', '') + '-' + crypto.randomUUID().slice(0, 8).toUpperCase(),
+      customer: customer.trim(),
+      phone,
+      items,
+      paid,
+      created: now,
+      total,
+      discount,
+      voided: false,
+      payments: paid ? [{ at: now, amount: paid, method }] : [],
+    });
+  };
   const [selected, show] = React.useState('');
   const [query, search] = React.useState('');
   const [busy, wait] = React.useState(false);
   const [error, warn] = React.useState('');
+  const standalone = !data && Boolean(error);
   const [customer, who] = React.useState('');
   const [phone, contact] = React.useState('');
   const [items, edit] = React.useState<Item[]>([blank()]);
@@ -384,6 +410,7 @@ export function BusinessDesk({
             disabled={busy}
             className={tab === i ? 'primary' : ''}
             onClick={() => {
+              preview(undefined);
               go(i);
               show('');
               pay(0);
@@ -438,15 +465,25 @@ export function BusinessDesk({
               >
                 {en ? 'Today' : 'आज'}
               </button>
-              <button disabled={busy || !data} onClick={() => saveRows(period, costs, range)}>
+              <button
+                disabled={busy || (!data && !standalone)}
+                onClick={() => saveRows(period, costs, range)}
+              >
                 ↓ CSV
               </button>
             </div>
           )}
           {error && <p role="alert">{error}</p>}
+          {standalone && (
+            <p>
+              {en
+                ? 'Only online orders are shown. One-off counter PDFs are available without cloud saving or a verification QR.'
+                : 'सिर्फ ऑनलाइन ऑर्डर दिख रहे हैं। काउंटर पर एक बार का PDF बना सकते हैं। यह क्लाउड में सेव नहीं होगा और बिल जाँच QR नहीं मिलेगा।'}
+            </p>
+          )}
           {!data && (
             <div>
-              {en ? 'Checking account…' : 'खाता जाँच रहे हैं…'}{' '}
+              {!error && (en ? 'Checking account…' : 'खाता जाँच रहे हैं…')}{' '}
               <button
                 onClick={() => {
                   warn('');
@@ -457,45 +494,49 @@ export function BusinessDesk({
               </button>
             </div>
           )}
-          {tab === 3 && data && (
+          {tab === 3 && (data || standalone) && (
             <>
               <div className="biz-stats">
-                {metrics.map(([k, v]) => (
-                  <div key={k}>
-                    {k}
-                    <strong>{money(v)}</strong>
-                  </div>
-                ))}
+                {metrics
+                  .filter((_, i) => data || [0, 4, 9].includes(i))
+                  .map(([k, v]) => (
+                    <div key={k}>
+                      {k}
+                      <strong>{money(v)}</strong>
+                    </div>
+                  ))}
               </div>
               <p>
                 {en
                   ? '¹ Online orders use order date and current verification. Counter collections use payment date. Dues cover all dates. Billed totals include unpaid fees.'
                   : '¹ ऑनलाइन ऑर्डर की तारीख और वर्तमान पुष्टि। काउंटर पर भुगतान की तारीख। बकाया सभी दिनों का है। बिल में उधार शामिल है।'}
               </p>
-              <form
-                className="panel"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  commit('expense', { name: reason, amount: cost });
-                }}
-              >
-                <h3>{en ? 'Record today’s expense' : 'आज का खर्च'}</h3>
-                <div className="biz-actions">
-                  <label>
-                    {en ? 'Description' : 'विवरण'}
-                    <input
-                      required
-                      maxLength={80}
-                      value={reason}
-                      onChange={(e) => describe(e.target.value)}
-                    />
-                  </label>
-                  <Amount label="₹" min={1} value={cost} change={spend} />
-                  <button className="primary" disabled={busy}>
-                    {en ? 'Add expense' : 'खर्च जोड़ें'}
-                  </button>
-                </div>
-              </form>
+              {data && (
+                <form
+                  className="panel"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    commit('expense', { name: reason, amount: cost });
+                  }}
+                >
+                  <h3>{en ? 'Record today’s expense' : 'आज का खर्च'}</h3>
+                  <div className="biz-actions">
+                    <label>
+                      {en ? 'Description' : 'विवरण'}
+                      <input
+                        required
+                        maxLength={80}
+                        value={reason}
+                        onChange={(e) => describe(e.target.value)}
+                      />
+                    </label>
+                    <Amount label="₹" min={1} value={cost} change={spend} />
+                    <button className="primary" disabled={busy}>
+                      {en ? 'Add expense' : 'खर्च जोड़ें'}
+                    </button>
+                  </div>
+                </form>
+              )}
               {costs.map((e) => (
                 <div className="biz-row" key={e.id}>
                   <span>
@@ -517,12 +558,31 @@ export function BusinessDesk({
               ))}
             </>
           )}
-          {tab === 1 && (
+          {tab === 1 && single && (
+            <div className="panel">
+              <p>{en ? 'One-off PDF · Not saved to khata' : 'केवल PDF · खाते में सेव नहीं हुआ'}</p>
+              <BillActions bill={single} en={en} settings={settings} />
+              <button
+                onClick={() => {
+                  preview(undefined);
+                  reset();
+                }}
+              >
+                {en ? 'New bill' : 'नया बिल'}
+              </button>
+            </div>
+          )}
+          {tab === 1 && !single && (
             <form
               className="panel"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (total > 0) commit('issue', { customer, phone, discount, paid, items, method });
+                if (standalone && total > 0) {
+                  printOnce();
+                  return;
+                }
+                if (data && total > 0)
+                  commit('issue', { customer, phone, discount, paid, items, method });
               }}
             >
               <div className="biz-grid">
@@ -633,8 +693,14 @@ export function BusinessDesk({
                 </button>
               </div>
               <div className="biz-actions">
-                <button disabled={!data || busy || !(total > 0)} className="primary">
-                  {en ? 'Generate invoice' : 'बिल बनाएँ'}
+                <button disabled={(!data && !standalone) || busy || !(total > 0)} className="primary">
+                  {standalone
+                    ? en
+                      ? 'Create PDF only'
+                      : 'सिर्फ PDF बनाएँ'
+                    : en
+                      ? 'Generate invoice'
+                      : 'बिल बनाएँ'}
                 </button>
                 <button type="button" disabled={busy} onClick={() => reset()}>
                   {en ? 'Clear' : 'साफ़ करें'}
