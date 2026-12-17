@@ -100,6 +100,7 @@ export type AdminSection =
   | 'documents'
   | 'orders'
   | 'customers'
+  | 'business'
   | 'payments'
   | 'messages'
   | 'exam_radar'

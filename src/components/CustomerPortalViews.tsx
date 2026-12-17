@@ -1,3 +1,4 @@
+import {Rewards} from './Rewards';
 import {OrderBill} from './OrderBill';
 import {DocumentPermission} from './DocumentPermission';
 import {ServicePolicy} from './ServicePolicy';
@@ -385,6 +386,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
             </div>
           )}
 
+          <Rewards en={en}/>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
             {/* Left 4 Columns: Customer Profile Specification */}
             <div className="lg:col-span-4 space-y-5">

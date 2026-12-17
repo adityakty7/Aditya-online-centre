@@ -1,3 +1,6 @@
+import {OrderBill} from './OrderBill';
+import {BusinessDesk} from './BusinessDesk';
+import {BOOTSTRAPPED_ADMIN_EMAIL} from '../firebase';
 import {CloseFiles} from "./CloseFiles";
 import {hasPermission,stopReuse,needsVerification} from '../utils/orderOptions';
 import React from 'react';
@@ -180,6 +183,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   examRadarItems = INITIAL_EXAM_RADAR_ITEMS,
   onSaveExamRadarItems,
 }) => {
+  const owner=isLiveAdmin&&userEmail===BOOTSTRAPPED_ADMIN_EMAIL;
   const [activeSection, setActiveSection] =
     React.useState<AdminSection>('dashboard');
   const [appearanceServiceId, setAppearanceServiceId] = React.useState<string>(
@@ -1445,6 +1449,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       count: customerSummaries.length,
       icon: <Users className="w-4 h-4 shrink-0" />,
     },
+    ...(owner?[{
+      id:'business' as const,labelEn:'Billing & Khata',labelHi:'बिल और खाता',count:0,
+      icon:<CreditCard className="w-4 h-4 shrink-0"/>
+    }]:[]),
     {
       id: 'payments',
       labelEn: 'Payments',
@@ -3290,6 +3298,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           <div className="text-xs font-bold text-[#101014]">
                             Order files and final delivery
                           </div>
+                          {owner&&<OrderBill key={selectedOrder.id} order={selectedOrder} en={lang==='en'}/>}
                           {isLiveAdmin&&<CloseFiles key={selectedOrder.id} order={selectedOrder} history={orderHistory[selectedOrder.orderNumber]}/>}
 
                           <p className="doc-policy">
@@ -3860,6 +3869,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           {/* ================================================================= */}
           {/* SECTION 5: PAYMENTS & MANUAL UPI VERIFICATION LEDGER              */}
           {/* ================================================================= */}
+          {activeSection==='business'&&owner&&<BusinessDesk en={lang==='en'} orders={orders} settings={settings}/>}
           {activeSection === 'payments' && (
             <div className="bg-[#FFFDF9] border border-[#101014] p-5 sm:p-6 space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#DCD4C6]">

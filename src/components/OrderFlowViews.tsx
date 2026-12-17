@@ -1,3 +1,5 @@
+import {CheckoutOffer} from './Rewards';
+import type {Offer} from '../utils/business';
 import {OrderBill} from './OrderBill';
 import {ServicePolicy} from './ServicePolicy';
 import {ReuseFile} from './DocumentPermission';
@@ -82,6 +84,7 @@ interface OrderFlowViewsProps {
     customerLocation: string;
     formResponsesSummary: string;
     customerNotes: string;
+    offer?:Offer;
     uploads: PendingUploadItem[];
     consent?:boolean;
     voiceNoteDataUrl?: string;
@@ -106,6 +109,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
   onNavigate,
   onTrackSpecificOrder,
 }) => {
+  const [checkingOffer,setCheckingOffer]=React.useState(false);
+  const [offer,setOffer]=React.useState<Offer>();
   const [step, setStep] = React.useState<'details' | 'review'>('details');
   const [customerName, setCustomerName] = React.useState(
     userProfile?.displayName || ''
@@ -363,7 +368,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
   // MODE: ORDER CONFIRMATION CERTIFICATE
   // ============================================================================
   if (mode === 'order-confirmation' && confirmedOrder) {
-    const confirmUpiUri = settings.isUpiConfigured && confirmedOrder.paymentMode !== 'Pay at Shop Counter' ? buildDynamicUpiUri({
+    const confirmUpiUri = settings.isUpiConfigured && confirmedOrder.status!=='Cancelled' && confirmedOrder.paymentStatus==='Unpaid' && confirmedOrder.paymentMode !== 'Pay at Shop Counter' ? buildDynamicUpiUri({
       upiId: settings.upiId,
       payeeName: settings.payeeName,
       amountInr: confirmedOrder.priceInr,
@@ -829,6 +834,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
           2400
         ),
         customerNotes: sanitizeString(customerNotes, 950),
+        offer,
         uploads: allFlattenedUploads,
         consent:consent&&allFlattenedUploads.some(f=>f.documentTypeId!=='doc-additional-supporting'),
         voiceNoteDataUrl: voiceNoteDataUrl || undefined,
@@ -1817,12 +1823,13 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
               <p>{en?'Staff use files through application completion. Removal afterwards is manual.':'आवेदन पूरा होने तक कर्मचारी फ़ाइलें इस्तेमाल करेंगे। इसके बाद इन्हें कर्मचारी हटाते हैं।'}</p>
               <label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> {en?'Optional — Keep my supporting documents for future orders until I withdraw permission in order tracking.':'वैकल्पिक — ट्रैकिंग में अनुमति वापस लेने तक मेरे सहायक दस्तावेज़ आगे के ऑर्डर के लिए रखें।'}</label>
             </div>}
+            {canSubmitOnline&&<CheckoutOffer key={userProfile?.uid} en={en} price={service.priceInr} first={!orders.some(o=>o.customerId===userProfile?.uid)} onChange={setOffer} onPending={setCheckingOffer} disabled={isSubmitting}/>}
             <div data-testid="upi-payment-summary-card" className="rounded-2xl border border-[#272732] bg-[#101014] p-5 text-white sm:p-7">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
                 <h3 className="font-display text-xl font-extrabold">
                   {lang === 'en' ? 'Centre fee' : 'केंद्र शुल्क'}
                 </h3>
-                <span className="font-mono-tabular text-2xl font-extrabold">₹{service.priceInr}</span>
+                <span className="font-mono-tabular text-2xl font-extrabold">₹{service.priceInr-(offer?.off||0)}</span>
               </div>
               <p className="mt-2 text-sm text-[#D8D3C8]">
                 {lang === 'en'
@@ -1871,7 +1878,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
               <button
                 type="button"
                 data-testid="confirm-place-order-btn"
-                disabled={isSubmitting}
+                disabled={isSubmitting||checkingOffer}
                 onClick={handleConfirmSubmit}
                 className="min-h-[48px] px-7 py-3.5 bg-[#B43617] hover:bg-[#982D11] disabled:opacity-60 text-white font-bold text-sm transition-colors flex items-center justify-center gap-2"
               >

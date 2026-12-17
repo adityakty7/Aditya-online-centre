@@ -1,28 +1,369 @@
 import React from 'react';
-import {createPortal} from 'react-dom';
-import type {ServiceOrder} from '../types';
-import {BUSINESS_INFO} from '../config/businessInfo';
+import { createPortal } from 'react-dom';
+import type { ServiceOrder, CenterSettings } from '../types';
+import { BUSINESS_INFO as centre } from '../config/businessInfo';
+import { buildDynamicUpiUri, generateQrMatrix } from '../utils/rules';
+import { business, date, money, onlineBill, download, type Bill } from '../utils/business';
 
-export function OrderBill({order,en}:{order:ServiceOrder;en:boolean}){
-  const paid=order.paymentStatus==='Verified';
-  const title=paid?(en?'Payment receipt':'भुगतान रसीद'):(en?'Order bill':'ऑर्डर बिल');
-  return <>
-    <button type="button" className="paper-btn" onClick={()=>window.print()}>
-      {en?'Print or save PDF':'प्रिंट या PDF सेव करें'} · {title}
-    </button>
-    {createPortal(<article className="print-order">
-      <h1>{BUSINESS_INFO.businessName}</h1>
-      <p>{en?BUSINESS_INFO.addressEn:BUSINESS_INFO.addressHi}</p>
-      <p>{BUSINESS_INFO.phone}</p>
-      <hr/>
-      <h2>{title} · {order.orderNumber}</h2>
-      <p>{en?'Order date':'ऑर्डर की तारीख'} · {new Date(order.createdAt).toLocaleDateString(en?'en-IN':'hi-IN',{timeZone:'Asia/Kolkata'})}</p>
-      <p>{order.customerName}</p>
-      <p>{en?order.serviceTitleEn:order.serviceTitleHi}</p>
-      <h2>{en?'Centre fee':'केंद्र शुल्क'} · ₹{order.priceInr}</h2>
-      <p>{order.paymentMode} · {order.paymentStatus} · {order.status}</p>
-      <p>{paid?(en?'The centre verified this payment.':'केंद्र ने भुगतान की पुष्टि की है.'):(en?'Payment has not been verified. This bill is not proof of payment.':'भुगतान की पुष्टि नहीं हुई। यह बिल भुगतान का प्रमाण नहीं है।')}</p>
-      <p>{en?'Government or third-party charges are separate.':'सरकारी या अन्य प्रदाता का शुल्क अलग है।'}</p>
-    </article>,document.body)}
-  </>;
+const verifyLink = (b: Bill) => (b.token ? location.origin + '/#bill=' + b.token : '');
+function title(b: Bill, en: boolean) {
+  if (b.voided) return en ? 'Cancelled' : 'रद्द';
+  return b.paid === b.total && b.total > 0
+    ? en
+      ? 'Payment receipt'
+      : 'भुगतान रसीद'
+    : en
+      ? 'Service invoice'
+      : 'सेवा बिल';
+}
+async function receipt(b: Bill, en: boolean, width: string, upi: string) {
+  const thermal = width !== 'A4';
+  const size = width === '58' ? 380 : thermal ? 510 : 800;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d')!;
+  const pad = thermal ? 16 : 44,
+    edge = size - pad;
+  const font = '"Plus Jakarta Sans","Noto Sans Devanagari",sans-serif';
+  await Promise.all([
+    document.fonts.load('700 20px ' + font, 'भुगतान Receipt'),
+    document.fonts.load('400 17px ' + font, 'सेंटर Order'),
+  ]);
+  function paint() {
+    let y = pad + 16;
+    const line = (left: string, right = '', bold = false, max = thermal ? 18 : 21) => {
+      ctx.font = (bold ? '700 ' : '400 ') + (bold ? max : thermal ? 16 : 17) + 'px ' + font;
+      ctx.fillStyle = '#101014';
+      ctx.textAlign = 'right';
+      ctx.fillText(right, edge, y);
+      const space = edge - pad - ctx.measureText(right).width - 12;
+      ctx.textAlign = 'left';
+      let str = '';
+      const words =
+        typeof Intl.Segmenter === 'function'
+          ? [...new Intl.Segmenter(en ? 'en' : 'hi').segment(left)].map((x) => x.segment)
+          : Array.from(left);
+      for (const char of words) {
+        if (ctx.measureText(str + char).width > space && str) {
+          ctx.fillText(str, pad, y);
+          y += 26;
+          str = '';
+        }
+        str += char;
+      }
+      ctx.fillText(str, pad, y);
+      y += bold ? 32 : 26;
+    };
+    const rule = () => {
+      ctx.fillStyle = '#b1b1b1';
+      ctx.fillRect(pad, y - 10, edge - pad, 1);
+      y += 17;
+    };
+    ctx.fillStyle = thermal ? '#101014' : '#ef4925';
+    ctx.fillRect(pad, 8, edge - pad, 6);
+    line(en ? centre.businessName : centre.businessNameHi, '', true, thermal ? 22 : 30);
+    line(en ? centre.addressEn : centre.addressHi);
+    line(centre.phone);
+    rule();
+    line(title(b, en), date(b.created), true);
+    line(b.id);
+    line(b.customer, b.phone ? '•••• ' + b.phone.slice(-4) : '');
+    rule();
+    for (const i of b.items) {
+      line((i.government ? (en ? 'Govt. · ' : 'सरकारी · ') : '') + i.name, money(i.rate * i.qty));
+      if (i.qty !== 1) line(i.qty + ' × ' + money(i.rate));
+    }
+    if (b.discount)
+      line(
+        b.kind === 'use'
+          ? en
+            ? 'Wallet credit'
+            : 'वॉलेट क्रेडिट'
+          : b.kind === 'invite'
+            ? en
+              ? 'Referral discount'
+              : 'रेफ़रल छूट'
+            : en
+              ? 'Discount'
+              : 'छूट',
+        '−' + money(b.discount),
+      );
+    rule();
+    line(en ? 'Total' : 'कुल', money(b.total), true);
+    if (!b.voided) {
+      for (const p of b.payments)
+        line(b.online ? (en ? 'Verified' : 'सत्यापित') : date(p.at) + ' · ' + p.method, money(p.amount));
+      line(en ? 'Balance due' : 'बकाया', money(b.total - b.paid), true);
+      if (!b.paid && b.total) line(en ? 'Payment not verified.' : 'भुगतान की पुष्टि बाकी है।');
+    } else line(en ? 'Void · do not pay' : 'रद्द · भुगतान न करें');
+    if (b.online)
+      line(en ? 'Government and third-party charges are separate.' : 'सरकारी व अन्य शुल्क अलग हैं।');
+    const codes = [
+      { url: verifyLink(b), caption: en ? 'Check invoice' : 'बिल जाँचें' },
+      { url: upi, caption: en ? 'Pay by UPI' : 'UPI भुगतान' },
+    ].filter((c) => c.url);
+    if (codes.length) {
+      y += 8;
+      codes.forEach(({ url, caption }, i) => {
+        const matrix = generateQrMatrix(url),
+          unit = Math.floor(((thermal ? 158 : 190) / (matrix.length + 8)) * 2) / 2;
+        const x = pad + ((edge - pad) * (i + 0.5)) / codes.length;
+        ctx.fillStyle = '#000';
+        matrix.forEach((row, r) =>
+          row.forEach((v, c) => {
+            if (v)
+              ctx.fillRect(
+                Math.round(x - (matrix.length * unit) / 2) + c * unit,
+                y + r * unit,
+                unit,
+                unit,
+              );
+          }),
+        );
+        ctx.font = '700 16px ' + font;
+        ctx.textAlign = 'center';
+        ctx.fillText(caption, x, y + (thermal ? 168 : 200));
+      });
+      y += thermal ? 198 : 235;
+    }
+    return Math.ceil(y + pad);
+  }
+  const height = paint();
+  canvas.width = size * 2;
+  canvas.height = height * 2;
+  ctx.scale(2, 2);
+  ctx.fillStyle = 'white';
+  ctx.fillRect(0, 0, size, height);
+  paint();
+  return canvas;
+}
+
+export function BillActions({
+  bill: b,
+  en,
+  settings,
+}: {
+  bill: Bill;
+  en: boolean;
+  settings?: CenterSettings;
+}) {
+  const [width, choose] = React.useState('A4');
+  const [image, set] = React.useState<HTMLCanvasElement>();
+  const [error, warn] = React.useState('');
+  const [printing, print] = React.useState(false);
+  const due = b.total - b.paid;
+  const upi =
+    !b.voided && due > 0 && settings?.isUpiConfigured
+      ? buildDynamicUpiUri({
+          upiId: settings.upiId,
+          payeeName: settings.payeeName,
+          amountInr: due,
+          orderNumber: b.id,
+        })
+      : '';
+  const signature = JSON.stringify([b, en, width, upi]);
+  React.useEffect(() => {
+    let ignore = false;
+    set(undefined);
+    receipt(b, en, width, upi)
+      .then((c) => {
+        if (!ignore) set(c);
+      })
+      .catch(() => warn('Check invoice and retry.'));
+    return () => {
+      ignore = true;
+    };
+  }, [signature]);
+  React.useEffect(() => {
+    if (!printing) return;
+    const reset = () => print(false);
+    window.addEventListener('afterprint', reset);
+    const timer = setTimeout(() => window.print(), 150);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('afterprint', reset);
+    };
+  }, [printing]);
+  const name = b.id + '.pdf';
+  const text = encodeURIComponent(
+    centre.businessName +
+      ' · ' +
+      title(b, en) +
+      ' ' +
+      b.id +
+      ' · ' +
+      money(b.total) +
+      ' ' +
+      verifyLink(b),
+  );
+  async function save(share: boolean) {
+    if (!image) return;
+    try {
+      const { PDFDocument } = await import('pdf-lib');
+      const pdf = await PDFDocument.create();
+      const png = await pdf.embedPng(image.toDataURL());
+      const w = width === 'A4' ? 595.28 : (Number(width) * 72) / 25.4;
+      const h = width === 'A4' ? 841.89 : (w * png.height) / png.width;
+      const scale = Math.min(w / png.width, h / png.height);
+      pdf
+        .addPage([w, h])
+        .drawImage(png, {
+          x: (w - png.width * scale) / 2,
+          y: h - png.height * scale,
+          width: png.width * scale,
+          height: png.height * scale,
+        });
+      const file = new File([new Uint8Array(await pdf.save())], name, { type: 'application/pdf' });
+      if (share && navigator.canShare?.({ files: [file] }))
+        await navigator.share({ files: [file], title: name });
+      else {
+        download(file, name);
+        if (share)
+          warn(
+            en
+              ? 'PDF saved. Attach it in WhatsApp or email.'
+              : 'PDF सेव हुई। WhatsApp या ईमेल में भेजें।',
+          );
+      }
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') warn('Use Print / Save as PDF');
+    }
+  }
+  const src = React.useMemo(() => image?.toDataURL(), [image]);
+  return (
+    <div className="biz invoice">
+      <div className="biz-row">
+        <h3>
+          {title(b, en)} · {money(b.total)}
+        </h3>
+        <select aria-label="Print size" value={width} onChange={(e) => choose(e.target.value)}>
+          <option>A4</option>
+          <option value="80">80 mm</option>
+          <option value="58">58 mm</option>
+        </select>
+      </div>
+      <div className="biz-actions">
+        <button type="button" className="primary" disabled={!image} onClick={() => save(false)}>
+          ↓ {en ? 'Download PDF' : 'PDF डाउनलोड'}
+        </button>
+        <button type="button" disabled={!image} onClick={() => print(true)}>
+          {en ? 'Print' : 'प्रिंट'}
+        </button>
+        <button type="button" disabled={!image} onClick={() => save(true)}>
+          {en ? 'Share PDF' : 'PDF शेयर'}
+        </button>
+        <a href={'https://wa.me/?text=' + text} target="_blank" rel="noreferrer">
+          WhatsApp ↗
+        </a>
+        <a href={'mailto:?subject=' + encodeURIComponent(b.id) + '&body=' + text}>Email</a>
+        {upi && <a href={upi}>UPI · {money(due)}</a>}
+      </div>
+      {error && <p role="status">{error}</p>}
+      {src && (
+        <details open={!b.online}>
+          <summary>{en ? 'Preview invoice' : 'बिल देखें'}</summary>
+          <img className="biz-preview" alt={title(b, en) + ' ' + b.id} src={src} />
+        </details>
+      )}
+      {printing &&
+        src &&
+        createPortal(
+          <div className="print-order" style={{ padding: 0 }}>
+            <style>{'@page{margin:0;' + (width === 'A4' ? 'size:A4' : '') + '}'}</style>
+            <img
+              src={src}
+              alt={b.id}
+              style={{
+                width: width === 'A4' ? '210mm' : width + 'mm',
+                maxWidth: '100%',
+                maxHeight: width === 'A4' ? '296mm' : 'none',
+                objectFit: 'contain',
+                objectPosition: 'top',
+              }}
+            />
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+}
+
+export function OrderBill({ order, en }: { order: ServiceOrder; en: boolean }) {
+  const [details, set] = React.useState<Parameters<typeof onlineBill>[2] & { id: string }>();
+  const [error, warn] = React.useState('');
+  const [n, retry] = React.useReducer((v) => v + 1, 0);
+  React.useEffect(() => {
+    let stop = false;
+    set(undefined);
+    warn('');
+    business<NonNullable<typeof details>>('invoice', { id: order.id })
+      .then((data) => {
+        if (!stop) set({ ...data, id: order.id });
+      })
+      .catch(() => {
+        if (!stop)
+          warn(
+            en
+              ? 'Verification QR unavailable. Showing the recorded order total.'
+              : 'QR उपलब्ध नहीं है। ऑर्डर का दर्ज कुल शुल्क दिखाया गया है।',
+          );
+      });
+    return () => {
+      stop = true;
+    };
+  }, [order.id, order.status, order.paymentStatus, order.priceInr, n, en]);
+  return (
+    <section className="biz panel">
+      {error && (
+        <p>
+          {error}{' '}
+          <button type="button" onClick={retry}>
+            Retry
+          </button>
+        </p>
+      )}
+      {!error && details?.id !== order.id ? (
+        <p>{en ? 'Preparing invoice…' : 'बिल तैयार हो रहा है…'}</p>
+      ) : (
+        <BillActions
+          key={order.id}
+          bill={onlineBill(order, en, details?.id === order.id ? details : undefined)}
+          en={en}
+        />
+      )}
+    </section>
+  );
+}
+
+export function VerifyInvoice({ token }: { token: string }) {
+  const [result, set] = React.useState<{
+    id: string;
+    total: number;
+    paid: number;
+    date: string;
+    voided: boolean;
+  }>();
+  const [failed, fail] = React.useState(false);
+  React.useEffect(() => {
+    business<NonNullable<typeof result>>('verify', { token })
+      .then(set)
+      .catch(() => fail(true));
+  }, [token]);
+  return (
+    <main className="biz panel verify-bill">
+      <h1>Aditya Online Centre</h1>
+      {result ? (
+        <>
+          <h2>{result.voided ? 'Cancelled · रद्द' : 'Invoice found · बिल मिला'}</h2>
+          <p>
+            {result.id} · {result.date}
+          </p>
+          <h3>Total · कुल {money(result.total)}</h3>
+          {!result.voided && <p>Verified payments · सत्यापित भुगतान {money(result.paid)}</p>}
+        </>
+      ) : (
+        <p>{failed ? 'Could not verify this invoice. सेंटर से संपर्क करें।' : 'Checking invoice…'}</p>
+      )}
+      <a href="/">Home →</a>
+    </main>
+  );
 }

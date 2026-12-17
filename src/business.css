@@ -1,0 +1,206 @@
+.biz {
+  color: #17171d;
+  font:
+    500 14px/1.6 'Plus Jakarta Sans',
+    'Noto Sans Devanagari',
+    sans-serif;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+  letter-spacing: normal;
+}
+.biz.panel,
+.biz .panel {
+  background: #fffefa;
+  padding: clamp(14px, 3vw, 28px);
+  border-radius: 18px;
+  border: 1px solid #d7d4cb;
+  margin: 14px 0;
+  box-shadow: 0 4px 16px #19192206;
+}
+.biz h1,
+.biz h2,
+.biz h3 {
+  font-size: clamp(21px, 2vw, 28px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.3;
+  margin: 10px 0;
+  color: #19191e;
+}
+.biz h3 {
+  font-size: 18px;
+}
+.biz p,
+.biz details,
+.biz form {
+  margin: 10px 0;
+}
+.biz summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.biz-actions,
+.biz-row {
+  display: flex;
+  gap: 8px;
+  align-items: end;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.biz-row {
+  align-items: center;
+  justify-content: space-between;
+}
+.biz :is(button, a, select, input:not([type='checkbox'])) {
+  font: inherit;
+  font-weight: 700;
+  border-radius: 10px;
+  color: #1a1a22;
+  background: white;
+  border: 1px solid #c8c5bf;
+  min-height: 44px;
+  padding: 10px 14px;
+  cursor: pointer;
+  max-width: 100%;
+  min-width: 0;
+}
+.biz :is(button, a):hover {
+  background: #fde8dc;
+  border-color: #ff5c35;
+}
+.biz button.primary {
+  background: #19191f;
+  color: white;
+  border-color: #19191f;
+}
+.biz button.primary:hover {
+  background: #ad3012;
+}
+.biz button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.biz label {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  font-weight: 700;
+  font-size: 13px;
+}
+.biz input:not([type='checkbox']),
+.biz select {
+  display: block;
+  width: 100%;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: text;
+  margin-top: 4px;
+  -webkit-text-security: none;
+}
+.biz select {
+  width: auto;
+  cursor: pointer;
+}
+.biz input[type='checkbox'] {
+  vertical-align: middle;
+  accent-color: #c14019;
+  width: 18px;
+  height: 18px;
+}
+.biz-actions label {
+  flex: 1 1 130px;
+}
+.biz-grid,
+.biz-stats,
+.biz-item {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 12px;
+  align-items: center;
+  margin: 16px 0;
+}
+.biz-item {
+  grid-template-columns: 2fr 0.7fr 1fr 1fr auto;
+  align-items: end;
+  border-block: 1px dashed #ccc;
+  padding: 12px 0;
+}
+.biz-stats > div {
+  background: #19191e;
+  color: #f9f5ef;
+  padding: 18px;
+  border-radius: 14px;
+  font-size: 13px;
+  min-height: 105px;
+}
+.biz-stats strong {
+  display: block;
+  font-size: 21px;
+  color: #ffb96f;
+  margin-top: 6px;
+}
+.biz button.bill-row {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  padding: 14px;
+  background: white;
+}
+.biz button.bill-row:hover {
+  border-color: #ee562e;
+  background: #fff9f0;
+}
+.biz small {
+  display: block;
+  font-weight: 500;
+  font-size: 12px;
+  color: #585860;
+}
+.biz [role='alert'] {
+  padding: 12px;
+  border-radius: 8px;
+  color: #951c10;
+  background: #fff1e5;
+}
+.biz-preview {
+  width: min(100%, 480px);
+  margin: 14px auto;
+  border: 1px solid #ddd;
+}
+.biz.verify-bill {
+  max-width: 520px;
+  margin: 10vh auto;
+}
+.biz :focus-visible {
+  outline: 3px solid #dc5017;
+  outline-offset: 2px;
+}
+@media (max-width: 750px) {
+  .biz-item {
+    grid-template-columns: 1fr 1fr;
+  }
+  .biz-item label:first-child {
+    grid-column: 1/-1;
+  }
+  .biz-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .biz-stats > div {
+    padding: 12px;
+  }
+  .biz button,
+  .biz a {
+    padding: 10px;
+    font-size: 13px;
+  }
+  .biz .panel {
+    padding: 12px;
+  }
+  .biz .biz-row {
+    gap: 6px;
+  }
+  .biz .biz-grid {
+    gap: 8px;
+  }
+}

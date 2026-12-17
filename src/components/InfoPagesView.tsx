@@ -164,6 +164,14 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
             </div>
             <div className="grid gap-4 py-6 sm:grid-cols-12">
               <h2 className="font-mono-tabular text-xs font-bold uppercase text-[#C83713] sm:col-span-3">
+                {lang === 'en' ? 'Invoices and referrals' : 'बिल और रेफ़रल'}
+              </h2>
+              <p className="text-[#101014] sm:col-span-9">{lang === 'en'
+                ? 'We keep billing and payment records for accounts. Anyone with a bill verification link can check the bill number, date, total, paid amount and cancellation status. Share it carefully. Referral codes stay in this browser tab for checkout. We use account and phone identifiers to prevent duplicate rewards. The inviter sees reward activity without your name, phone or documents.'
+                : 'खाते के लिए बिल और भुगतान का रिकॉर्ड रखा जाता है। बिल जाँच लिंक वाला कोई भी व्यक्ति बिल नंबर, तारीख, कुल राशि, जमा राशि और बिल रद्द होने की स्थिति देख सकता है। लिंक सावधानी से साझा करें। रेफ़रल कोड इस टैब में रहता है। दोहरे रिवॉर्ड रोकने के लिए खाते और फ़ोन की पहचान का इस्तेमाल होता है। बुलाने वाले को रिवॉर्ड दिखता है, आपका नाम, फ़ोन या दस्तावेज़ नहीं।'}</p>
+            </div>
+            <div className="grid gap-4 py-6 sm:grid-cols-12">
+              <h2 className="font-mono-tabular text-xs font-bold uppercase text-[#C83713] sm:col-span-3">
                 {lang === 'en' ? 'File retention and deletion' : 'फ़ाइलें रखना और हटाना'}
               </h2>
               <div className="space-y-3 text-[#101014] sm:col-span-9">
@@ -253,6 +261,9 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
             </div>
           </div>
 
+          <p className="my-5">{lang === 'en'
+            ? 'Referral codes apply to the first order only. See My account for the current minimum and reward. Credits are earned after verified payment and completion, last 90 days, and cover up to 20% of a centre fee. No cash value. Cancellation reverses the associated reward. Credits already used may be offset against later earnings. Government fees are excluded.'
+            : 'रेफ़रल कोड सिर्फ पहले ऑर्डर पर लागू है। मौजूदा न्यूनतम शुल्क और रिवॉर्ड मेरा खाता में देखें। भुगतान सत्यापन और काम पूरा होने पर मिले क्रेडिट 90 दिन के लिए मान्य हैं। केंद्र शुल्क के 20% तक इनका उपयोग कर सकते हैं। नकद निकासी नहीं है। ऑर्डर रद्द होने पर रिवॉर्ड वापस लिया जाएगा। पहले इस्तेमाल हो चुके क्रेडिट का समायोजन अगले रिवॉर्ड से हो सकता है। सरकारी शुल्क पर छूट नहीं है।'}</p>
           <ServicePolicy en={lang==="en"}/>
 
           {/* Web Hosting Information */}

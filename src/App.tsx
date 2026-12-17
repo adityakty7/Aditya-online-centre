@@ -1,3 +1,4 @@
+import {business,referralCode,type Offer} from './utils/business';
 import { allowReuse, needsVerification } from './utils/orderOptions';
 import {readRoute,routeUrl,pageMeta} from './utils/routes';
 import { useLighting } from './components/StudioLooks';
@@ -113,6 +114,7 @@ function formatTimestampField(val: unknown): string {
 }
 
 export default function App() {
+  React.useState(referralCode);
   const motion = useSiteMotion();
   const lighting = useLighting();
   const [lang, setLang] = React.useState<Language>(() => {
@@ -872,6 +874,7 @@ export default function App() {
     customerLocation: string;
     formResponsesSummary: string;
     customerNotes: string;
+    offer?:Offer;
     uploads: PendingUploadItem[];
     consent?:boolean;
     voiceNoteDataUrl?: string;
@@ -995,6 +998,21 @@ export default function App() {
       await batch.commit();
       if (auth.currentUser?.uid !== customer.uid) return;
 
+      if (payload.offer) {
+        try {
+          const {net}=await business<{net:number}>('apply',{...payload.offer,id:orderNumber});
+          orderFields.priceInr=net;
+          try { sessionStorage.removeItem('invite'); } catch {}
+        } catch (error) {
+          // The order exists. Never resubmit it or display a stale payment QR.
+          if(auth.currentUser?.uid!==customer.uid)return;
+          setSelectedOrderNumber(orderNumber);
+          setCurrentView('track-order');
+          window.alert((lang==='en'?'Order received. Check your discount and final fee in Track order before paying. Do not reorder. ':'ऑर्डर मिल गया। दोबारा ऑर्डर न करें। भुगतान से पहले ट्रैक ऑर्डर में छूट और शुल्क जाँचें। ')+orderNumber+' · '+(error instanceof Error?error.message:''));
+          return;
+        }
+      }
+      if(auth.currentUser?.uid!==customer.uid)return;
       const createdOrder: ServiceOrder = {
         id: orderNumber,
         ...orderFields,
@@ -1770,7 +1788,7 @@ export default function App() {
             service={selectedService}
             documentLibrary={documentLibrary}
             userProfile={userProfile}
-            confirmedOrder={confirmedOrder}
+            confirmedOrder={orders.find(o=>o.id===confirmedOrder?.id)??confirmedOrder}
             isSubmitting={isSubmittingOrder}
             canSubmitOnline={Boolean(fbUser?.emailVerified)}
             settings={settings}
