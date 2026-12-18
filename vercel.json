@@ -6,8 +6,10 @@
     "api/close-files.js": { "includeFiles": "{api/_firebase.js,api/_retention.js,firebase-applet-config.json}" },
     "api/business.js": { "includeFiles": "{api/_firebase.js,api/_business.js,api/_backups.js,firebase-applet-config.json}" }
   },
+  "redirects": [
+    { "source": "/", "has": [{ "type": "query", "key": "view", "value": "(admin|track-order|dashboard|order-form|order-confirmation)" }], "destination": "/app-shell", "permanent": false }
+  ],
   "rewrites": [
-    { "source": "/", "has": [{ "type": "query", "key": "view", "value": "(admin|track-order|dashboard|order-form|order-confirmation)" }], "destination": "/app-shell" },
     { "source": "/downloads/paper-studio", "destination": "/app-shell" }
   ],
   "headers": [

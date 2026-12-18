@@ -118,7 +118,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
   const motion = useSiteMotion();
   const lighting = useLighting();
   const [lang, setLang] = React.useState<Language>(() => {
-    if (path || entry.lang==='hi' || (typeof location !== 'undefined' && location.pathname!=='/')) return entry.lang;
+    if (path || entry.lang==='hi' || (typeof location !== 'undefined' && location.pathname!=='/' && location.pathname!=='/app-shell')) return entry.lang;
     try {
       if (typeof window !== 'undefined') {
         const saved = window.localStorage.getItem('aoc_lang');
