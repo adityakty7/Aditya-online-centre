@@ -104,11 +104,7 @@ export function Navbar({
     <header className="paper-header">
       <div className="paper-wrap paper-header-row">
         <button className="paper-wordmark" data-testid="navbar-brand-home-btn" onClick={() => go('home')}>
-          {currentView==='home' ? (
-            <svg className="aoc-emblem" width="42" height="42" viewBox="0 0 42 42" aria-hidden="true">
-              <path fill="currentColor" fillRule="evenodd" d="M6 35 16.5 7H25.5L36 35H28.4L26.4 29H15.6L13.6 35Z M17.5 23H24.5L21 12.5Z"/>
-            </svg>
-          ) : <img src={BRAND_IDENTITY.logoUrl} width="42" height="42" alt="" />}
+          <img className="aoc-emblem" src={BRAND_IDENTITY.logoUrl} width="42" height="42" alt="" />
           <span>{en ? 'Aditya Online Centre' : BRAND_IDENTITY.displayNameHi}</span>
         </button>
         <nav className="paper-primary" aria-label={en ? 'Main navigation' : 'मुख्य मेन्यू'}>{navigation}</nav>
