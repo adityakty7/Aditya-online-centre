@@ -24,12 +24,6 @@ html:has(dialog[open]), body:has(dialog[open]) { overflow:hidden; }
  .menu-secondary { grid-template-columns:1fr 1fr; gap:0 1rem; }
  .studio-menu .menu-secondary button { font-size:.9rem; }
 }
-[data-effects=on] .folder-scene { perspective:900px; touch-action:pan-y pinch-zoom; }
-.fold-intro { position:fixed; inset:0; z-index:80; pointer-events:none; }
-.fold-intro { display:grid; place-items:center; background:#fffaf3; perspective:800px; }
-.fold-intro div { background:white; border-radius:15%; width:7rem; height:7rem; padding:1rem; box-shadow:0 18px 38px #53361622; position:relative; }
-.fold-intro div::before { content:''; position:absolute; inset:0; background:#ff6a31; border-radius:inherit; transform-origin:top left; }
-.fold-intro img { width:100%; height:100%; object-fit:contain; }
 .view-progress {
   position:fixed; inset:0 0 auto; height:3px; z-index:36; pointer-events:none;
   background:#ea5626; transform-origin:left; opacity:0;
@@ -37,9 +31,6 @@ html:has(dialog[open]), body:has(dialog[open]) { overflow:hidden; }
 @media(prefers-reduced-motion:no-preference) {
  [data-effects=on] {
    & .view-progress { animation:view-progress .36s ease-out; }
-   & .fold-intro { animation:uncover .24s .55s ease both; }
-   & .fold-intro div { animation:fold-logo .55s cubic-bezier(.22,.8,.3,1.1) both; }
-   & .fold-intro div::before { animation:fold-paper .45s .06s ease both; }
    & .studio-menu[open] { animation:menu-in .38s ease-out; }
    & .studio-menu[open] .paper-menu-main :is(button,a) { animation:menu-link .38s .09s ease-out both; transition:padding .3s; }
    & .studio-menu[open] .paper-menu-main :is(button,a):nth-child(n+3) { animation-delay:.15s; }
@@ -47,11 +38,6 @@ html:has(dialog[open]), body:has(dialog[open]) { overflow:hidden; }
    & .studio-menu .paper-menu-main :is(button,a):hover { padding-left:.28em; }
    & :is(.desk-search button,.paper-btn.primary,.paper-account,.footer-top) { transition:translate .18s ease-out,scale .18s ease-out,background-color .2s; }
    & :is(button,.paper-btn):active { scale:.96; }
-   & .folder-scene .folder-art { transform:rotateX(calc(var(--tilt-y,0)*-10deg)) rotateY(calc(var(--tilt-x,0)*12deg)); transition:transform .22s ease-out; }
-   & .folder-scene .file-leaf { translate:calc(var(--tilt-x,0)*var(--depth)) calc(var(--tilt-y,0)*var(--depth)); transition:translate .2s,transform .55s ease; }
-   & .leaf-left { --depth:-14px; }
-   & .leaf-mid { --depth:10px; }
-   & .leaf-right { --depth:23px; }
    & .reveal-word { display:inline-block; animation:menu-link .52s ease-out both; }
    & .paper-home { transition:background-color .75s ease; }
  }
@@ -65,9 +51,6 @@ html:has(dialog[open]), body:has(dialog[open]) { overflow:hidden; }
   70% { transform:scaleX(1); opacity:1; }
   to { transform:scaleX(1); opacity:0; }
 }
-@keyframes fold-logo { from { transform:rotateY(-70deg) rotateZ(-20deg) scale(.66); } }
-@keyframes fold-paper { from { clip-path:polygon(0 0,200% 0,0 200%); } to { clip-path:polygon(0 0,0 0,0 0); } }
-@keyframes uncover { to { opacity:0; } }
 @keyframes menu-in { from { clip-path:inset(0 0 100%); } to { clip-path:inset(0); } }
 @keyframes menu-link { from { opacity:.96; transform:translateY(.45em); } to { opacity:1; transform:none; } }
 

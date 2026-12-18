@@ -1,16 +1,14 @@
 import { FinderButton } from './SmartFinder';
 import { conversational } from '../utils/serviceFinder';
-import { PaperPal } from './StudioLooks';
+import { CinematicMark } from './CinematicMark';
 import { DigitalDesk, DocumentJourney, useSectionColour } from './StudioScenes';
-import { Words } from './Motion';
 import React from 'react';
 import { CertificateSample, PopularServices, SampleFan, type StudioSample } from './StudioCarousels';
 import { DocumentSample } from './DocumentSample';
-import { ArrowRight, Search, MapPin, X, PackageSearch, ArrowUpRight } from 'lucide-react';
+import { ArrowRight, Search, MapPin, X, PackageSearch, ArrowUpRight, UserRound, Layers, Box } from 'lucide-react';
 import { normalizeServiceId } from '../utils/rules';
 import { Explore, NoticeBoard, UpdateStrip, useNoticeBoard } from './HomeDiscovery';
 import { CentreStory, CompareWork, Development, VisitCentre } from './HomeStudio';
-import { FolderArt } from './FolderArt';
 import { FreeTools } from './HomeTools';
 import { HomeGuides } from './HomeGuides';
 import type { AppView, DigitalService, Language, ExamRadarItem } from '../types';
@@ -22,6 +20,7 @@ export const formCategories = [
   'digital_documents_epfo', 'pension_health_benefits', 'small_business_public_requests',
 ];
 interface Props {
+  openAccount: () => void;
   catalogReady: boolean;
   find: (query:string)=>void;
   lang: Language;
@@ -35,11 +34,16 @@ interface Props {
   tools: React.ReactNode;
   children: React.ReactNode;
 }
-export function PaperStudioHome({ find, catalogReady, lang, services, browse, navigate, inspect, motionOff, radar, start, tools, children }: Props) {
+export function PaperStudioHome({ openAccount, find, catalogReady, lang, services, browse, navigate, inspect, motionOff, radar, start, tools, children }: Props) {
   const en = lang === 'en';
   const searchField = React.useRef<HTMLInputElement>(null);
   const home = React.useRef<HTMLDivElement>(null);
   useSectionColour(home,motionOff);
+  function openDesk() {
+    const desk=home.current?.querySelector<HTMLElement>('.workbench');
+    desk?.focus({preventScroll:true});
+    desk?.scrollIntoView({block:'start',behavior:motionOff?'instant':'smooth'});
+  }
   const notices = useNoticeBoard(radar, en);
   const discovery = { en, browse, services, inspect };
   const [sample, setSample] = React.useState<StudioSample | null>(null);
@@ -48,12 +52,15 @@ export function PaperStudioHome({ find, catalogReady, lang, services, browse, na
   React.useEffect(() => { if (sample) dialog.current?.showModal(); }, [sample]);
   return (
     <div ref={home} className="paper-home" data-motion={motionOff ? 'off' : 'on'}>
-      <section className="paper-hero">
+      <section className="paper-hero cinematic" lang={lang} aria-labelledby="centre-name">
         <div className="paper-wrap paper-hero-grid">
           <div className="paper-hero-copy">
             <p className="paper-location"><MapPin size={16} aria-hidden="true"/>{en ? 'Kateya, Gopalganj · Bihar' : 'कटेया, गोपालगंज · बिहार'}</p>
-            <h1><Words text={en ? 'Digital services,' : 'डिजिटल सेवाएँ,'}/><br/><em><Words text={en ? 'made simple.' : 'अब और आसान।'}/></em></h1>
-            <p className="paper-intro">{en ? 'Get help with PAN applications, Bihar certificates, scholarships and résumés in Kateya, Gopalganj.' : 'कटेया, गोपालगंज में पैन कार्ड, बिहार प्रमाणपत्र, छात्रवृत्ति और रिज़्यूमे के लिए सहायता पाएँ।'}</p>
+            <h1 id="centre-name">{en ? 'Aditya' : 'आदित्य'}{' '}
+              <span>{en ? 'Online Centre' : 'ऑनलाइन सेंटर'}<span aria-hidden="true">.</span></span>
+            </h1>
+            <p className="aoc-tagline">{en ? 'Digital services, made simple.' : 'डिजिटल सेवाएँ, अब और आसान।'}</p>
+            <p className="paper-intro">{en ? 'Get help with PAN applications, Bihar certificates, scholarships and résumés.' : 'पैन कार्ड, बिहार प्रमाणपत्र, छात्रवृत्ति और रिज़्यूमे के लिए सहायता पाएँ।'}</p>
             <form className="desk-search" role="search" onSubmit={event => {
               event.preventDefault();
               const value = new FormData(event.currentTarget).get('service');
@@ -68,24 +75,22 @@ export function PaperStudioHome({ find, catalogReady, lang, services, browse, na
                 placeholder={en ? 'Search Aadhaar, PAN…' : 'पैन, आधार, आय प्रमाणपत्र…'}/>
               <button>{en ? 'Search' : 'खोजें'} <ArrowUpRight size={18}/></button>
             </form>
-            <FinderButton en={en} open={()=>{
-              find(searchField.current?.value || '');
-              if(searchField.current)searchField.current.value='';
-            }}/>
-            <div className="paper-actions">
-              <button className="primary" onClick={() => browse('all')}>{en ? 'Browse services' : 'सेवाएँ देखें'} <ArrowRight size={17}/></button>
-              <button onClick={() => navigate('track-order')}><PackageSearch size={17}/>{en ? 'Track order' : 'ऑर्डर ट्रैक करें'}</button>
+            <div className="aoc-actions">
+              <FinderButton en={en} open={()=>{
+                find(searchField.current?.value || '');
+                if(searchField.current)searchField.current.value='';
+              }}/>
+              <button className="aoc-browse" onClick={() => browse('all')}>{en ? 'Browse services' : 'सेवाएँ देखें'} <ArrowRight size={16}/></button>
             </div>
           </div>
-          <div className="folder-scene">
-            <FolderArt/>
-            <button className="meet-desk" onClick={()=>{
-              const desk=home.current?.querySelector<HTMLElement>('.workbench');
-              desk?.focus({preventScroll:true});
-              desk?.scrollIntoView({block:'start',behavior:motionOff?'instant':'smooth'});
-            }}><PaperPal/>{en?'Visit 3D desk':'3D डेस्क देखें'}<ArrowRight size={16}/></button>
-          </div>
+          <CinematicMark en={en} openDesk={openDesk}/>
         </div>
+        <nav className="aoc-shortcuts" aria-label={en?'Quick access':'त्वरित सेवाएँ'}>
+          <button onClick={openDesk}><Box/>{en?'3D desk':'3D डेस्क'}</button>
+          <button onClick={()=>browse('all')}><Layers/>{en?'Services':'सेवाएँ'}</button>
+          <button onClick={()=>navigate('track-order')}><PackageSearch/>{en?'Track order':'ऑर्डर ट्रैक करें'}</button>
+          <button onClick={openAccount}><UserRound/>{en?'Account':'खाता'}</button>
+        </nav>
       </section>
       <UpdateStrip en={en} notices={notices} motionOff={motionOff}/>
       <div className="paper-wrap">

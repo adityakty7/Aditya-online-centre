@@ -1732,6 +1732,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
           currentView === 'services' ||
           currentView === 'service-detail') && (
           <CatalogViews
+            openAccount={()=>fbUser ? setCurrentView('dashboard') : openAccount()}
             catalogReady={catalogState === 'ready' || !!path}
             motion={motion}
             mode={currentView}

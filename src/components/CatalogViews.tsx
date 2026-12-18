@@ -55,6 +55,7 @@ import {
 } from 'lucide-react';
 
 interface CatalogViewsProps {
+  openAccount: () => void;
   catalogReady: boolean;
   motion: MotionSetting;
   mode: 'home' | 'services' | 'service-detail';
@@ -684,6 +685,7 @@ const InteractiveBundleEstimator: React.FC<{
 };
 
 export const CatalogViews: React.FC<CatalogViewsProps> = ({
+  openAccount,
   catalogReady,
   mode,
   motion,
@@ -1122,7 +1124,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
       ['compare', en ? 'Compare document layouts' : 'दस्तावेज़ के डिज़ाइन की तुलना करें'],
       ['radar', en ? 'Exam & scholarship notices' : 'परीक्षा और छात्रवृत्ति सूचनाएँ'],
     ];
-    return <>{finder}<PaperStudioHome find={setFinderQuery} catalogReady={catalogReady} lang={lang} services={activeServices} browse={browse} navigate={onNavigate} inspect={onInspectService} motionOff={globalDisable3D}
+    return <>{finder}<PaperStudioHome openAccount={openAccount} find={setFinderQuery} catalogReady={catalogReady} lang={lang} services={activeServices} browse={browse} navigate={onNavigate} inspect={onInspectService} motionOff={globalDisable3D}
       start={onStartOrder} radar={examRadarItems} tools={
       <section className="paper-section paper-tools">
         <div className="paper-section-heading"><h2>{en ? 'Tools & help' : 'टूल और सहायता'}</h2><span aria-hidden="true"/></div>

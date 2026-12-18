@@ -219,7 +219,7 @@
 [data-light=night] .paper-home .notice-list article { color:var(--chalk); }
 [data-light=night] .paper-service-meta .paper-price { color:white; }
 @media (prefers-reduced-motion:reduce) {
- .view-progress,.fold-intro { display:none; }
+ .view-progress { display:none; }
 }
 .workbench { scroll-margin-top:6rem; }
 .meet-desk { position:absolute; z-index:2; pointer-events:auto; bottom:9%; left:0; display:flex; align-items:center; min-height:46px; padding:.25rem 1rem .25rem 3.65rem; border-radius:2rem; font-size:.87rem; font-weight:750; background:#fffc; color:#101c35; backdrop-filter:blur(17px); border:1px solid #fff; gap:.5rem; box-shadow:0 6px 24px #35150624; }

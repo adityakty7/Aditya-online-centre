@@ -1,6 +1,5 @@
 import React from 'react';
 import type { AppView } from '../types';
-import { BRAND_IDENTITY } from '../config/businessInfo';
 
 const preference = 'aoc_disable_3d_motion_v1';
 export function useSiteMotion() {
@@ -32,24 +31,24 @@ export function Words({ text }: { text: string }) {
 // Keep pointer updates off React's render path. Native touch scrolling stays enabled.
 function attachPointers() {
   let magnet: HTMLElement | null = null;
-  let folder: HTMLElement | null = null;
+  let artwork: HTMLElement | null = null;
   let frame = 0;
   function reset() {
     magnet?.style.removeProperty('translate');
-    folder?.style.removeProperty('--tilt-x');
-    folder?.style.removeProperty('--tilt-y');
-    folder = magnet = null;
+    artwork?.style.removeProperty('--tilt-x');
+    artwork?.style.removeProperty('--tilt-y');
+    artwork = magnet = null;
     cancelAnimationFrame(frame);
   }
   function move(e: PointerEvent) {
     const target = e.target;
     if (!(target instanceof Element)) return;
-    const scene = target.closest<HTMLElement>('.folder-scene');
+    const scene = target.closest<HTMLElement>('.aoc-scene');
     const button = e.pointerType === 'mouse' ? target.closest<HTMLElement>('.desk-search button,.paper-btn.primary,.paper-account,.footer-top') : null;
-    if (scene !== folder || button !== magnet) reset();
+    if (scene !== artwork || button !== magnet) reset();
     const el = scene || button;
     if (!el) return;
-    folder = scene;
+    artwork = scene;
     magnet = button;
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
@@ -80,25 +79,14 @@ function attachPointers() {
 }
 
 export function PageMotion({view,off}:{view:AppView;off:boolean}) {
-  const [intro,setIntro] = React.useState(() => {
-    if (off || view !== 'home') return false;
-    try { return !localStorage.getItem('aoc_fold_seen'); } catch { return false; }
-  });
   const startView = React.useRef(view);
   const [changed,setChanged] = React.useState(false);
   React.useEffect(() => {
-    if (view !== startView.current) { setChanged(true); setIntro(false); }
+    if (view !== startView.current) setChanged(true);
   },[view]);
-  React.useEffect(() => {
-    if (!intro) return;
-    try { localStorage.setItem('aoc_fold_seen','1'); } catch { /* optional */ }
-    const id=window.setTimeout(()=>setIntro(false),850);
-    return ()=>clearTimeout(id);
-  },[intro]);
   React.useEffect(()=>{ if (!off) return attachPointers(); },[off]);
   if (off) return null;
   return <>
-    {intro && <div className="fold-intro" aria-hidden="true"><div><img src={BRAND_IDENTITY.logoUrl} alt=""/></div></div>}
     {changed && <div className="view-progress" key={view} aria-hidden="true"/>}
   </>;
 }

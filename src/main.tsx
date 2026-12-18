@@ -67,3 +67,4 @@ import './audit.css';
 
 import './business.css';
 import './components/smart-finder.css';
+import './components/cinematic.css';
