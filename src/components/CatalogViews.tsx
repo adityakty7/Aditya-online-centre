@@ -1,3 +1,5 @@
+import { FinderButton, SmartFinder } from './SmartFinder';
+import { conversational } from '../utils/serviceFinder';
 import {ProjectPreview, CategoryHint} from './ProjectPreview';
 import {choices,fieldsFor} from '../utils/orderOptions';
 import { ServicePolicy } from './ServicePolicy';
@@ -65,7 +67,7 @@ interface CatalogViewsProps {
   onChangeSearch: (q: string) => void;
   selectedService: DigitalService | null;
   onInspectService: (service: DigitalService) => void;
-  onStartOrder: (service: DigitalService) => void;
+  onStartOrder: (service: DigitalService, task?: string) => void;
   onNavigate: (view: AppView) => void;
   onQuickTrackOrder?: (orderNumber: string) => void;
   settings: CenterSettings;
@@ -700,6 +702,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
   documentLibrary = [],
   examRadarItems = INITIAL_EXAM_RADAR_ITEMS,
 }) => {
+  const [finderQuery, setFinderQuery] = React.useState<string | null>(null);
   const [previewId, setPreviewId] = React.useState('');
   React.useEffect(() => { setPreviewId(''); },[mode]);
   const [tool, setTool] = React.useState('');
@@ -1108,13 +1111,18 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
     onChangeSearch(query);
     onNavigate('services');
   };
+  const finder = finderQuery !== null && (
+    <SmartFinder initial={finderQuery} lang={lang} services={activeServices} catalogReady={catalogReady}
+      checkoutReady={checkoutReady} library={documentLibrary} close={()=>setFinderQuery(null)}
+      start={onStartOrder} inspect={onInspectService} browse={()=>browse('all')} contact={()=>onNavigate('contact')}/>
+  );
   if (mode === 'home') {
     const tools = [
       ['fees', en ? 'Estimate service fees' : 'सेवाओं का शुल्क जोड़ें'],
       ['compare', en ? 'Compare document layouts' : 'दस्तावेज़ के डिज़ाइन की तुलना करें'],
       ['radar', en ? 'Exam & scholarship notices' : 'परीक्षा और छात्रवृत्ति सूचनाएँ'],
     ];
-    return <PaperStudioHome catalogReady={catalogReady} lang={lang} services={activeServices} browse={browse} navigate={onNavigate} inspect={onInspectService} motionOff={globalDisable3D}
+    return <>{finder}<PaperStudioHome find={setFinderQuery} catalogReady={catalogReady} lang={lang} services={activeServices} browse={browse} navigate={onNavigate} inspect={onInspectService} motionOff={globalDisable3D}
       start={onStartOrder} radar={examRadarItems} tools={
       <section className="paper-section paper-tools">
         <div className="paper-section-heading"><h2>{en ? 'Tools & help' : 'टूल और सहायता'}</h2><span aria-hidden="true"/></div>
@@ -1137,7 +1145,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
           </details>
         ))}</div>
       </section>
-    </PaperStudioHome>;
+    </PaperStudioHome></>;
   }
 
   const officialForms = matchingForms(selectedCategory, searchQuery);
@@ -1180,12 +1188,19 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
     groupedServices.set(category, group);
   }
   return <section id="service-catalog-section" className="paper-catalog paper-wrap" data-motion={globalDisable3D ? 'off' : 'on'}>
+    {finder}
     <div className="catalog-top">
     <div className="directory-illustration"><PaperPal happy/></div>
     <h1>{en ? 'Find a service' : 'सेवा खोजें'}</h1>
     <p className="directory-intro">{en ? 'Compare fees, check documents and start your application.' : 'शुल्क और ज़रूरी दस्तावेज़ देखें, फिर आवेदन शुरू करें।'}</p>
     <div className="paper-filters">
-      <label className="search-entry"><span className="sr-only">{en ? 'Search services' : 'सेवाएँ खोजें'}</span><Search size={19}/><input type="search" value={searchQuery} onChange={e => onChangeSearch(e.target.value)} placeholder={en ? 'Search Aadhaar, PAN, income…' : 'आधार, पैन, आय प्रमाणपत्र…'}/></label>
+      <label className="search-entry"><span className="sr-only">{en ? 'Search services' : 'सेवाएँ खोजें'}</span><Search size={19}/><input type="search" maxLength={120} onKeyDown={e=>{
+        if (e.key==='Enter' && !e.nativeEvent.isComposing && conversational(searchQuery)) {
+          e.preventDefault();
+          setFinderQuery(searchQuery);
+          onChangeSearch('');
+        }
+      }} value={searchQuery} onChange={e => onChangeSearch(e.target.value)} placeholder={en ? 'Search Aadhaar, PAN, income…' : 'आधार, पैन, आय प्रमाणपत्र…'}/></label>
       <label><span className="sr-only">{en ? 'Category' : 'श्रेणी'}</span><select value={selectedCategory} onChange={e => onSelectCategory(e.target.value)}>
         {!visibleCategories.some(c => c.key === 'all') && <option value="all">{en ? 'All services' : 'सभी सेवाएँ'}</option>}
         {visibleCategories.map(c => <option key={c.key} value={c.key}>{en ? c.labelEn : c.labelHi}</option>)}
@@ -1194,6 +1209,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
       </select></label>
       <button className="paper-btn" title={en ? '3D motion' : '3D एनीमेशन'} aria-pressed={!globalDisable3D} disabled={motion.reduce} onClick={handleToggleGlobal3D}><Settings2 size={17}/>{en ? '3D motion' : '3D एनीमेशन'} · {globalDisable3D ? (en ? 'Off' : 'बंद') : (en ? 'On' : 'चालू')}</button>
     </div>
+    <FinderButton en={en} open={()=>setFinderQuery(searchQuery)}/>
     </div>
     <div className="paper-quick-filters" role="group" aria-label={en ? 'Quick category filters' : 'त्वरित श्रेणी फ़िल्टर'}>
       {quickCategories.map(category => (

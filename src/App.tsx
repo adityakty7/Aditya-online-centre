@@ -1,6 +1,7 @@
 import {business,referralCode,type Offer} from './utils/business';
 import { allowReuse, needsVerification } from './utils/orderOptions';
 import {readRoute,routeUrl,pageMeta} from './utils/routes';
+import {privateQuery} from './utils/serviceFinder';
 import { useLighting } from './components/StudioLooks';
 import { PageMotion, useSiteMotion } from './components/Motion';
 import React from 'react';
@@ -142,6 +143,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
     }
   });
   const [currentView,setCurrentView]=React.useState<AppView>(entry.view);
+  const [orderTask,setOrderTask]=React.useState('');
   const [serviceId,setServiceId]=React.useState(entry.serviceId);
   const [catalogState,setCatalogState]=React.useState<'loading'|'ready'|'error'>('loading');
   const [selectedCategory,setSelectedCategory]=React.useState<ServiceCategoryKey>(entry.category);
@@ -266,6 +268,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
       historyKey.current=routeUrl(route.view,route.serviceId,route.category,history.state?.lang||route.lang);
       setLang(history.state?.lang||route.lang);
       setCurrentView(route.view);
+      setOrderTask('');
       setServiceId(route.serviceId);
       setSelectedCategory(history.state?.category||route.category);
       setSearchQuery(history.state?.query||'');
@@ -275,7 +278,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
   },[]);
   React.useLayoutEffect(()=>{
     const key=routeUrl(currentView,serviceId,selectedCategory,lang);
-    const data={view:currentView,lang,category:selectedCategory,query:searchQuery};
+    const data={view:currentView,lang,category:selectedCategory,query:privateQuery(searchQuery)?'':searchQuery};
     // Never put free text, order numbers or customer data into shared links.
     const method=historyKey.current && historyKey.current!==key?'pushState':'replaceState';
     window.history[method](data,'',key);
@@ -1750,7 +1753,8 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
               setCurrentView('service-detail');
               window.scrollTo({ top: 0, behavior: 'instant' });
             }}
-            onStartOrder={(srv) => {
+            onStartOrder={(srv, task='') => {
+              setOrderTask(task);
               setServiceId(srv.id);
               setCurrentView('order-form');
               window.scrollTo({ top: 0, behavior: 'instant' });
@@ -1791,6 +1795,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
             mode={currentView}
             lang={lang}
             service={selectedService}
+            initialTask={orderTask}
             documentLibrary={documentLibrary}
             userProfile={userProfile}
             confirmedOrder={orders.find(o=>o.id===confirmedOrder?.id)??confirmedOrder}

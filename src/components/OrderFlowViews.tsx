@@ -1,3 +1,4 @@
+import { taskFor } from '../utils/serviceFinder';
 import {CheckoutOffer} from './Rewards';
 import type {Offer} from '../utils/business';
 import {OrderBill} from './OrderBill';
@@ -69,6 +70,7 @@ interface OrderFlowViewsProps {
   mode: 'order-form' | 'order-confirmation';
   lang: Language;
   service: DigitalService | null;
+  initialTask?: string;
   documentLibrary?: DocumentLibraryItem[];
   userProfile: UserProfile | null;
   confirmedOrder: ServiceOrder | null;
@@ -95,7 +97,7 @@ interface OrderFlowViewsProps {
 }
 
 export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
-  mode, orders,
+  mode, orders, initialTask,
   lang,
   service,
   documentLibrary = [],
@@ -285,7 +287,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
 
   const en=lang==='en';
   const options=choices[service?.id||'']||[];
-  const [task,setTask]=React.useState(options[0]?.[0]||'');
+  const [task,setTask]=React.useState(()=>service ? taskFor(service,initialTask) : '');
   const [consent,setConsent]=React.useState(false);
   const revision=React.useRef(0);
   const [reading,setReading]=React.useState(0);

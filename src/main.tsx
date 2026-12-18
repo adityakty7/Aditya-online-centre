@@ -66,3 +66,4 @@ if (verification) {
 import './audit.css';
 
 import './business.css';
+import './components/smart-finder.css';

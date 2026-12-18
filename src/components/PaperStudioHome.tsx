@@ -1,3 +1,5 @@
+import { FinderButton } from './SmartFinder';
+import { conversational } from '../utils/serviceFinder';
 import { PaperPal } from './StudioLooks';
 import { DigitalDesk, DocumentJourney, useSectionColour } from './StudioScenes';
 import { Words } from './Motion';
@@ -21,6 +23,7 @@ export const formCategories = [
 ];
 interface Props {
   catalogReady: boolean;
+  find: (query:string)=>void;
   lang: Language;
   services: DigitalService[];
   browse: (category: string, query?: string) => void;
@@ -32,8 +35,9 @@ interface Props {
   tools: React.ReactNode;
   children: React.ReactNode;
 }
-export function PaperStudioHome({ catalogReady, lang, services, browse, navigate, inspect, motionOff, radar, start, tools, children }: Props) {
+export function PaperStudioHome({ find, catalogReady, lang, services, browse, navigate, inspect, motionOff, radar, start, tools, children }: Props) {
   const en = lang === 'en';
+  const searchField = React.useRef<HTMLInputElement>(null);
   const home = React.useRef<HTMLDivElement>(null);
   useSectionColour(home,motionOff);
   const notices = useNoticeBoard(radar, en);
@@ -53,13 +57,21 @@ export function PaperStudioHome({ catalogReady, lang, services, browse, navigate
             <form className="desk-search" role="search" onSubmit={event => {
               event.preventDefault();
               const value = new FormData(event.currentTarget).get('service');
-              browse('all', String(value ?? '').trim());
+              const query = String(value ?? '').trim();
+              if (conversational(query)) {
+                find(query);
+                event.currentTarget.reset();
+              } else browse('all',query);
             }}>
               <Search aria-hidden="true" size={21}/>
-              <input name="service" type="search" autoComplete="off" enterKeyHint="search" maxLength={120} aria-label={en ? 'Search services' : 'सेवाएँ खोजें'}
+              <input ref={searchField} name="service" type="search" autoComplete="off" enterKeyHint="search" maxLength={120} aria-label={en ? 'Search services' : 'सेवाएँ खोजें'}
                 placeholder={en ? 'Search Aadhaar, PAN…' : 'पैन, आधार, आय प्रमाणपत्र…'}/>
               <button>{en ? 'Search' : 'खोजें'} <ArrowUpRight size={18}/></button>
             </form>
+            <FinderButton en={en} open={()=>{
+              find(searchField.current?.value || '');
+              if(searchField.current)searchField.current.value='';
+            }}/>
             <div className="paper-actions">
               <button className="primary" onClick={() => browse('all')}>{en ? 'Browse services' : 'सेवाएँ देखें'} <ArrowRight size={17}/></button>
               <button onClick={() => navigate('track-order')}><PackageSearch size={17}/>{en ? 'Track order' : 'ऑर्डर ट्रैक करें'}</button>
