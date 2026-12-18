@@ -95,7 +95,9 @@ export function metadata(view: AppView, lang: Language, service: DigitalService 
   const description = text.length > 162 ? text.slice(0, 159).replace(/\s+\S*$/, '') + '…' : text;
   const url = (l: Language) => origin + routeUrl(view, detail?.id, 'all', l);
   const canonical = url(lang);
-  const image = origin + (detail ? artworkForService(detail).cover : centre.logoUrl);
+  const image = origin + (detail ? artworkForService(detail).cover : '/aditya-share-03.jpg');
+  const imageAlt = detail ? name : site + (en ? ' — Kateya, Gopalganj, Bihar' : ' — कटेया, गोपालगंज, बिहार');
+  const shareTitle = view === 'home' ? site + ' | ' + name : title;
   const tags: Record<string, string> = {
     description,
     robots: publicPage ? 'index,follow,max-image-preview:large' : 'noindex,nofollow',
@@ -104,16 +106,22 @@ export function metadata(view: AppView, lang: Language, service: DigitalService 
   const graph: object[] = [];
   if (publicPage) {
     Object.assign(tags, {
-      'og:title': title,
+      'og:title': shareTitle,
       'og:description': description,
       'og:url': canonical,
       'og:locale': en ? 'en_IN' : 'hi_IN',
       'og:type': 'website',
       'og:site_name': site,
       'og:image': image,
-      'og:image:alt': name,
-      'twitter:card': detail ? 'summary_large_image' : 'summary',
-      'twitter:title': title,
+      'og:image:alt': imageAlt,
+      ...(!detail && {
+        'og:image:type': 'image/jpeg',
+        'og:image:width': '1200',
+        'og:image:height': '630',
+      }),
+      'twitter:card': 'summary_large_image',
+      'twitter:image:alt': imageAlt,
+      'twitter:title': shareTitle,
       'twitter:description': description,
       'twitter:image': image,
     });

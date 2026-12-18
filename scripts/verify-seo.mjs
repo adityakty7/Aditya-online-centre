@@ -27,7 +27,15 @@ for (const url of urls) {
   assert.equal(one(/property="og:url" content="([^"]+)"/g), url);
   assert(one(/name="robots" content="(.*?)"/g).startsWith('index,'));
   one(/<h1\b/g);
-  assert(fs.existsSync('dist' + new URL(one(/property="og:image" content="(.*?)"/g)).pathname));
+  const preview = one(/property="og:image" content="(.*?)"/g);
+  assert(fs.existsSync('dist' + new URL(preview).pathname));
+  assert.equal(one(/name="twitter:image" content="(.*?)"/g), preview);
+  assert.equal(one(/name="twitter:card" content="(.*?)"/g), 'summary_large_image');
+  if (p === '/' || p === '/hi') {
+    assert.equal(preview, origin + '/aditya-share-03.jpg');
+    assert.equal(one(/property="og:image:width" content="(.*?)"/g), '1200');
+    assert.equal(one(/property="og:image:height" content="(.*?)"/g), '630');
+  }
   titles.add(one(/<title>(.*?)<\/title>/g));
   descriptions.add(one(/name="description" content="(.*?)"/g));
   const graph = JSON.parse(one(/type="application\/ld\+json">(.*?)<\/script>/g))['@graph'];
