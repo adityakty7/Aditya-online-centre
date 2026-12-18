@@ -330,7 +330,7 @@ service cloud.firestore {
 
     // 1. User Profiles (PII Isolated to Owner or Admin)
     match /users/{userId} {
-      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow get: if isValidId(userId) && (isOwner(userId) || isBootstrappedAdmin());
       allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isBootstrappedAdmin());
       allow create: if isVerifiedUser() &&
         isValidId(userId) &&
@@ -345,7 +345,7 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         (
-          isAdmin() ||
+          isBootstrappedAdmin() ||
           (
             isOwner(userId) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
@@ -358,9 +358,9 @@ service cloud.firestore {
 
     // 2. Trusted Admin Registry
     match /admins/{adminId} {
-      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isBootstrappedAdmin());
       allow list: if isBootstrappedAdmin();
-      allow create: if isAdmin() &&
+      allow create: if isBootstrappedAdmin() &&
         isValidId(adminId) &&
         isValidAdminRole(incoming(), adminId) &&
         incoming().grantedAt == request.time;
@@ -370,7 +370,7 @@ service cloud.firestore {
     // 3. Digital Services Catalog
     match /services/{serviceId} {
       allow get: if isValidId(serviceId) && (resource.data.isActive == true || isAdmin());
-      allow list: if resource.data.isActive == true || isBootstrappedAdmin();
+      allow list: if resource.data.isActive == true || isAdmin();
       allow create: if isAdmin() &&
         isValidId(serviceId) &&
         isValidDigitalService(incoming(), serviceId) &&
@@ -410,7 +410,9 @@ service cloud.firestore {
       allow create, update: if isAdmin() &&
         incoming().updatedAt == request.time &&
         (
-          (settingId == 'payment_config' && isValidCenterSettings(incoming())) ||
+          (settingId == 'payment_config' && isBootstrappedAdmin() && isValidCenterSettings(incoming()) &&
+            (request.auth.token.auth_time * 1000 > request.time.toMillis() - 300000 ||
+             (resource != null && !incoming().diff(existing()).affectedKeys().hasAny(['upiId','isUpiConfigured','payeeName','qrCodeDataUrl'])))) ||
           (
             settingId == 'exam_radar' &&
             incoming().keys().hasOnly(['itemsJson', 'updatedAt']) &&
@@ -432,7 +434,7 @@ service cloud.firestore {
     match /orders/{orderId} {
       allow get: if isValidId(orderId) && (
         (isSignedIn() && resource.data.customerId == request.auth.uid) ||
-        isAdmin()
+        isBootstrappedAdmin()
       );
       allow list: if isSignedIn() && (
         resource.data.customerId == request.auth.uid ||
@@ -464,7 +466,17 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         (
-          isAdmin() ||
+          // Only the trusted API can settle payments or cancel a paid order.
+          (isBootstrappedAdmin() &&
+            !(existing().status in ['Delivered', 'Cancelled']) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'priceInr','status','adminNote','missingInfoRequest','estimatedCompletion','hasDeliverable','updatedAt'
+            ]) &&
+            (!(existing().paymentStatus in ['Verified','Pending Verification']) || incoming().priceInr == existing().priceInr) &&
+            (incoming().paymentStatus != 'Verified' || incoming().status != 'Cancelled') &&
+            (incoming().priceInr == 0 || incoming().paymentStatus == 'Verified' ||
+              (!(incoming().status in ['In Progress','Completed','Delivered']) && !incoming().hasDeliverable))
+          ) ||
           (
             existing().customerId == request.auth.uid &&
             existing().status != 'Delivered' &&
@@ -507,6 +519,7 @@ service cloud.firestore {
               ) ||
               // Action 4: Customer cancels early-stage order
               (
+                existing().paymentStatus != 'Verified' &&
                 (existing().status == 'Submitted' || existing().status == 'Under Review' || existing().status == 'Awaiting Payment') &&
                 incoming().diff(existing()).affectedKeys().hasOnly([
                   'status', 'updatedAt'
@@ -526,7 +539,7 @@ service cloud.firestore {
       // 6. Order Files Subcollection (Master Gate)
       match /files/{fileId} {
         allow get: if isValidId(orderId) && isValidId(fileId) && (
-          isAdmin() ||
+          isBootstrappedAdmin() ||
           (
             isSignedIn() &&
             resource.data.customerId == request.auth.uid &&
@@ -545,8 +558,12 @@ service cloud.firestore {
           existsAfter(/databases/$(database)/documents/orders/$(orderId)) &&
           (
             (
-              isAdmin() &&
-              incoming().uploadedByRole == 'admin'
+              isBootstrappedAdmin() &&
+              incoming().uploadedByRole == 'admin' &&
+              incoming().fileCategory == 'final_deliverable' &&
+              incoming().customerId == orderAfterWrite().customerId &&
+              orderAfterWrite().status == 'Completed' &&
+              (orderAfterWrite().priceInr == 0 || orderAfterWrite().paymentStatus == 'Verified')
             ) ||
             (
               incoming().customerId == request.auth.uid &&
@@ -563,7 +580,7 @@ service cloud.firestore {
       // 7. Order Status History Subcollection (Master Gate)
       match /history/{historyId} {
         allow get: if isValidId(orderId) && isValidId(historyId) && (
-          isAdmin() ||
+          isBootstrappedAdmin() ||
           (
             isSignedIn() &&
             resource.data.customerId == request.auth.uid &&
@@ -581,7 +598,7 @@ service cloud.firestore {
           incoming().createdAt == request.time &&
           existsAfter(/databases/$(database)/documents/orders/$(orderId)) &&
           (
-            (isAdmin() && incoming().actorRole == 'admin') ||
+            (isBootstrappedAdmin() && incoming().actorRole == 'admin') ||
             (
               incoming().customerId == request.auth.uid &&
               incoming().actorRole == 'customer' &&
@@ -594,19 +611,19 @@ service cloud.firestore {
 
     // 8. Customer Contact Messages (Write-only for visitors/customers, Read/Manage strictly by Admins)
     match /contact_messages/{messageId} {
-      allow get: if isValidId(messageId) && isAdmin();
+      allow get: if isValidId(messageId) && isBootstrappedAdmin();
       allow list: if isBootstrappedAdmin();
       allow create: if isValidId(messageId) &&
         isValidContactMessage(incoming(), messageId) &&
         incoming().status == 'New' &&
         incoming().createdAt == request.time;
-      allow update: if isAdmin() &&
+      allow update: if isBootstrappedAdmin() &&
         isValidId(messageId) &&
         isValidContactMessage(incoming(), messageId) &&
         incoming().id == existing().id &&
         incoming().createdAt == existing().createdAt &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status']);
-      allow delete: if isAdmin() && isValidId(messageId);
+      allow delete: if isBootstrappedAdmin() && isValidId(messageId);
     }
   }
 }

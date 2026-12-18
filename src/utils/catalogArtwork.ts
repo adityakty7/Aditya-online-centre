@@ -70,8 +70,14 @@ const priorityIds = [
 
 export function orderCatalogServices(services: DigitalService[]) {
   function priority(service: DigitalService) {
+    if(service.appearanceConfigJson){
+      try{const position=JSON.parse(service.appearanceConfigJson).catalogPosition
+        if(Number.isSafeInteger(position)&&position>=0)return position-100000
+      }catch{}
+    }
     const rank = priorityIds.indexOf(normalizeServiceId(service.id));
     return rank === -1 ? priorityIds.length + Number(!service.featured) : rank;
   }
-  return [...services].sort((a, b) => priority(a) - priority(b));
+  const ranks=new Map(services.map(s=>[s.id,priority(s)]));
+  return [...services].sort((a,b)=>ranks.get(a.id)!-ranks.get(b.id)!);
 }

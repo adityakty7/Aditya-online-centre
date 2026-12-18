@@ -5,9 +5,8 @@ import { useLighting } from './components/StudioLooks';
 import { PageMotion, useSiteMotion } from './components/Motion';
 import React from 'react';
 import {
-  GoogleAuthProvider,
   onAuthStateChanged,
-  signInWithPopup,
+  signInWithPopup,reauthenticateWithPopup,
   signOut,
   User as FirebaseUser,
 } from 'firebase/auth';
@@ -181,16 +180,6 @@ export default function App() {
   const [sandboxRole, setSandboxRole] = React.useState<
     'none' | 'customer' | 'admin'
   >('none');
-  const [isPinAdminUnlocked, setIsPinAdminUnlocked] = React.useState<boolean>(() => {
-    try {
-      return (
-        typeof window !== 'undefined' &&
-        window.sessionStorage.getItem('aoc_pin_admin') === '1'
-      );
-    } catch {
-      return false;
-    }
-  });
   const [staffPinModalOpen, setStaffPinModalOpen] = React.useState(false);
   const [authModalOpen, setAuthModalOpen] = React.useState(false);
   const [signingIn, setSigningIn] = React.useState(false);
@@ -342,7 +331,8 @@ export default function App() {
   );
 
   const isAuthorizedAdmin =
-    isLiveAdmin || isPinAdminUnlocked || sandboxRole === 'admin';
+    isLiveAdmin || (import.meta.env.DEV && !fbUser && sandboxRole === 'admin');
+  const isOwner=isLiveAdmin&&fbUser?.email===BOOTSTRAPPED_ADMIN_EMAIL;
 
   const handleSaveExamRadarItems = async (nextItems: ExamRadarItem[]) => {
     const itemsJson = JSON.stringify(nextItems);
@@ -367,7 +357,7 @@ export default function App() {
     }
     const unsub = onAuthStateChanged(auth, async (user) => {
       setFbUser(user);
-      setUserProfile(null);
+      setUserProfile(null);setContactMessages([]);setSelectedOrderNumber('');
       setIsDbAdminDoc(false);
       setAuthReady(true);
 
@@ -521,7 +511,7 @@ export default function App() {
               requiredDocs: d.requiredDocs || fallback?.requiredDocs || '',
               documentRequirementsJson:
                 typeof d.documentRequirementsJson === 'string' &&
-                d.documentRequirementsJson.trim().length > 2
+                d.documentRequirementsJson.trim().length >= 2
                   ? d.documentRequirementsJson
                   : fallback?.documentRequirementsJson,
               customFieldsJson:
@@ -675,7 +665,7 @@ export default function App() {
     }
 
     const ordersRef = collection(db, 'orders');
-    const q = isLiveAdmin
+    const q = isOwner
       ? ordersRef
       : query(ordersRef, where('customerId', '==', fbUser.uid));
 
@@ -726,7 +716,7 @@ export default function App() {
           ...fetchedOrders,
           ...previous.filter((order) => pendingOrderIds.has(order.id)),
         ].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
-        if (fetchedOrders.length > 0) {
+        if (!isOwner && fetchedOrders.length > 0) {
           setSelectedOrderNumber((number) => number || fetchedOrders[0].orderNumber);
         }
       },
@@ -738,9 +728,11 @@ export default function App() {
     return () => unsubscribe();
   }, [authReady, fbUser, isLiveAdmin]);
 
+  const inspectedId = (currentView==='admin'||currentView==='track-order'||currentView==='dashboard') ?
+    orders.find(o=>o.orderNumber===selectedOrderNumber||o.id===selectedOrderNumber)?.id : undefined
   // 4. Load Subcollection Files & History for Active Order when Authenticated
   React.useEffect(() => {
-    if (!authReady || !fbUser || !selectedOrderNumber) return;
+    if (!authReady || !fbUser || !inspectedId || !selectedOrderNumber) return;
     const targetOrder = orders.find(
       (o) => o.orderNumber === selectedOrderNumber || o.id === selectedOrderNumber
     );
@@ -826,7 +818,7 @@ export default function App() {
       unsubFiles();
       unsubHistory();
     };
-  }, [authReady, fbUser, isLiveAdmin, selectedOrderNumber, orders]);
+  }, [authReady, fbUser, isLiveAdmin, selectedOrderNumber, inspectedId]);
 
   // Handlers
   const openAccount = () => {
@@ -839,11 +831,8 @@ export default function App() {
     setAuthError(null);
     setSigningIn(true);
     try {
-      const result = await signInWithPopup(auth, googleProvider);
-      const credential = GoogleAuthProvider.credentialFromResult(result);
-      if (credential?.accessToken) {
-        setCachedDriveToken(credential.accessToken);
-      }
+      await signInWithPopup(auth, googleProvider);
+      setCachedDriveToken(null);
       setAuthModalOpen(false);
       setStaffPinModalOpen(false);
     } catch (err) {
@@ -1006,6 +995,7 @@ export default function App() {
         } catch (error) {
           // The order exists. Never resubmit it or display a stale payment QR.
           if(auth.currentUser?.uid!==customer.uid)return;
+          try{sessionStorage.setItem('retry-'+orderNumber,JSON.stringify(payload.offer))}catch{}
           setSelectedOrderNumber(orderNumber);
           setCurrentView('track-order');
           window.alert((lang==='en'?'Order received. Check your discount and final fee in Track order before paying. Do not reorder. ':'ऑर्डर मिल गया। दोबारा ऑर्डर न करें। भुगतान से पहले ट्रैक ऑर्डर में छूट और शुल्क जाँचें। ')+orderNumber+' · '+(error instanceof Error?error.message:''));
@@ -1134,35 +1124,21 @@ export default function App() {
 
   const handleSubmitCustomerInfoReply = async (
     order: ServiceOrder,
-    reply: string
+    reply: string, replacement?:{fileName:string;mimeType:string;sizeBytes:number;dataUrl:string}
   ) => {
     const nowIso = new Date().toISOString();
     if (fbUser && fbUser.emailVerified) {
-      const orderRef = doc(db, 'orders', order.id);
-      try {
-        await updateDoc(orderRef, {
-          customerInfoReply: sanitizeString(reply, 1000),
-          status: 'In Progress',
-          updatedAt: serverTimestamp(),
-        });
-        const histId = `hist-${Date.now()}`;
-        await setDoc(doc(db, 'orders', order.id, 'history', histId), {
-          historyId: histId,
-          orderId: order.id,
-          customerId: fbUser.uid,
-          status: 'In Progress',
-          note: `Customer provided requested information: ${sanitizeString(
-            reply,
-            200
-          )}`,
-          actorUid: fbUser.uid,
-          actorRole: 'customer',
-          actorName: order.customerName,
-          createdAt: serverTimestamp(),
-        });
-      } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`);
+      if(replacement || (order.priceInr>0&&order.paymentStatus!=='Verified')){
+        await business('replyFile',{id:order.id,expected:order.missingInfoRequest,reply,replacement});return
       }
+      const ref = doc(db, 'orders', order.id)
+      await runTransaction(db,async tx=>{
+        const current=(await tx.get(ref)).data()
+        if(!current||current.customerId!==fbUser.uid||current.status!=='Needs Customer Information'||current.missingInfoRequest!==order.missingInfoRequest||current.priceInr!==order.priceInr)throw Error('Refresh this order')
+        tx.update(ref,{customerInfoReply:sanitizeString(reply,950),status:'In Progress',updatedAt:serverTimestamp()})
+        const event=doc(collection(ref,'history'))
+        tx.set(event,{historyId:event.id,orderId:order.id,customerId:fbUser.uid,status:'In Progress',note:'Customer replied.',actorUid:fbUser.uid,actorRole:'customer',actorName:order.customerName,createdAt:serverTimestamp()})
+      })
     } else {
       setOrders((prev) =>
         prev.map((o) =>
@@ -1234,7 +1210,13 @@ export default function App() {
   ) => {
     const nowIso = new Date().toISOString();
     const nextStatus = updates.status ?? order.status;
+    if(['Delivered','Cancelled'].includes(order.status))throw Error('Order closed')
+    if(order.paymentStatus==='Verified'&&nextStatus==='Cancelled')throw Error('Complete the refund workflow first.')
+    if(isLiveAdmin&&updates.paymentStatus)throw Error('Use payment verification.')
+    if(updates.priceInr!==undefined&&['Verified','Pending Verification'].includes(order.paymentStatus))throw Error('Fee is locked.')
 
+
+    if(updates.status==='Needs Customer Information' && !updates.missingInfoRequest && !order.missingInfoRequest)throw Error('Describe the missing information')
     if(needsVerification(nextStatus,updates.priceInr??order.priceInr,updates.paymentStatus??order.paymentStatus)){
       window.alert(lang==='en'?'Verify payment before starting or delivering paid work.':'काम शुरू करने या फ़ाइल देने से पहले भुगतान सत्यापित करें।');
       return;
@@ -1247,7 +1229,7 @@ export default function App() {
         await runTransaction(db,async transaction=>{
           const current=(await transaction.get(orderRef)).data();
           if(!current||current.customerId!==order.customerId||current.status!==order.status||
-            current.priceInr!==order.priceInr||current.paymentStatus!==order.paymentStatus||
+            formatTimestampField(current.updatedAt)!==order.updatedAt||current.priceInr!==order.priceInr||current.paymentStatus!==order.paymentStatus||
             (current.paymentUtr||'')!==(order.paymentUtr||'')){
             throw Error('Order changed. Refresh before verifying.');
           }
@@ -1323,7 +1305,7 @@ export default function App() {
         const historyRef=doc(collection(ref,'history'));
         await runTransaction(db,async transaction=>{
           const current=(await transaction.get(ref)).data();
-          if(!current||current.customerId!==order.customerId||['Cancelled','Delivered'].includes(current.status)||
+          if(!current||current.customerId!==order.customerId||formatTimestampField(current.updatedAt)!==order.updatedAt||['Cancelled','Delivered'].includes(current.status)||
             needsVerification('Completed',current.priceInr,current.paymentStatus)){
             throw Error('Order unavailable or unpaid');
           }
@@ -1380,6 +1362,9 @@ export default function App() {
           ...service,
           updatedAt: serverTimestamp(),
         };
+        delete firestorePayload.requiredDocsEn
+        delete firestorePayload.requiredDocsHi
+        for(const k of Object.keys(firestorePayload))if(firestorePayload[k]===undefined)delete firestorePayload[k]
         if (firestorePayload.appearanceConfigJson === undefined) {
           delete firestorePayload.appearanceConfigJson;
         }
@@ -1531,6 +1516,11 @@ export default function App() {
   const handleAdminSaveSettings = async (newSettings: CenterSettings) => {
     if (fbUser && isLiveAdmin) {
       try {
+        if(fbUser.email!==BOOTSTRAPPED_ADMIN_EMAIL)throw Error('Owner only')
+        if(['upiId','payeeName','isUpiConfigured','qrCodeDataUrl'].some(key=>settings[key as keyof CenterSettings]!==newSettings[key as keyof CenterSettings])){
+          await reauthenticateWithPopup(fbUser,googleProvider)
+          await fbUser.getIdToken(true)
+        }
         await setDoc(doc(db, 'settings', 'payment_config'), {
           ...newSettings,
           updatedAt: serverTimestamp(),
@@ -1548,7 +1538,7 @@ export default function App() {
 
   // Real-Time Contact Messages Listener strictly for Verified Live Admins
   React.useEffect(() => {
-    if (!authReady || !fbUser || !isLiveAdmin) return;
+    if (!authReady || !fbUser || !isOwner) return;
 
     const msgsRef = collection(db, 'contact_messages');
     const unsub = onSnapshot(
@@ -1827,7 +1817,7 @@ export default function App() {
         )}
 
         {currentView === 'admin' && (
-          <AdminDashboardView
+          <AdminDashboardView key={String(isAuthorizedAdmin)+fbUser?.uid+String(isOwner)}
             lang={lang}
             isAuthorizedAdmin={isAuthorizedAdmin}
             isLiveAdmin={isLiveAdmin}
@@ -1855,6 +1845,25 @@ export default function App() {
             onDeleteDocumentLibraryItem={handleDeleteDocumentLibraryItem}
             onAdminUpdateOrder={handleAdminUpdateOrder}
             onAdminUploadDeliverable={handleAdminUploadDeliverable}
+            reorder={async ids=>{
+              if(!isLiveAdmin||ids.length>300)throw Error('Check service count')
+              await runTransaction(db,async tx=>{
+                const refs=ids.map(id=>doc(db,'services',id))
+                const snapshots=await Promise.all(refs.map(r=>tx.get(r)))
+                snapshots.forEach((snap,i)=>{
+                  const row=snap.data(), shown=services.find(s=>s.id===ids[i])
+                  if(!row||!shown||formatTimestampField(row.updatedAt)!==shown.updatedAt)throw Error('Services changed')
+                  const appearance=JSON.parse(row.appearanceConfigJson||'{}')
+                  if(appearance.catalogPosition!==i)tx.update(refs[i],{appearanceConfigJson:JSON.stringify({...appearance,catalogPosition:i}),updatedAt:serverTimestamp()})
+                })
+              })
+            }}
+            bulkSave={async(ids,patch)=>{
+              if(!ids.length||ids.length>100||!isLiveAdmin)throw Error('Sign in to update services')
+              const batch=writeBatch(db)
+              for(const id of ids)batch.update(doc(db,'services',id),{...patch,updatedAt:serverTimestamp()})
+              await batch.commit()
+            }}
             onAdminSaveService={handleAdminSaveService}
             onAdminDeleteService={handleAdminDeleteService}
             onAdminSaveSettings={handleAdminSaveSettings}
@@ -2098,6 +2107,7 @@ export default function App() {
         userEmail={fbUser?.email || null}
       /></React.Suspense>}
 
+      {currentView!=='admin'&&<>
       {/* Mobile Floating Frosted-Glass Bottom Dock (Home, Services, Track Order, Account, WhatsApp) */}
       <nav
         data-testid="mobile-floating-dock"
@@ -2206,7 +2216,7 @@ export default function App() {
         className="fixed bottom-5 right-4 z-40 items-center justify-center rounded-full"
       >
         <MessageCircle size={25}/>
-      </a>
+      </a></>}
     </div>
   );
 }

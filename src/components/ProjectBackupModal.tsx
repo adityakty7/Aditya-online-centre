@@ -1,3 +1,4 @@
+import {download} from '../utils/business'
 import React from 'react';
 import {
   Download,
@@ -16,7 +17,7 @@ import { Language } from '../types';
 import {
   uploadProjectArchiveToGoogleDrive,
   DriveUploadResult,
-  getCachedDriveToken,
+  getCachedDriveToken,sourceArchive,
 } from '../utils/googleDrive';
 
 interface ProjectBackupModalProps {
@@ -84,7 +85,7 @@ export const ProjectBackupModal: React.FC<ProjectBackupModalProps> = ({
             <div>
               <div className="font-mono-tabular text-[10px] font-bold uppercase tracking-[0.2em] text-[#FFB547]">
                 {lang === 'en'
-                  ? 'PROJECT ARCHIVE & CLOUD BACKUP'
+                  ? 'OWNER · SOURCE ARCHIVE'
                   : 'प्रोजेक्ट बैकअप एवं गूगल ड्राइव'}
               </div>
               <h2
@@ -121,9 +122,9 @@ export const ProjectBackupModal: React.FC<ProjectBackupModalProps> = ({
             </div>
             <div className="flex items-center justify-between text-xs font-mono-tabular">
               <span className="text-[#A39E93]">
-                {lang === 'en' ? 'Package Size:' : 'फ़ाइल साइज़:'}
+                {lang === 'en' ? 'Integrity check' : 'जाँच'}
               </span>
-              <span className="font-bold text-[#F7F3EA]">~8.5 MB</span>
+              <span className="font-bold text-[#F7F3EA]">SHA-256</span>
             </div>
             <div className="flex items-center justify-between text-xs font-mono-tabular">
               <span className="text-[#A39E93]">
@@ -138,7 +139,7 @@ export const ProjectBackupModal: React.FC<ProjectBackupModalProps> = ({
                 {lang === 'en' ? 'Excluded:' : 'हटाए गए फ़ाइलें:'}
               </span>
               <span className="text-emerald-400">
-                node_modules, .git, cache (Clean Distribution Archive)
+                Orders, payments, customer files, server credentials
               </span>
             </div>
           </div>
@@ -211,23 +212,21 @@ export const ProjectBackupModal: React.FC<ProjectBackupModalProps> = ({
                 </div>
                 <p className="text-xs text-[#A39E93] mt-1.5 leading-relaxed">
                   {lang === 'en'
-                    ? 'Instantly download the complete source code ZIP (8.5 MB) directly to your device storage.'
-                    : 'बिना किसी लॉगिन के पूरे प्रोजेक्ट की ZIP फ़ाइल (8.5 MB) तुरंत अपने कंप्यूटर या फ़ोन पर डाउनलोड करें।'}
+                    ? 'Instantly download the complete source code ZIP directly to your device storage.'
+                    : 'मालिक के खाते से पूरे प्रोजेक्ट की ZIP फ़ाइल तुरंत अपने कंप्यूटर या फ़ोन पर डाउनलोड करें।'}
                 </p>
               </div>
 
-              <a
-                href="/downloads/aditya-online-center.zip"
-                download="aditya-online-center.zip"
+              <button disabled={isUploading} onClick={async()=>{setIsUploading(true);setUploadError(null);try{download(await sourceArchive(),'aditya-online-center.zip')}catch(e){setUploadError((e as Error).message)}finally{setIsUploading(false)}}}
                 className="w-full min-h-[42px] px-4 py-2.5 bg-white/10 hover:bg-white/20 border border-white/20 text-[#F7F3EA] text-xs font-bold transition-all flex items-center justify-center gap-2 text-center"
               >
                 <Download className="w-4 h-4" />
                 <span>
                   {lang === 'en'
-                    ? 'Download ZIP (8.5 MB)'
-                    : 'डाउनलोड ZIP (8.5 MB)'}
+                    ? 'Download ZIP'
+                    : 'डाउनलोड ZIP'}
                 </span>
-              </a>
+              </button>
             </div>
 
             {/* 2. Upload to Google Drive */}
@@ -285,7 +284,7 @@ export const ProjectBackupModal: React.FC<ProjectBackupModalProps> = ({
             <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-400 mt-0.5" />
             <p>
               {lang === 'en'
-                ? 'Security notice: This ZIP package contains client-side source code, database security rules, and public assets. No sensitive server credentials or API secrets are stored inside.'
+                ? 'Security notice: This ZIP package contains application source code, database security rules, and public assets. No sensitive server credentials or API secrets are stored inside.'
                 : 'सुरक्षा सूचना: इस ZIP में सभी सोर्स कोड और सुरक्षा नियम मौजूद हैं। किसी भी निजी पासवर्ड या गुप्त क्रेडेंशियल्स को इसमें शामिल नहीं किया गया है।'}
             </p>
           </div>
@@ -323,8 +322,8 @@ export const ProjectBackupModal: React.FC<ProjectBackupModalProps> = ({
             </div>
             <p className="text-xs text-[#C8C3B8] leading-relaxed">
               {lang === 'en'
-                ? 'Are you sure you want to upload "aditya-online-center.zip" (8.5 MB) to your Google Drive account? A new archive file will be created in your Drive root folder.'
-                : 'क्या आप "aditya-online-center.zip" (8.5 MB) को अपने गूगल ड्राइव खाते में अपलोड करना चाहते हैं? आपकी ड्राइव में एक नई बैकअप फ़ाइल बनाई जाएगी।'}
+                ? 'Are you sure you want to upload "aditya-online-center.zip" to your Google Drive account? A new archive file will be created in your Drive root folder.'
+                : 'क्या आप "aditya-online-center.zip" को अपने गूगल ड्राइव खाते में अपलोड करना चाहते हैं? आपकी ड्राइव में एक नई बैकअप फ़ाइल बनाई जाएगी।'}
             </p>
             <div className="flex items-center justify-end gap-3 pt-2">
               <button

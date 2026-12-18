@@ -27,3 +27,4 @@ if (verification) {
 import './audit.css';
 
 import './business.css';
+import './admin.css';

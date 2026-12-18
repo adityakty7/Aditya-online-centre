@@ -821,7 +821,7 @@ export function deriveCustomerSummaries(
   const map = new Map<string, CustomerRecordSummary>();
 
   for (const ord of orders) {
-    const key = `${ord.customerPhone || ord.customerId}`;
+    const key = ord.customerId || ord.customerEmail || ord.customerPhone;
     const existing = map.get(key);
     const isCompleted =
       ord.status === 'Completed' || ord.status === 'Delivered';
@@ -854,6 +854,7 @@ export function deriveCustomerSummaries(
       existing.verifiedSpentInr += verifiedAmt;
       if (ord.createdAt > existing.lastOrderDate) {
         existing.lastOrderDate = ord.createdAt;
+        existing.phone = ord.customerPhone || existing.phone;
         existing.name = ord.customerName || existing.name;
         existing.location = ord.customerLocation || existing.location;
         existing.email = ord.customerEmail || existing.email;
@@ -1155,6 +1156,7 @@ export function getServiceDocumentRequirements(
     allowMultiple?: boolean;
   }> = []
 ): StructuredDocRequirement[] {
+  if(service.documentRequirementsJson?.trim()==='[]'&&service.requiredDocs?.startsWith('No files needed||'))return [];
   const rawPipe = String(service.requiredDocs || '');
   let fallbackEn = service.requiredDocsEn || [];
   let fallbackHi = service.requiredDocsHi || [];

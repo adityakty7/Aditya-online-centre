@@ -1331,3 +1331,11 @@ test('Manual cleanup protects open orders, consented documents, receipts and oth
   assert.deepEqual(removalPlan(order,[],files).remove,[files[0],files[2]]);
   assert.deepEqual(removalPlan(order,[grant,{...grant,note:stopReuse}],files).remove,[files[0],files[2]]);
 });
+
+test('Separate customers sharing one family phone and keep no-upload services empty',()=>{
+  const order={customerName:'Family',customerPhone:'9000000000',customerEmail:'',customerLocation:'',status:'Completed',paymentStatus:'Verified',priceInr:80,createdAt:'2026-08-01'}
+  const result=deriveCustomerSummaries([{...order,customerId:'one'},{...order,customerId:'two',priceInr:90}])
+  assert.equal(result.length,2)
+  assert.deepEqual(result.map(x=>x.verifiedSpentInr).sort(),[80,90])
+  assert.deepEqual(getServiceDocumentRequirements({requiredDocs:'No files needed||कोई दस्तावेज़ नहीं',documentRequirementsJson:'[]'}),[])
+})

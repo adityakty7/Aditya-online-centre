@@ -1,3 +1,4 @@
+import {business,type Offer} from '../utils/business'
 import {Rewards} from './Rewards';
 import {OrderBill} from './OrderBill';
 import {DocumentPermission} from './DocumentPermission';
@@ -117,7 +118,7 @@ interface CustomerPortalViewsProps {
   ) => Promise<void>;
   onSubmitCustomerInfoReply: (
     order: ServiceOrder,
-    reply: string
+    reply: string, replacement?: {fileName:string;mimeType:string;sizeBytes:number;dataUrl:string}
   ) => Promise<void>;
   onCancelOrder: (order: ServiceOrder) => Promise<void>;
   onNavigate: (view: AppView) => void;
@@ -193,14 +194,22 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
     return orders[0] || null;
   }, [orders, selectedOrderNumber, verifiedCustomerId]);
 
-  const canPayOrder = Boolean(settings.isUpiConfigured && verifiedCustomerId && activeOrder &&
+  const [upload,attach]=React.useState<File>()
+  const [sending,send]=React.useState(false)
+  const [retrying,retry]=React.useState(false)
+  const [,refresh]=React.useReducer(x=>x+1,0)
+  const retryKey='retry-'+activeOrder?.id
+  let offer:Offer|undefined
+  try{offer=JSON.parse(sessionStorage.getItem(retryKey)||'null')}catch{}
+  const held=!!offer&&activeOrder?.customerId===verifiedCustomerId&&activeOrder?.status==='Submitted'&&activeOrder?.paymentStatus==='Unpaid'&&activeOrder.priceInr===offer.price
+  const canPayOrder = Boolean(!held && settings.isUpiConfigured && verifiedCustomerId && activeOrder &&
     activeOrder.customerId === verifiedCustomerId &&
     activeOrder.paymentMode !== 'Pay at Shop Counter' &&
     activeOrder.priceInr > 0);
   const isDemoOrder = DEMO_SAMPLE_ORDERS.some((order) => order.orderNumber === activeOrder?.orderNumber);
 
   React.useEffect(() => {
-    setUtrInput('');
+    attach(undefined);setInfoReplyInput('');setUtrInput('');
     setReceiptUpload(null);
     setFeedbackMsg(null);
   }, [activeOrder?.id]);
@@ -284,21 +293,31 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
       return;
     }
     try {
-      await onSubmitCustomerInfoReply(activeOrder, cleanReply);
+      if(sending)return
+      send(true)
+      let replacement
+      if(upload){
+        const valid=validateUploadedFile({name:upload.name,type:upload.type,size:upload.size})
+        if(!valid.valid||upload.size>524000)throw Error(valid.errorEn||'Maximum 524 KB')
+        const dataUrl=await new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=()=>reject(Error('Cannot read file'));r.readAsDataURL(upload)})
+        replacement={fileName:sanitizeString(upload.name,140),sizeBytes:upload.size,mimeType:upload.type,dataUrl}
+      }
+      await onSubmitCustomerInfoReply(activeOrder, cleanReply,replacement);
+      attach(undefined)
       setInfoReplyInput('');
       setFeedbackMsg({
         type: 'success',
         text:
           lang === 'en'
-            ? 'Information submitted to Aditya Online Centre. Status updated to In Progress.'
-            : 'जानकारी भेज दी गई है। ऑर्डर की स्थिति "प्रगति पर" कर दी गई है।',
+            ? 'Information submitted to Aditya Online Centre.'
+            : 'जानकारी भेज दी गई है।',
       });
     } catch (err) {
       setFeedbackMsg({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Failed to submit reply.',
+        text: 'Could not send. Check the file and order status.',
       });
-    }
+    }finally{send(false)}
   };
 
   // ============================================================================
@@ -839,6 +858,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                 </li>)}</ol>
               </details>}
 
+              {activeOrder.adminNote&&<p className="doc-policy"><strong>{en?'Centre note':'सेंटर का संदेश'} · </strong>{activeOrder.adminNote}</p>}
               {/* Action Alert when Status is "Needs Customer Information" */}
               {activeOrder.status === 'Needs Customer Information' && (
                 <div className="bg-amber-50 border-l-4 border-amber-600 p-5 space-y-4">
@@ -859,7 +879,9 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                     </div>
                   </div>
 
-                  <form onSubmit={handleInfoReplySubmit} className="space-y-3">
+                  <form key={activeOrder.id} onSubmit={handleInfoReplySubmit} className="space-y-3">
+                    {verifiedCustomerId&&activeOrder.uploadedFileCount<12&&<label className="block text-sm">{en?'Attach replacement (optional, up to 524 KB)':'नया दस्तावेज़ (वैकल्पिक, 524 KB तक)'}
+                      <input className="block w-full" type="file" disabled={sending} accept=".pdf,.jpg,.jpeg,.png,.docx" onChange={e=>attach(e.target.files?.[0])}/></label>}
                     <label
                       htmlFor="customer-missing-info-reply"
                       className="block font-mono-tabular text-xs font-bold uppercase text-amber-950"
@@ -915,6 +937,16 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                     </span>
                   </div>
 
+                  {held&&<div className="biz panel"><p>{en?'Discount pending. Confirm the final fee before paying.':'छूट की जाँच बाकी है। पहले अंतिम राशि जाँचें।'}</p>
+                    <button disabled={retrying} onClick={async()=>{
+                      retry(true)
+                      try{
+                        const result=await business<{net:number}>('apply',{...offer,id:activeOrder.id})
+                        alert((en?'Final fee ₹':'अंतिम शुल्क ₹')+result.net)
+                        if(activeOrder.priceInr===result.net){sessionStorage.removeItem(retryKey);refresh()}
+                      }catch(e){alert((e as Error).message)}finally{retry(false)}
+                    }}>{en?'Retry offer':'फिर कोशिश करें'}</button>
+                    <button disabled={retrying} onClick={()=>{if(confirm('Continue at ₹'+activeOrder.priceInr+' without discount?')){sessionStorage.removeItem(retryKey);refresh()}}}>{en?'Continue at full price':'बिना छूट आगे बढ़ें'}</button></div>}
                   {/* Pay only for a confirmed, unpaid order owned by this account. */}
                   {canPayOrder &&
                     activeOrder.paymentStatus !== 'Pending Verification' &&

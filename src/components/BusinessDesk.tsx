@@ -15,7 +15,8 @@ import {
 import { BillActions, OrderBill } from './OrderBill';
 
 type Expense = { id: string; name: string; amount: number; at: number; voided?: boolean };
-type Desk = { expenses: Expense[]; bills: Bill[] };
+type Ledger = { id: string; amount: number; at: number; method: string };
+type Desk = { ledger?: Ledger[]; expenses: Expense[]; bills: Bill[] };
 type Entry = Credit & {
   id: string;
   kind: string;
@@ -96,6 +97,9 @@ function saveRows(bills: Bill[], expenses: Expense[], month: string) {
       x.voided ? 'Void' : 'Expense',
     ]),
   ];
+  exportCsv(data, 'Khata-' + month);
+}
+function exportCsv(data: (number | string)[][], name: string) {
   const csv = data
     .map((row) =>
       row
@@ -110,7 +114,7 @@ function saveRows(bills: Bill[], expenses: Expense[], month: string) {
         .join(','),
     )
     .join('\r\n');
-  download(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }), 'Khata-' + month + '.csv');
+  download(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }), name + '.csv');
 }
 function Referrals({ en }: { en: boolean }) {
   const [report, update] = React.useState<Report>();
@@ -241,7 +245,9 @@ export function BusinessDesk({
   en,
   orders,
   settings,
+  initialTab = 0,
 }: {
+  initialTab?: number;
   en: boolean;
   orders: ServiceOrder[];
   settings: CenterSettings;
@@ -249,7 +255,7 @@ export function BusinessDesk({
   const today = ist(Date.now()),
     current = today.slice(0, 7);
   const [month, monthSet] = React.useState(current);
-  const [tab, go] = React.useState(0);
+  const [tab, go] = React.useState(initialTab);
   const [data, set] = React.useState<Desk>();
   const [single, preview] = React.useState<Bill>();
   // Standalone printouts have their own number space and never enter the cloud ledger.
@@ -289,6 +295,7 @@ export function BusinessDesk({
   const [method, via] = React.useState('Cash');
   const [cost, spend] = React.useState(0);
   const [reason, describe] = React.useState('');
+  const [age, ages] = React.useState(0);
   const [day, choose] = React.useState('');
   const pending = React.useRef({ key: '', request: '' });
   const loading = React.useRef(0);
@@ -376,10 +383,49 @@ export function BusinessDesk({
     valid.flatMap((b) => b.items.filter((i) => i.government).map((i) => i.rate * i.qty)),
   );
   const due = all.filter((b) => !b.voided && b.total > b.paid);
-  const visible = (tab === 2 ? due : period).filter((b) =>
+  const visible = (
+    tab === 2
+      ? due.filter((b) => Date.parse(today) - Date.parse(ist(b.created)) >= age * 86400000)
+      : period
+  ).filter((b) =>
     (b.customer + ' ' + b.phone + ' ' + b.id).toLowerCase().includes(query.trim().toLowerCase()),
   );
-  const receipts = counter.flatMap((b) => b.payments).filter((p) => matches(p.at));
+  const receipts = counter
+    .flatMap((b) => b.payments.map((p) => ({ ...p, id: b.id })))
+    .filter((p) => matches(p.at));
+  const online = (data?.ledger || []).filter((p) => matches(p.at));
+  const movements = [
+    ...online.map((p) => ({ ...p, source: 'Online' })),
+    ...receipts.map((p) => ({ ...p, source: 'Counter' })),
+    ...counter
+      .filter((b) => b.voidedAt && matches(b.voidedAt) && b.paid)
+      .map((b) => ({
+        amount: -b.paid,
+        at: b.voidedAt!,
+        id: b.id,
+        method: 'Refund',
+        source: 'Counter',
+      })),
+    ...costs
+      .filter((e) => !e.voided)
+      .map((e) => ({ id: e.id, at: e.at, amount: -e.amount, method: e.name, source: 'Expense' })),
+  ].sort((a, b) => b.at - a.at);
+  const exportTransactions = () =>
+    exportCsv(
+      [
+        ['Date (IST)', 'Time (IST)', 'Order / Bill', 'Source', 'Mode / Reason', 'Amount (INR)'],
+        ...movements.map((m) => [
+          ist(m.at),
+          new Date(m.at + 19800000).toISOString().slice(11, 19),
+          m.id,
+          m.source,
+          m.method,
+          m.amount,
+        ]),
+      ],
+      'Payments-' + range,
+    );
+
   const refund = sum(counter.filter((b) => b.voidedAt && matches(b.voidedAt)).map((b) => b.paid));
   const metrics = [
     [en ? 'Billed' : 'बिल', fees],
@@ -387,7 +433,7 @@ export function BusinessDesk({
     [en ? 'Expenses' : 'खर्च', expense],
     [en ? 'Billed less govt. & expenses' : 'सरकारी शुल्क और खर्च के बाद', fees - government - expense],
     [
-      en ? 'Online verified¹' : 'ऑनलाइन सत्यापित¹',
+      en ? 'Verified by order date' : 'ऑर्डर तिथि से सत्यापित',
       sum(valid.filter((b) => b.online).map((b) => b.paid)),
     ],
     ...['Cash', 'UPI', 'Other'].map((m) => [
@@ -395,6 +441,15 @@ export function BusinessDesk({
       sum(receipts.filter((p) => p.method === m).map((p) => p.amount)),
     ]),
     [en ? 'Counter refunds' : 'काउंटर रिफंड', refund],
+    [
+      en ? 'Online receipts' : 'ऑनलाइन प्राप्त',
+      sum(online.filter((p) => p.amount > 0).map((p) => p.amount)),
+    ],
+    [
+      en ? 'Online refunds' : 'ऑनलाइन रिफंड',
+      -sum(online.filter((p) => p.amount < 0).map((p) => p.amount)),
+    ],
+    [en ? 'After refunds & costs' : 'खर्च व रिफंड के बाद', sum(movements.map((p) => p.amount))],
     [en ? 'All outstanding' : 'कुल बकाया', sum(due.map((b) => b.total - b.paid))],
   ] as [string, number][];
   return (
@@ -421,6 +476,18 @@ export function BusinessDesk({
           </button>
         ))}
       </div>
+      {tab === 2 && (
+        <label>
+          Days outstanding
+          <select value={age} onChange={(e) => ages(Number(e.target.value))}>
+            {[0, 7, 30, 60].map((n) => (
+              <option key={n} value={n}>
+                {n ? n + '+' : 'All'}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {tab === 4 ? (
         <Referrals en={en} />
       ) : (
@@ -469,8 +536,10 @@ export function BusinessDesk({
                 disabled={busy || (!data && !standalone)}
                 onClick={() => saveRows(period, costs, range)}
               >
-                ↓ CSV
+                ↓ Bills CSV
               </button>
+              {data && <button onClick={exportTransactions}>↓ Payments CSV</button>}
+              {data && tab === 3 && <button onClick={() => window.print()}>Print / PDF</button>}
             </div>
           )}
           {error && <p role="alert">{error}</p>}
@@ -498,7 +567,7 @@ export function BusinessDesk({
             <>
               <div className="biz-stats">
                 {metrics
-                  .filter((_, i) => data || [0, 4, 9].includes(i))
+                  .filter((_, i) => data || [0, 4, metrics.length - 1].includes(i))
                   .map(([k, v]) => (
                     <div key={k}>
                       {k}
@@ -508,9 +577,19 @@ export function BusinessDesk({
               </div>
               <p>
                 {en
-                  ? '¹ Online orders use order date and current verification. Counter collections use payment date. Dues cover all dates. Billed totals include unpaid fees.'
-                  : '¹ ऑनलाइन ऑर्डर की तारीख और वर्तमान पुष्टि। काउंटर पर भुगतान की तारीख। बकाया सभी दिनों का है। बिल में उधार शामिल है।'}
+                  ? 'Bills include dues. Collections use the recorded payment date in IST. Earlier online payments without a receipt date appear only in order totals.'
+                  : 'बिल में उधार शामिल है। वसूली भुगतान दर्ज होने की तिथि से है। पुराने बिना तारीख के भुगतान सिर्फ़ ऑर्डर में हैं।'}
               </p>
+              {data && (
+                <details className="desk-history">
+                  <summary>Transactions · {movements.length}</summary>
+                  {movements.map((m, i) => (
+                    <p key={i}>
+                      {ist(m.at)} · {m.id} · {m.source} · {m.method} · {money(m.amount)}
+                    </p>
+                  ))}
+                </details>
+              )}
               {data && (
                 <form
                   className="panel"

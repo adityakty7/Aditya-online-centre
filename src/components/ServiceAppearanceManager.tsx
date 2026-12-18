@@ -277,7 +277,11 @@ export const ServiceAppearanceManager: React.FC<ServiceAppearanceManagerProps> =
         updatedAt: new Date().toISOString(),
       };
 
-      const serialized = serializeServiceAppearanceConfig(normalizedConfig);
+      let serialized = serializeServiceAppearanceConfig(normalizedConfig);
+      try{
+        const position=JSON.parse(selectedService.appearanceConfigJson||'{}').catalogPosition
+        if(Number.isSafeInteger(position))serialized=JSON.stringify({...JSON.parse(serialized),catalogPosition:position})
+      }catch{/* Replace malformed legacy appearance. */}
       const updatedService: DigitalService = {
         ...selectedService,
         appearanceConfigJson: serialized,

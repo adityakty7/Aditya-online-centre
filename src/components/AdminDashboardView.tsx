@@ -1,3 +1,9 @@
+import {CatalogSequence} from './CatalogSequence'
+import {AdminBackups} from './AdminBackups'
+import {Overview, CasePanel, type Queue, closed, useOperations, reviewable, pending, matchesQueue} from './AdminDesk'
+import {business,money} from '../utils/business'
+import {Menu,BookOpen,ArrowLeft} from 'lucide-react'
+const navRank=(id:string)=>['dashboard','orders','payments','business','customers','messages','services','appearance','categories','documents','exam_radar','settings'].indexOf(id)
 import {OrderBill} from './OrderBill';
 import {BusinessDesk} from './BusinessDesk';
 import {BOOTSTRAPPED_ADMIN_EMAIL} from '../firebase';
@@ -138,6 +144,8 @@ interface AdminDashboardViewProps {
     order: ServiceOrder,
     file: { fileName: string; mimeType: string; sizeBytes: number; dataUrl: string }
   ) => Promise<void>;
+  reorder?:(ids:string[])=>Promise<void>
+  bulkSave?:(ids:string[],patch:Partial<DigitalService>)=>Promise<void>;
   onAdminSaveService: (service: DigitalService) => Promise<void>;
   onAdminDeleteService: (serviceId: string) => Promise<void>;
   onAdminSaveSettings: (settings: CenterSettings) => Promise<void>;
@@ -174,7 +182,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   onDeleteDocumentLibraryItem,
   onAdminUpdateOrder,
   onAdminUploadDeliverable,
-  onAdminSaveService,
+  onAdminSaveService,bulkSave,reorder,
   onAdminDeleteService,
   onAdminSaveSettings,
   contactMessages,
@@ -185,7 +193,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 }) => {
   const owner=isLiveAdmin&&userEmail===BOOTSTRAPPED_ADMIN_EMAIL;
   const [activeSection, setActiveSection] =
-    React.useState<AdminSection>('dashboard');
+    React.useState<AdminSection>(isLiveAdmin&&!owner?'services':'dashboard');
   const [appearanceServiceId, setAppearanceServiceId] = React.useState<string>(
     services[0]?.id || ''
   );
@@ -456,20 +464,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     setFormMaxPriceInr('120');
     setFormEtaEn('2 to 4 Hours');
     setFormEtaHi('2 से 4 घंटे');
-    setFormRequiredDocs('Aadhaar Card, Marksheet, Passport Photo');
-    const defaultInit = parseServiceDocumentRequirements(
-      undefined,
-      ['Aadhaar Card', 'Passport-size Photo', 'Signature'],
-      ['आधार कार्ड', 'पासपोर्ट साइज फोटो', 'हस्ताक्षर']
-    );
-    setFormDocRequirements(defaultInit);
+    setFormRequiredDocs('');
+    setFormDocRequirements([]);
     setDocBuilderSearch('');
-    setFormInstructionsEn(
-      'Upload clear scans or photos of your supporting documents.'
-    );
-    setFormInstructionsHi(
-      'अपने सहायक दस्तावेज़ों की साफ फोटो या PDF अपलोड करें।'
-    );
+    setFormInstructionsEn('');
+    setFormInstructionsHi('');
     setFormIsActive(true);
     setFormFeatured(false);
     setFormCustomFields([]);
@@ -738,15 +737,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     e.preventDefault();
     setServiceFormError(null);
 
-    if (formDocRequirements.length === 0) {
-      setServiceFormError(
-        lang === 'en'
-          ? 'Please select or add at least one document requirement from the Document Library.'
-          : 'कृपया दस्तावेज़ लाइब्रेरी से कम से कम एक आवश्यक दस्तावेज़ चुनें।'
-      );
-      return;
-    }
-
+    if(!formDocRequirements.length&&!confirm('Publish without requesting documents?'))return;
     const existingIds = services.map((s) => s.id);
     const resolvedId =
       serviceEditorMode === 'edit'
@@ -771,7 +762,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     const syncedLegacy = syncLegacyRequiredDocsFromRequirements(
       formDocRequirements
     );
-    const resolvedRequiredDocs = syncedLegacy.requiredDocsPipe;
+    const resolvedRequiredDocs = formDocRequirements.length?syncedLegacy.requiredDocsPipe:'No files needed||कोई दस्तावेज़ नहीं';
 
     const minP =
       formMinPriceInr.trim() !== '' ? Number(formMinPriceInr) : undefined;
@@ -928,9 +919,80 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   // ============================================================================
   const [statusFilter, setStatusFilter] = React.useState<string>('ALL');
   const [orderSearchQuery, setOrderSearchQuery] = React.useState('');
-  const [selectedOrderId, setSelectedOrderId] = React.useState<string>(
-    orders[0]?.id || ''
-  );
+  const [selectedOrderId, setSelectedOrderId] = React.useState('');
+  const [queue,filterQueue]=React.useState<Queue>('')
+  const [accountId,account]=React.useState('')
+  const [page,changePage]=React.useState(0)
+  const [menu,showMenu]=React.useState(false)
+  const [billTab,bill]=React.useState(0)
+  const [busy,wait]=React.useState(false)
+  React.useEffect(()=>{
+    if(statusMessage?.type!=='success')return
+    const timeout=setTimeout(()=>setStatusMessage(null),4500)
+    return ()=>clearTimeout(timeout)
+  },[statusMessage])
+  const [paymentSearch,findPayment]=React.useState('')
+  const [picked,pick]=React.useState<string[]>([])
+  const [targetCategory,target]=React.useState('')
+  const [limit,more]=React.useState(25)
+  function bulk(patch:Partial<DigitalService>){
+    if(!picked.length||!bulkSave)return
+    const names=services.filter(x=>picked.includes(x.id)).map(x=>x.titleEn)
+    if(!confirm(names.join('\n')+'\nApply to '+names.length+' services? '+Object.entries(patch).map(([k,v])=>k+' → '+v).join(', ')))return
+    safe(async()=>{await bulkSave(picked,patch);pick([])},'Updated '+names.length+' services')
+  }
+  const en=lang==='en'
+  const desk=useOperations(owner,activeSection)
+  const scroll=()=>window.scrollTo({top:0,behavior:'instant'})
+  function go(s:AdminSection,tab=0){
+    setStatusMessage(null);showMenu(false);bill(tab);setActiveSection(s);setSelectedOrderId('');scroll()
+    if(s==='orders'){filterQueue('');account('');setOrderSearchQuery('');setStatusFilter('ALL');changePage(0)}
+    if(s==='payments'){setPaymentStatusFilter(tab?'Pending Verification':'ALL');findPayment('');more(25)}
+    if(s==='messages'){setMessageFilter(tab?'New':'ALL');setMessageSearch('')}
+  }
+  function search(q:string,f:Queue='',id=''){
+    go('orders');setOrderSearchQuery(q);filterQueue(f);setSelectedOrderId(id)
+  }
+  function inspect(id:string){setSelectedOrderId(id);scroll()}
+  React.useEffect(()=>{if(!menu)return; const escape=(e:KeyboardEvent)=>{if(e.key==='Escape')showMenu(false)}
+  window.addEventListener('keydown',escape);return ()=>window.removeEventListener('keydown',escape)},[menu])
+  React.useEffect(()=>{changePage(0)},[statusFilter,orderSearchQuery,queue,accountId])
+  const filteredOrders = orders.filter(o=>{
+    if(accountId&&o.customerId!==accountId)return false
+    if(!matchesQueue(queue,o,desk)||statusFilter!=='ALL'&&o.status!==statusFilter)return false
+    const q=orderSearchQuery.trim().toLowerCase()
+    return !q||[o.orderNumber,o.customerName,o.customerPhone,o.serviceTitleEn,o.serviceTitleHi,o.paymentUtr].some(v=>v?.toLowerCase().includes(q))
+  })
+  const current=Math.min(page,Math.max(0,Math.ceil(filteredOrders.length/25)-1))
+  const visibleOrders=filteredOrders.slice(current*25,current*25+25)
+  async function safe(fn:()=>Promise<void>,text:string){
+    if(busy)return
+    wait(true)
+    try{await fn();setStatusMessage({type:'success',text})}
+    catch(e){setStatusMessage({type:'error',text:(e instanceof Error&&!e.message.startsWith('{'))?e.message:'Could not save. Refresh and check the order.'})}
+    finally{wait(false)}
+  }
+  function paymentButtons(o:ServiceOrder){
+   if(isLiveAdmin&&!owner)return <small>Owner only</small>
+   if(!reviewable(o)&&!pending(o))return <small>{closed(o)?o.status:o.paymentStatus}</small>
+   const utr=(o.paymentUtr||'').trim().toUpperCase()
+   const duplicate=reviewable(o)&&orders.find(x=>x.id!==o.id&&x.paymentStatus==='Verified'&&x.paymentMode!=='Cash'&&x.paymentUtr?.trim().toUpperCase()===utr)
+   function settle(method:string){
+     const reject=method==='Reject'
+     const reason=reject?prompt('Reason for rejecting '+o.orderNumber+' (visible to customer)')?.trim():''
+     if(reject&&!reason)return
+     if(!confirm([o.orderNumber,o.customerName,money(o.priceInr),method==='Cash'?'Confirm cash received':utr,reject?'Reject reference? '+reason:method==='UPI'?'Confirm bank credit received':''].join('\n')))return
+     safe(async()=>{
+       if(owner){await business('settle',{id:o.id,customerId:o.customerId,price:o.priceInr,status:o.status,payment:o.paymentStatus,utr,method,reason});desk.refresh()}
+       else await onAdminUpdateOrder(o,{paymentStatus:reject?'Rejected':'Verified',status:reject?'Awaiting Payment':'In Progress'},reason||method)
+     },o.orderNumber+' · '+(reject?'Rejected':'Payment recorded'))
+   }
+   return <div className="desk-pay">{duplicate&&<b>Already credited · {duplicate.orderNumber}</b>}
+   {reviewable(o)?<><button disabled={busy||!!duplicate} onClick={()=>settle('UPI')}>{en?'Verify':'सत्यापित करें'}</button>
+   <button className="reject" disabled={busy} onClick={()=>settle('Reject')}>{en?'Reject':'अस्वीकार'}</button></>:
+   <button disabled={busy} onClick={()=>settle('Cash')}>{en?'Record cash':'नकद दर्ज करें'}</button>}</div>
+  }
+
 
   // Customer directory search
   const [customerSearch, setCustomerSearch] = React.useState('');
@@ -945,18 +1007,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   >('ALL');
   const [messageSearch, setMessageSearch] = React.useState('');
 
-  const selectedOrder = React.useMemo(
-    () =>
-      orders.find((o) => o.id === selectedOrderId) ||
-      orders.find((o) => o.orderNumber === selectedOrderId) ||
-      orders[0] ||
-      null,
-    [orders, selectedOrderId]
-  );
-
+  const selectedOrder = activeSection==='orders'?filteredOrders.find(o=>o.id===selectedOrderId):undefined
   React.useEffect(()=>{
-    if(isLiveAdmin && selectedOrder)onInspectOrder?.(selectedOrder.orderNumber);
-  },[selectedOrder?.orderNumber,isLiveAdmin,onInspectOrder]);
+    if(owner)onInspectOrder?.(selectedOrder?.orderNumber||'')
+    if(!selectedOrder && selectedOrderId)setSelectedOrderId('')
+  },[selectedOrder?.orderNumber,isLiveAdmin,onInspectOrder,selectedOrderId])
+
 
   const [editPrice, setEditPrice] = React.useState<number>(
     selectedOrder?.priceInr || 80
@@ -1098,7 +1154,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       setEditAdminNote(selectedOrder.adminNote);
       setEditMissingPrompt(selectedOrder.missingInfoRequest);
     }
-  }, [selectedOrder?.id, selectedOrder?.status, selectedOrder?.paymentStatus]);
+  }, [selectedOrder?.id, selectedOrder?.updatedAt, selectedOrder?.status, selectedOrder?.paymentStatus,selectedOrder?.priceInr,selectedOrder?.adminNote,selectedOrder?.estimatedCompletion,selectedOrder?.missingInfoRequest]);
 
   // UPI Settings State
   const [upiId, setUpiId] = React.useState(settings.upiId);
@@ -1169,20 +1225,6 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     return filteredAndSortedServices.slice(start, start + SERVICES_PER_PAGE);
   }, [filteredAndSortedServices, srvPage]);
 
-  const filteredOrders = React.useMemo(() => {
-    const q = orderSearchQuery.trim().toLowerCase();
-    return orders.filter((o) => {
-      if (statusFilter !== 'ALL' && o.status !== statusFilter) return false;
-      if (!q) return true;
-      return (
-        o.orderNumber.toLowerCase().includes(q) ||
-        o.customerName.toLowerCase().includes(q) ||
-        o.customerPhone.toLowerCase().includes(q) ||
-        o.serviceTitleEn.toLowerCase().includes(q) ||
-        o.paymentUtr.toLowerCase().includes(q)
-      );
-    });
-  }, [orders, statusFilter, orderSearchQuery]);
 
   const filteredCustomers = React.useMemo(() => {
     const q = customerSearch.trim().toLowerCase();
@@ -1196,12 +1238,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     );
   }, [customerSummaries, customerSearch]);
 
-  const filteredPayments = React.useMemo(() => {
-    return orders.filter((o) => {
-      if (paymentStatusFilter === 'ALL') return true;
-      return o.paymentStatus === paymentStatusFilter;
+  const filteredPayments = orders.filter((o) => {
+      if(![o.customerName,o.customerPhone,o.orderNumber,o.paymentUtr].some(v=>v?.toLowerCase().includes(paymentSearch.toLowerCase().trim())))return false
+      if(paymentStatusFilter==='Pending Verification')return reviewable(o)
+      return paymentStatusFilter==='ALL'||o.paymentStatus===paymentStatusFilter
     });
-  }, [orders, paymentStatusFilter]);
 
   const filteredMessages = React.useMemo(() => {
     const q = messageSearch.trim().toLowerCase();
@@ -1218,50 +1259,6 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     });
   }, [contactMessages, messageFilter, messageSearch]);
 
-  const recentActivityFeed = React.useMemo(() => {
-    const items: Array<{
-      id: string;
-      title: string;
-      subtitle: string;
-      timestamp: string;
-      kind: 'order' | 'service' | 'message';
-    }> = [];
-
-    for (const ord of orders.slice(0, 6)) {
-      items.push({
-        id: `act-ord-${ord.id}`,
-        title: `${ord.orderNumber} · ${ord.status}`,
-        subtitle: `${ord.customerName} — ${ord.serviceTitleEn} (₹${ord.priceInr})`,
-        timestamp: ord.updatedAt || ord.createdAt,
-        kind: 'order',
-      });
-    }
-
-    for (const srv of services.slice(0, 4)) {
-      items.push({
-        id: `act-srv-${srv.id}`,
-        title: `${srv.titleEn} (${srv.isActive ? 'Active' : 'Inactive'})`,
-        subtitle: `Catalog Service · ₹${srv.priceInr} · ${srv.estimatedTimeEn}`,
-        timestamp: srv.updatedAt,
-        kind: 'service',
-      });
-    }
-
-    for (const msg of contactMessages.slice(0, 3)) {
-      items.push({
-        id: `act-msg-${msg.id}`,
-        title: `Inquiry: ${msg.subject} (${msg.status})`,
-        subtitle: `${msg.name} (${msg.phone})`,
-        timestamp: msg.createdAt,
-        kind: 'message',
-      });
-    }
-
-    return items
-      .sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)))
-      .slice(0, 8);
-  }, [orders, services, contactMessages]);
-
   const getCategoryLabel = (catKey: ServiceCategoryKey) => {
     const found = categoriesList.find((c) => c.key === catKey);
     if (!found) return catKey;
@@ -1273,7 +1270,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   // ============================================================================
   if (!isAuthorizedAdmin) {
     return (
-      <div className="bg-[#F7F3EA] min-h-screen">
+      <div className="desk-gate">
         <section className="editorial-dark-grid text-[#F7F3EA] border-b border-[#272732] py-14 sm:py-20">
           <div className="max-w-4xl mx-auto px-4 sm:px-6">
             <div className="glass-obsidian-panel p-6 sm:p-10 space-y-6">
@@ -1283,7 +1280,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   <Lock className="w-4 h-4 text-[#FFB547]" />
                   <span>
                     {lang === 'en'
-                      ? '04. ROLE-BASED SECURITY ENFORCEMENT'
+                      ? 'Aditya Online Centre · Staff'
                       : '04. सुरक्षित एडमिन नियंत्रण'}
                   </span>
                 </div>
@@ -1291,13 +1288,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
               <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#F7F3EA] tracking-tight leading-[1.06]">
                 {lang === 'en'
-                  ? 'Protected Admin Panel — Authorized Access Only.'
-                  : 'सुरक्षित एडमिन पैनल — केवल अधिकृत प्रवेश।'}
+                  ? 'Sign in to your workspace'
+                  : 'एडमिन पैनल में लॉगिन करें'}
               </h1>
 
               <p className="text-sm sm:text-base text-[#D8D3C8] max-w-2xl leading-relaxed">
                 {lang === 'en'
-                  ? 'Admin access is strictly restricted to the verified Aditya Online Center administrator account enforced by Firestore Security Rules.'
+                  ? 'Use the Google account authorised by the centre to manage services and orders.'
                   : 'एडमिन पैनल केवल आदित्य ऑनलाइन सेंटर के अधिकृत व्यवस्थापक (Admin) खाते के लिए सुरक्षित है।'}
               </p>
 
@@ -1316,8 +1313,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   className="min-h-[48px] px-6 py-3.5 bg-[#FF5C35] hover:bg-[#E54922] text-white text-sm font-bold transition-colors shadow-lg shadow-[#FF5C35]/25"
                 >
                   {lang === 'en'
-                    ? 'Sign In with Authorized Admin Account (adityakty77@gmail.com)'
-                    : 'अधिकृत एडमिन खाते (adityakty77@gmail.com) से लॉगिन करें'}
+                    ? 'Continue with Google'
+                    : 'अधिकृत एडमिन खाते से लॉगिन करें'}
                 </button>
               </div>
             </div>
@@ -1409,7 +1406,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     },
     {
       id: 'appearance',
-      labelEn: 'Service Appearance & 3D Images',
+      labelEn: 'Service artwork',
       labelHi: 'सेवा दिखावट व 3D इमेज',
       count: services.length,
       icon: <Sparkles className="w-4 h-4 shrink-0" />,
@@ -1437,7 +1434,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     },
     {
       id: 'exam_radar',
-      labelEn: 'Exam Radar (01.B)',
+      labelEn: 'Exam Radar',
       labelHi: 'परीक्षा रडार (01.B)',
       count: examRadarItems.length,
       icon: <Star className="w-4 h-4 shrink-0" />,
@@ -1450,21 +1447,21 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       icon: <Users className="w-4 h-4 shrink-0" />,
     },
     ...(owner?[{
-      id:'business' as const,labelEn:'Billing & Khata',labelHi:'बिल और खाता',count:0,
+      id:'business' as const,labelEn:'Billing & Khata',labelHi:'बिल और खाता',count:desk.cash?desk.cash.bills.filter(b=>!b.voided&&b.paid<b.total).length+orders.filter(o=>!closed(o)&&o.paymentStatus!=='Verified'&&o.priceInr>0).length:undefined,
       icon:<CreditCard className="w-4 h-4 shrink-0"/>
     }]:[]),
     {
       id: 'payments',
       labelEn: 'Payments',
       labelHi: 'भुगतान',
-      count: orderMetrics.pendingVerificationCount,
+      count: orders.filter(reviewable).length,
       icon: <CreditCard className="w-4 h-4 shrink-0" />,
     },
     {
       id: 'messages',
       labelEn: 'Contact Messages',
       labelHi: 'संपर्क संदेश',
-      count: contactMessages.length,
+      count: contactMessages.filter(m=>m.status==="New").length,
       icon: <MessageSquare className="w-4 h-4 shrink-0" />,
     },
     {
@@ -1478,93 +1475,39 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   return (
     <section
       aria-label="Admin Service Management Dashboard"
-      className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 sm:py-8"
+      className="desk-root"
     >
-      <div className="flex flex-col lg:flex-row gap-6 items-start">
+      <div className="desk-dock">
+      {(!isLiveAdmin||owner)&&<>
+      <button aria-current={activeSection==='dashboard'} onClick={()=>go('dashboard')}><LayoutDashboard/>{en?'Today':'आज'}</button>
+      <button aria-current={activeSection==='orders'} onClick={()=>go('orders')}><ClipboardList/>{en?'Orders':'ऑर्डर'}</button>
+      {owner?<><button className="dock-new" onClick={()=>go('business',1)}><Plus/>{en?'Bill':'बिल'}</button>
+      <button aria-current={activeSection==='business'} onClick={()=>go('business',3)}><BookOpen/>{en?'Khata':'खाता'}</button></>:<button onClick={()=>go('services')}><Layers/>Services</button>}
+      </>}
+      {isLiveAdmin&&!owner&&<button onClick={()=>go('services')}><Layers/>Services</button>}
+      <button aria-expanded={menu} onClick={()=>showMenu(!menu)}><Menu/>{en?'More':'मेनू'}</button>
+      </div>
+      <div className="desk-frame">
         {/* =================================================================== */}
         {/* LEFT SIDEBAR NAVIGATION (Desktop) & TOP SCROLLABLE NAV (Mobile)     */}
         {/* =================================================================== */}
-        <aside
-          aria-label="Admin Workspace Navigation"
-          className="w-full lg:w-64 shrink-0 bg-[#101014] border border-[#272732] rounded-2xl shadow-xl text-[#F7F3EA] p-4 lg:sticky lg:top-20 space-y-4"
-        >
-          <div className="pb-3.5 border-b border-white/10 flex items-center justify-between lg:block">
-            <div className="space-y-2">
-              <BrandLogo
-                variant="sidebar"
-                lang={lang}
-                subtitleText={
-                  isLiveAdmin ? 'LIVE FIRESTORE ADMIN' : 'KATEYA · ADMIN DESK'
-                }
-              />
-              <div>
-                <h1 className="text-sm font-extrabold text-[#F7F3EA] tracking-tight font-display">
-                  {lang === 'en' ? 'Admin Control Center' : 'एडमिन कंट्रोल पैनल'}
-                </h1>
-                <p className="font-mono-tabular text-[10px] text-[#D8D3C8]">
-                  {lang === 'en' ? 'KATEYA · OPERATIONS' : 'कटेया डिजिटल संचालन'}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={openCreateServiceModal}
-              className="lg:hidden min-h-[40px] px-3 py-1.5 bg-[#FF5C35] hover:bg-[#E04823] text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{lang === 'en' ? 'Add Service' : 'नई सेवा'}</span>
-            </button>
-          </div>
-
-          {/* Navigation Links — Responsive wrap on mobile, vertical stack on desktop */}
-          <nav
-            aria-label="Admin Sections"
-            className="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-col gap-1"
-          >
-            {sidebarItems.map((item, idx) => {
-              const isActive = activeSection === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  data-testid={`admin-tab-${item.id}`}
-                  onClick={() => setActiveSection(item.id)}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`min-h-[42px] px-3 py-2 text-xs sm:text-sm font-semibold transition-all flex items-center justify-between gap-2 whitespace-nowrap border-l-2 ${
-                    isActive
-                      ? 'bg-[#FF5C35] text-white border-l-[#FFB547]'
-                      : 'text-[#D6D1C7] border-l-transparent bg-[#18181F]/60 lg:bg-transparent hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  <span className="flex items-center gap-2 truncate">
-                    <span className="font-mono-tabular text-[10px] opacity-75">
-                      0{idx + 1}
-                    </span>
-                    <span className="truncate">
-                      {lang === 'en' ? item.labelEn : item.labelHi}
-                    </span>
-                  </span>
-                  {item.count !== undefined && (
-                    <span
-                      className={`font-mono-tabular text-[11px] font-bold px-1.5 py-0.5 shrink-0 ${
-                        isActive
-                          ? 'bg-black/25 text-white'
-                          : 'bg-[#18181F] text-[#FFB547]'
-                      }`}
-                    >
-                      {item.count}
-                    </span>
-                  )}
+        {menu&&<button aria-label="Close navigation" className="desk-shade" onClick={()=>showMenu(false)}/>}
+        <aside className={'desk-side'+(menu?' is-open':'')} aria-label="Admin Workspace Navigation">
+          <div className="desk-brand"><i>A</i><span>Aditya<small>{isLiveAdmin?'Kateya  /  Admin':'Demo workspace'}</small></span><button aria-label="Close" onClick={()=>showMenu(false)}><X/></button></div>
+          <nav aria-label="Admin Sections">
+            {sidebarItems.filter(item=>!isLiveAdmin||owner||['services','categories','appearance','documents','exam_radar'].includes(item.id)).sort((a,b)=>navRank(a.id)-navRank(b.id)).map(item=>{
+              const isActive=activeSection===item.id
+              return <button key={item.id} type="button" data-testid={'admin-tab-'+item.id} onClick={()=>go(item.id)} aria-current={isActive?'page':undefined}>
+                {item.icon}<span>{en?item.labelEn:item.labelHi}</span>
+                 {item.count!==undefined&&<b>{item.count}</b>}
                 </button>
-              );
             })}
           </nav>
 
           <div className="hidden lg:block pt-3.5 border-t border-[#272732]">
             <button
               type="button"
-              onClick={openCreateServiceModal}
+              onClick={()=>{showMenu(false);openCreateServiceModal()}}
               className="w-full min-h-[44px] px-4 py-2.5 bg-[#FF5C35] hover:bg-[#E04823] text-white text-xs font-bold transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
@@ -1578,7 +1521,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         {/* =================================================================== */}
         {/* MAIN WORKSPACE CONTENT AREA                                         */}
         {/* =================================================================== */}
-        <div className="flex-1 min-w-0 w-full space-y-6">
+        <div className="desk-main flex-1 min-w-0 w-full space-y-6" data-panel={activeSection}>
           {/* Global Admin Status Banner */}
           {statusMessage && (
             <div
@@ -1611,306 +1554,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           {/* ================================================================= */}
           {/* SECTION 1: DASHBOARD OVERVIEW                                     */}
           {/* ================================================================= */}
-          {activeSection === 'dashboard' && (
-            <div className="space-y-6">
-              {/* Top Executive Glassmorphic Context Bar */}
-              <div className="glass-bento-flagship text-[#F7F3EA] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <div className="font-mono-tabular text-xs font-bold uppercase tracking-[0.18em] text-[#FF5C35]">
-                    {lang === 'en'
-                      ? '01. ADMIN WORKSPACE · EXECUTIVE OVERVIEW'
-                      : '01. एडमिन कार्यक्षेत्र · अवलोकन'}
-                  </div>
-                  <h2 className="text-xl sm:text-2xl font-extrabold text-[#F7F3EA] mt-1 tracking-tight font-display">
-                    {lang === 'en'
-                      ? 'Aditya Online Center — Operations Hub'
-                      : 'आदित्य ऑनलाइन सेंटर — मुख्य डैशबोर्ड'}
-                  </h2>
-                </div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  {onOpenBackupModal && (
-                    <button
-                      type="button"
-                      onClick={onOpenBackupModal}
-                      className="min-h-[42px] px-3.5 py-2 bg-gradient-to-r from-emerald-600/30 to-blue-600/30 hover:from-emerald-600/50 hover:to-blue-600/50 border border-emerald-400/40 text-[#F7F3EA] text-xs font-mono-tabular font-bold uppercase tracking-wider transition-all flex items-center gap-2 shadow-sm"
-                    >
-                      <CloudUpload className="w-4 h-4 text-emerald-400" />
-                      <span>{lang === 'en' ? 'Project ZIP & Drive' : 'प्रोजेक्ट ZIP व ड्राइव'}</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    data-testid="dashboard-open-appearance-btn"
-                    onClick={() => setActiveSection('appearance')}
-                    className="min-h-[42px] px-4 py-2 bg-[#FFB547]/15 hover:bg-[#FFB547]/30 border border-[#FFB547]/50 text-[#FFB547] text-xs font-mono-tabular font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 whitespace-nowrap"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>
-                      {lang === 'en'
-                        ? 'Service Appearance & 3D Images'
-                        : 'सेवा दिखावट व 3D इमेज'}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveSection('services')}
-                    className="min-h-[42px] px-4 py-2 bg-white/[0.08] hover:bg-white/[0.14] border border-white/20 text-[#F7F3EA] text-xs font-mono-tabular font-semibold uppercase tracking-wider transition-colors whitespace-nowrap"
-                  >
-                    {lang === 'en' ? 'Manage Services' : 'सेवा प्रबंधन'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={openCreateServiceModal}
-                    className="min-h-[42px] px-4 py-2 bg-[#FF5C35] hover:bg-[#E04823] text-white text-xs font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>
-                      {lang === 'en' ? 'Add New Service' : 'नई सेवा जोड़ें'}
-                    </span>
-                  </button>
-                </div>
-              </div>
-
-              {/* 7 Overview Metric Ledger (Glassmorphic Cream Grid) */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 border-t border-l border-[#101014] glass-cream-panel">
-                <div className="border-r border-b border-[#101014] p-4">
-                  <div className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#787166]">
-                    {lang === 'en' ? 'Total Services' : 'कुल सेवाएं'}
-                  </div>
-                  <div
-                    data-testid="metric-total-services"
-                    className="text-2xl font-extrabold text-[#101014] font-mono-tabular mt-1.5"
-                  >
-                    {serviceMetrics.totalServices}
-                  </div>
-                  <div className="text-[11px] text-[#787166] mt-1">
-                    {lang === 'en' ? 'Catalog items' : 'कैटलॉग सेवाएं'}
-                  </div>
-                </div>
-
-                <div className="border-r border-b border-[#101014] p-4">
-                  <div className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#787166]">
-                    {lang === 'en' ? 'Active Services' : 'सक्रिय सेवाएं'}
-                  </div>
-                  <div
-                    data-testid="metric-active-services"
-                    className="text-2xl font-extrabold text-emerald-700 font-mono-tabular mt-1.5"
-                  >
-                    {serviceMetrics.activeServices}
-                  </div>
-                  <div className="text-[11px] text-[#787166] mt-1">
-                    {lang === 'en' ? 'Live for orders' : 'ग्राहकों के लिए उपलब्ध'}
-                  </div>
-                </div>
-
-                <div className="border-r border-b border-[#101014] p-4">
-                  <div className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#787166]">
-                    {lang === 'en' ? 'Inactive Services' : 'निष्क्रिय सेवाएं'}
-                  </div>
-                  <div
-                    data-testid="metric-inactive-services"
-                    className="text-2xl font-extrabold text-[#4A463E] font-mono-tabular mt-1.5"
-                  >
-                    {serviceMetrics.inactiveServices}
-                  </div>
-                  <div className="text-[11px] text-[#787166] mt-1">
-                    {lang === 'en' ? 'Paused / hidden' : 'रोकी गई सेवाएं'}
-                  </div>
-                </div>
-
-                <div className="border-r border-b border-[#101014] p-4">
-                  <div className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#787166]">
-                    {lang === 'en' ? 'Total Orders' : 'कुल ऑर्डर'}
-                  </div>
-                  <div
-                    data-testid="metric-total-orders"
-                    className="text-2xl font-extrabold text-[#101014] font-mono-tabular mt-1.5"
-                  >
-                    {orderMetrics.total}
-                  </div>
-                  <div className="text-[11px] text-[#787166] mt-1">
-                    {lang === 'en' ? 'All submissions' : 'सभी प्राप्त ऑर्डर'}
-                  </div>
-                </div>
-
-                <div className="border-r border-b border-[#101014] p-4">
-                  <div className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#787166]">
-                    {lang === 'en' ? 'Pending Orders' : 'लंबित ऑर्डर'}
-                  </div>
-                  <div
-                    data-testid="metric-pending-orders"
-                    className="text-2xl font-extrabold text-amber-700 font-mono-tabular mt-1.5"
-                  >
-                    {orderMetrics.pendingAction}
-                  </div>
-                  <div className="text-[11px] text-[#787166] mt-1">
-                    {lang === 'en' ? 'Awaiting review/pay' : 'समीक्षा/भुगतान लंबित'}
-                  </div>
-                </div>
-
-                <div className="border-r border-b border-[#101014] p-4">
-                  <div className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#787166]">
-                    {lang === 'en' ? 'Completed Orders' : 'पूर्ण ऑर्डर'}
-                  </div>
-                  <div
-                    data-testid="metric-completed-orders"
-                    className="text-2xl font-extrabold text-[#C83713] font-mono-tabular mt-1.5"
-                  >
-                    {orderMetrics.completedDelivered}
-                  </div>
-                  <div className="text-[11px] text-[#787166] mt-1">
-                    {lang === 'en' ? 'Ready / delivered' : 'तैयार / वितरित'}
-                  </div>
-                </div>
-
-                <div className="border-r border-b border-[#101014] p-4 col-span-2 sm:col-span-2 xl:col-span-1">
-                  <div className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#787166]">
-                    {lang === 'en' ? 'Verified Revenue' : 'सत्यापित आय'}
-                  </div>
-                  <div
-                    data-testid="metric-verified-revenue"
-                    className="text-2xl font-extrabold text-emerald-700 font-mono-tabular mt-1.5"
-                  >
-                    ₹{orderMetrics.verifiedRevenueInr}
-                  </div>
-                  <div className="text-[11px] text-[#787166] mt-1">
-                    {lang === 'en' ? 'Confirmed UPI' : 'सत्यापित UPI भुगतान'}
-                  </div>
-                </div>
-              </div>
-
-              {/* Recent Orders & Recent Activity Split */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                {/* Recent Orders Table */}
-                <div className="lg:col-span-7 bg-[#FFFDF9] border border-[#101014] p-5 space-y-4">
-                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#DCD4C6]">
-                    <div>
-                      <div className="text-[10px] font-mono-tabular uppercase tracking-[0.2em] text-[#C83713] font-bold">
-                        01.A — INCOMING DOSSIERS
-                      </div>
-                      <h3 className="text-base font-extrabold text-[#101014] font-display mt-0.5">
-                        {lang === 'en' ? 'Recent Customer Orders' : 'हाल के ग्राहक ऑर्डर'}
-                      </h3>
-                      <p className="text-xs text-[#787166]">
-                        {lang === 'en'
-                          ? 'Latest orders submitted by customers in Kateya & nearby areas'
-                          : 'ग्राहकों द्वारा हाल ही में भेजे गए ऑर्डर'}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveSection('orders')}
-                      className="text-xs font-mono-tabular font-bold uppercase tracking-[0.14em] text-[#C83713] hover:text-[#101014] whitespace-nowrap"
-                    >
-                      {lang === 'en' ? 'View All Orders →' : 'सभी ऑर्डर देखें →'}
-                    </button>
-                  </div>
-
-                  <div className="overflow-x-auto border border-[#DCD4C6]">
-                    <table className="w-full text-left border-collapse text-xs">
-                      <thead>
-                        <tr className="bg-[#101014] text-[#F7F3EA] font-mono-tabular text-[10px] uppercase tracking-[0.14em]">
-                          <th className="py-2.5 px-3 font-semibold">Order ID</th>
-                          <th className="py-2.5 px-3 font-semibold">Customer & Service</th>
-                          <th className="py-2.5 px-3 font-semibold text-right">Fee</th>
-                          <th className="py-2.5 px-3 font-semibold">Status</th>
-                          <th className="py-2.5 px-3 font-semibold text-right">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#DCD4C6]">
-                        {orders.length === 0 ? (
-                          <tr>
-                            <td colSpan={5} className="py-8 px-4 text-center text-xs text-[#787166]">
-                              {lang === 'en'
-                                ? 'No orders in current queue. Submit an order or open Orders tab.'
-                                : 'वर्तमान कतार में कोई ऑर्डर नहीं है।'}
-                            </td>
-                          </tr>
-                        ) : (
-                          orders.slice(0, 5).map((ord) => (
-                            <tr key={ord.id} className="hover:bg-[#F7F3EA]/70">
-                              <td className="py-3 px-3 font-mono-tabular font-bold text-[#C83713] whitespace-nowrap">
-                                {ord.orderNumber}
-                              </td>
-                              <td className="py-3 px-3">
-                                <div className="font-semibold text-[#101014]">
-                                  {ord.customerName}
-                                </div>
-                                <div className="text-[#4A463E] truncate max-w-[180px]">
-                                  {ord.serviceTitleEn}
-                                </div>
-                              </td>
-                              <td className="py-3 px-3 text-right font-mono-tabular font-semibold text-[#101014] whitespace-nowrap">
-                                ₹{ord.priceInr}
-                              </td>
-                              <td className="py-3 px-3">
-                                <div className="font-semibold text-[#101014]">
-                                  {ord.status}
-                                </div>
-                                <div className="text-[#787166]">
-                                  {ord.paymentStatus}
-                                </div>
-                              </td>
-                              <td className="py-3 px-3 text-right whitespace-nowrap">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setSelectedOrderId(ord.id);
-                                    setActiveSection('orders');
-                                  }}
-                                  className="px-2.5 py-1 bg-[#101014] hover:bg-[#FF5C35] text-[#F7F3EA] hover:text-[#101014] font-mono-tabular text-[10px] font-bold uppercase tracking-[0.12em] transition-colors"
-                                >
-                                  {lang === 'en' ? 'Inspect' : 'जांचें'}
-                                </button>
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* Recent Activity Log */}
-                <div className="lg:col-span-5 bg-[#FFFDF9] border border-[#101014] p-5 space-y-4">
-                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#DCD4C6]">
-                    <div>
-                      <div className="text-[10px] font-mono-tabular uppercase tracking-[0.2em] text-[#C83713] font-bold">
-                        01.B — AUDIT TELEMETRY
-                      </div>
-                      <h3 className="text-base font-extrabold text-[#101014] font-display mt-0.5">
-                        {lang === 'en' ? 'Recent Activity' : 'हाल की गतिविधि'}
-                      </h3>
-                      <p className="text-xs text-[#787166]">
-                        {lang === 'en'
-                          ? 'Latest order transitions, catalog updates, and inquiries'
-                          : 'ऑर्डर, सेवा और संदेश अपडेट'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <ul className="divide-y divide-[#DCD4C6] text-xs">
-                    {recentActivityFeed.map((act) => (
-                      <li key={act.id} className="py-3 first:pt-0 last:pb-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-[#101014]">
-                            {act.title}
-                          </span>
-                          <span className="font-mono-tabular text-[11px] text-[#787166] shrink-0">
-                            {new Date(act.timestamp).toLocaleDateString()}
-                          </span>
-                        </div>
-                        <div className="text-[#4A463E] mt-0.5 truncate">
-                          {act.subtitle}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </div>
-          )}
-
+          {activeSection==='dashboard'&&<Overview en={en} owner={owner} orders={orders} messages={contactMessages} desk={desk} go={go} search={search} notices={examRadarItems} backup={onOpenBackupModal}/>}
           {/* ================================================================= */}
           {/* SECTION 2: COMPLETE SERVICE MANAGEMENT (CRUD)                     */}
           {/* ================================================================= */}
@@ -1933,7 +1577,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
                 <button
                   type="button"
-                  onClick={openCreateServiceModal}
+                  onClick={()=>{showMenu(false);openCreateServiceModal()}}
                   className="min-h-[44px] px-5 py-2.5 bg-[#FF5C35] hover:bg-[#E04823] text-white text-xs sm:text-sm font-bold transition-colors flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
                 >
                   <Plus className="w-4 h-4" />
@@ -1943,7 +1587,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 </button>
               </div>
 
-              {/* Search, Category Filter, Status Filter & Sorting Bar */}
+              {reorder&&<CatalogSequence en={en} services={services} save={reorder}/>}
               <div className="bg-[#FFFDF9] border border-[#101014] p-5 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
                   {/* Search Input */}
@@ -2046,7 +1690,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
                 {/* Status Filter Segmented Controls + Result Summary */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#E6DFD3]">
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+                  <div className="desk-filters flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
                     {(
                       [
                         {
@@ -2120,7 +1764,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={openCreateServiceModal}
+                        onClick={()=>{showMenu(false);openCreateServiceModal()}}
                         className="min-h-[40px] px-4 py-2 bg-[#FF5C35] hover:bg-[#E04823] text-white text-xs font-semibold rounded-xl"
                       >
                         {lang === 'en' ? '+ Add New Service' : '+ नई सेवा जोड़ें'}
@@ -2128,6 +1772,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     </div>
                   </div>
                 ) : (
+                  <>{bulkSave&&<div className="desk-bulk"><label><input type="checkbox" checked={paginatedServices.length>0&&paginatedServices.every(x=>picked.includes(x.id))} onChange={e=>pick(e.target.checked?paginatedServices.map(x=>x.id):[])}/> {en?'This page':'यह पेज'} · {picked.length}</label>
+                  {!!picked.length&&<><select aria-label="Select category" value={targetCategory} onChange={e=>target(e.target.value)}><option value="">Category</option>{categoriesList.filter(c=>c.key!=='all').map(c=><option key={c.key} value={c.key}>{en?c.labelEn:c.labelHi}</option>)}</select>
+                  <button disabled={busy||!targetCategory} onClick={()=>bulk({category:targetCategory as ServiceCategoryKey})}>Move</button>
+                  <button disabled={busy} onClick={()=>bulk({isActive:false})}>Pause</button><button disabled={busy} onClick={()=>bulk({isActive:true})}>Activate</button>
+                  <button disabled={busy} onClick={()=>pick([])}>Clear</button></>}</div>}
                   <div className="overflow-x-auto border border-[#101014]">
                     <table className="w-full text-left border-collapse text-xs sm:text-sm">
                       <thead>
@@ -2148,7 +1797,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             {lang === 'en' ? 'Status · Updated' : 'स्थिति · अपडेट'}
                           </th>
                           <th className="py-3 px-4 font-semibold text-right">
-                            {lang === 'en' ? 'Actions (CRUD)' : 'कार्यवाही'}
+                            {lang === 'en' ? 'Actions' : 'कार्यवाही'}
                           </th>
                         </tr>
                       </thead>
@@ -2172,7 +1821,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             >
                               <td className="py-3.5 px-4">
                                 <div className="font-bold text-[#101014]">
-                                  {srv.titleEn}
+                                  {bulkSave&&<input type="checkbox" className="mr-2" aria-label={'Select '+srv.titleEn} checked={picked.includes(srv.id)} onChange={e=>pick(e.target.checked?[...picked,srv.id]:picked.filter(id=>id!==srv.id))}/>}{srv.titleEn}
                                 </div>
                                 <div className="text-xs text-[#4A463E] mt-0.5">
                                   {srv.titleHi}
@@ -2331,7 +1980,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         })}
                       </tbody>
                     </table>
-                  </div>
+                  </div></>
                 )}
 
                 {/* Pagination Bar */}
@@ -2393,7 +2042,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 <div>
                   <div className="font-mono-tabular text-xs font-bold uppercase tracking-[0.18em] text-[#FF5C35]">
                     {lang === 'en'
-                      ? '03. CATEGORY ARCHITECTURE'
+                      ? 'Categories'
                       : '03. सेवा श्रेणी प्रबंधन'}
                   </div>
                   <h2 className="text-xl sm:text-2xl font-extrabold text-[#F7F3EA] mt-1 font-display">
@@ -2608,7 +2257,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 <div>
                   <div className="font-mono-tabular text-xs font-bold uppercase tracking-[0.18em] text-[#FF5C35]">
                     {lang === 'en'
-                      ? '04. DOCUMENT CHECKLIST REPOSITORY'
+                      ? 'Documents'
                       : '04. केंद्रीय दस्तावेज़ रिपॉजिटरी'}
                   </div>
                   <h2 className="text-xl sm:text-2xl font-extrabold text-[#F7F3EA] mt-1 font-display">
@@ -2656,7 +2305,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     />
                   </div>
 
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+                  <div className="desk-filters flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
                     {[
                       { key: 'all', labelEn: 'All Documents', labelHi: 'सभी' },
                       { key: 'identity', labelEn: 'Identity Proof', labelHi: 'पहचान पत्र' },
@@ -2764,6 +2413,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                   </h3>
                                   <div className="text-xs text-[#787166]">
                                     {item.labelHi}
+                                    <details><summary>Linked services</summary>{services.filter(v=>getServiceDocumentRequirements(v,documentLibrary).some(r=>r.docId===item.id)).map(v=><p key={v.id}>{v.titleEn}</p>)}</details>
                                   </div>
                                 </div>
                                 <span
@@ -2843,6 +2493,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                         `Delete custom document type "${item.labelEn}" from library?`
                                       ) ?? true
                                     ) {
+                                      const used=services.filter(v=>getServiceDocumentRequirements(v,documentLibrary).some(r=>r.docId===item.id))
+                                      if(used.length){alert('Used by '+used.map(v=>v.titleEn).join(', '));return}
                                       await onDeleteDocumentLibraryItem(item.id);
                                       setStatusMessage({
                                         type: 'success',
@@ -2875,12 +2527,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   <div>
                     <div className="font-mono-tabular text-xs font-bold uppercase tracking-[0.18em] text-[#C83713]">
                       {lang === 'en'
-                        ? '05. ORDER DOSSIERS & DELIVERABLES'
+                        ? 'Orders'
                         : '05. ग्राहक ऑर्डर और डिलीवरी'}
                     </div>
                     <h2 className="text-xl font-extrabold text-[#101014] font-display mt-0.5">
                       {lang === 'en'
-                        ? 'Customer Orders & Document Delivery'
+                        ? 'Orders & delivery'
                         : 'ग्राहक ऑर्डर और दस्तावेज़ डिलीवरी'}
                     </h2>
                     <p className="text-xs text-[#787166] mt-0.5">
@@ -2899,10 +2551,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       id="admin-order-search"
                       type="search"
                       value={orderSearchQuery}
-                      onChange={(e) => setOrderSearchQuery(e.target.value)}
+                      onChange={(e) => {setSelectedOrderId('');setOrderSearchQuery(e.target.value)}}
                       placeholder={
                         lang === 'en'
-                          ? 'Search Order ID, Customer Name, Phone, or UTR...'
+                          ? 'ID, name, phone or UTR'
                           : 'ऑर्डर आईडी, ग्राहक नाम, फोन या UTR खोजें...'
                       }
                       className="w-full min-h-[42px] pl-10 pr-4 py-2 bg-[#F7F3EA] border border-[#101014] text-xs sm:text-sm text-[#101014]"
@@ -2910,37 +2562,19 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-                  {[
-                    'ALL',
-                    'Submitted',
-                    'Under Review',
-                    'Awaiting Payment',
-                    'Payment Verification',
-                    'In Progress',
-                    'Needs Customer Information',
-                    'Completed',
-                    'Delivered',
-                    'Cancelled',
-                  ].map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setStatusFilter(st)}
-                      className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                        statusFilter === st
-                          ? 'bg-[#101014] text-white'
-                          : 'bg-[#F7F3EA] text-[#4A463E] hover:bg-[#EFE9DC]'
-                      }`}
-                    >
-                      {st}
-                    </button>
-                  ))}
+                <div className="desk-filter">
+                  <label>{en?'Stage':'स्थिति'}
+                  <select value={statusFilter} onChange={e=>{setSelectedOrderId('');setStatusFilter(e.target.value)}}>
+                  {['ALL','Submitted','Under Review','Awaiting Payment','Payment Verification','In Progress','Needs Customer Information','Completed','Delivered','Cancelled'].map(st=><option key={st} value={st}>{st==='ALL'?(en?'All stages':'सभी'):st}</option>)}
+                  </select></label>
+                  <label>{en?'Tasks':'कार्य'}
+                  <select value={queue} onChange={e=>{setSelectedOrderId('');filterQueue(e.target.value as Queue)}}>
+                  {[['','All tasks'],['open','Open'],['urgent','Urgent'],['due','Due today'],['late','Overdue'],['reply','Customer replies']].map(([v,l])=><option key={v} value={v}>{l}</option>)}
+                  </select></label>
                 </div>
-
-                {/* Master-Detail Split */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2">
-                  <div className="lg:col-span-7 overflow-x-auto border border-[#101014]">
+                {(queue||accountId)&&<button className="desk-link" onClick={()=>search('')}>× {accountId?'Customer · '+accountId:queue} · Clear</button>}
+                <div className={'desk-orders '+(selectedOrder?'show-detail':'')}>
+                  <div className="desk-list">
                     <table className="w-full text-left border-collapse text-xs sm:text-sm">
                       <thead>
                         <tr className="bg-[#101014] text-[#F7F3EA] font-mono-tabular text-[11px] uppercase tracking-wider">
@@ -2957,12 +2591,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#DCD4C6]">
-                        {filteredOrders.map((ord) => {
+                        {visibleOrders.map((ord) => {
                           const isSelected = selectedOrder?.id === ord.id;
                           return (
                             <tr
-                              key={ord.id}
-                              onClick={() => setSelectedOrderId(ord.id)}
+                              key={ord.id} data-payment={ord.paymentStatus}
+                              onClick={() => inspect(ord.id)}
                               className={`cursor-pointer transition-colors ${
                                 isSelected
                                   ? 'bg-[#FFF2ED]'
@@ -2972,7 +2606,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                               <td className="py-3.5 px-3.5 font-mono-tabular font-bold text-[#C83E1B] whitespace-nowrap">
                                 <button
                                   type="button"
-                                  onClick={() => setSelectedOrderId(ord.id)}
+                                  onClick={() => inspect(ord.id)}
                                   className="text-left hover:underline focus:outline-none"
                                 >
                                   {ord.orderNumber}
@@ -2983,7 +2617,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                   {ord.customerName}
                                 </div>
                                 <div className="text-xs text-[#4A463E] truncate max-w-[210px]">
-                                  {ord.serviceTitleEn}
+                                  {(en?ord.serviceTitleEn:ord.serviceTitleHi)||ord.serviceTitleEn}
                                 </div>
                               </td>
                               <td className="py-3.5 px-3.5 text-right font-mono-tabular font-semibold text-[#101014] whitespace-nowrap">
@@ -2996,18 +2630,20 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                 <div className="text-[#787166]">
                                   {ord.paymentStatus}
                                 </div>
+                                {desk.cases.has(ord.id)&&<small>{desk.cases.get(ord.id)?.priority} {desk.cases.get(ord.id)?.due} {desk.cases.get(ord.id)?.refund}</small>}
                               </td>
                             </tr>
                           );
                         })}
                       </tbody>
                     </table>
+                    {!filteredOrders.length&&<p className="p-4">{en?'No matching orders':'कोई ऑर्डर नहीं मिला'}</p>}
+                    {filteredOrders.length>25&&<div className="desk-pages"><button disabled={!current} onClick={()=>{changePage(current-1);inspect('')}}>←</button>{current+1} / {Math.ceil(filteredOrders.length/25)}<button disabled={(current+1)*25>=filteredOrders.length} onClick={()=>{changePage(current+1);inspect('')}}>→</button></div>}
                   </div>
-
-                  {/* Right Column: Selected Order Management Inspector */}
-                  <div className="lg:col-span-5">
+                  <div className="desk-detail">
                     {selectedOrder ? (
-                      <div className="bg-[#F7F3EA] border border-[#E6DFD3] rounded-xl p-5 space-y-5">
+                      <div className="bg-[#F7F3EA] border border-[#E6DFD3] rounded-xl p-5 space-y-5" key={selectedOrder.id}>
+                        <button className="desk-link" onClick={()=>inspect('')}><ArrowLeft size={16}/> {en?'Back to results':'वापस जाएँ'}</button>
                         <div className="pb-4 border-b border-[#E6DFD3]">
                           <div className="text-xs font-mono-tabular font-bold text-[#C83E1B]">
                             {selectedOrder.orderNumber}
@@ -3044,78 +2680,29 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           )}
                         </div>
 
+                        {selectedOrder.voiceNoteDataUrl?.startsWith('data:audio/')&&<audio controls preload="none" src={selectedOrder.voiceNoteDataUrl}/>}
+                        {owner&&<CasePanel key={selectedOrder.id} en={en} order={selectedOrder} files={orderFiles[selectedOrder.orderNumber]||[]} desk={desk}/>}
+                        <details className="desk-history"><summary>Order history</summary>{orderHistory[selectedOrder.orderNumber]?.map(h=><p key={h.historyId}>{h.createdAt.slice(0,10)} · {h.actorRole} · {h.note}</p>)}</details>
                         {/* 1. Manual UPI Payment Verification Controls */}
                         <div className="bg-[#FFFDF9] p-4 rounded-xl border border-[#E6DFD3] space-y-3">
                           <div className="flex items-center justify-between text-xs">
                             <span className="font-bold text-[#101014]">
-                              Manual UPI Verification
+                              Payment
                             </span>
                             <span className="font-mono-tabular font-semibold text-[#4A463E]">
                               {selectedOrder.paymentStatus}
                             </span>
                           </div>
                           <div className="text-xs text-[#4A463E] font-mono-tabular">
-                            Submitted UTR:{' '}
+                            UTR ·{' '}
                             <strong>
-                              {selectedOrder.paymentUtr || 'None submitted yet'}
+                              {selectedOrder.paymentUtr || '—'}
                             </strong>
                           </div>
-                          <div className="flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                if(!window.confirm('Confirm you received ₹'+selectedOrder.priceInr+' for '+selectedOrder.orderNumber+' in your account or at the counter.'))return;
-                                await onAdminUpdateOrder(
-                                  selectedOrder,
-                                  {
-                                    paymentStatus: 'Verified',
-                                    status:
-                                      selectedOrder.status ===
-                                        'Payment Verification' ||
-                                      selectedOrder.status ===
-                                        'Awaiting Payment'
-                                        ? 'In Progress'
-                                        : selectedOrder.status,
-                                  },
-                                  `Centre verified payment (reference: ${
-                                    selectedOrder.paymentUtr || 'Confirmed'
-                                  })`
-                                );
-                                setStatusMessage({
-                                  type: 'success',
-                                  text: `Payment verified for ${selectedOrder.orderNumber}.`,
-                                });
-                              }}
-                              className="min-h-[38px] px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg flex items-center gap-1"
-                            >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>Verify Payment</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await onAdminUpdateOrder(
-                                  selectedOrder,
-                                  {
-                                    paymentStatus: 'Rejected',
-                                    status: 'Awaiting Payment',
-                                  },
-                                  'Admin marked UPI reference as unverified/rejected; awaiting valid payment.'
-                                );
-                                setStatusMessage({
-                                  type: 'error',
-                                  text: `Payment marked Rejected for ${selectedOrder.orderNumber}.`,
-                                });
-                              }}
-                              className="min-h-[38px] px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold rounded-lg flex items-center gap-1"
-                            >
-                              <XCircle className="w-3.5 h-3.5" />
-                              <span>Reject UTR</span>
-                            </button>
-                          </div>
+                          {paymentButtons(selectedOrder)}
                         </div>
 
+                        {!closed(selectedOrder)&&<>
                         {/* 2. Update Status, Price & Estimated Completion */}
                         <div className="bg-[#FFFDF9] p-4 rounded-xl border border-[#E6DFD3] space-y-3">
                           <div className="text-xs font-bold text-[#101014]">
@@ -3131,11 +2718,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                 Price (₹ INR)
                               </label>
                               <input
-                                id="admin-edit-price"
+                                id="admin-edit-price" disabled={selectedOrder.paymentStatus==='Verified'||selectedOrder.paymentStatus==='Pending Verification'||(isLiveAdmin&&!owner)}
                                 type="number"
-                                value={editPrice}
+                                value={Number.isFinite(editPrice)?editPrice:''}
                                 onChange={(e) =>
-                                  setEditPrice(Number(e.target.value))
+                                  setEditPrice(e.target.valueAsNumber)
                                 }
                                 className="w-full min-h-[40px] px-3 py-1.5 bg-[#F7F3EA] border border-[#D4CCBE] rounded-lg text-xs font-mono-tabular text-[#101014]"
                               />
@@ -3162,7 +2749,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                               htmlFor="admin-edit-status"
                               className="block text-[11px] font-semibold text-[#4A463E] mb-1"
                             >
-                              8-Stage Workflow Status (Real-Time Sync to Section 02)
+                              Choose stage, then save
                             </label>
                             <select
                               id="admin-edit-status"
@@ -3189,28 +2776,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                   key={st}
                                   type="button"
                                   data-testid={`admin-quick-stage-${sIdx + 1}`}
-                                  onClick={async () => {
-                                    if(needsVerification(st,selectedOrder.priceInr,selectedOrder.paymentStatus)){
-                                      setStatusMessage({type:'error',text:'Verify the payment first.'});return;
-                                    }
-                                    setEditStatus(st);
-                                    await onAdminUpdateOrder(
-                                      selectedOrder,
-                                      { status: st },
-                                      `Admin updated workflow stage to ${st}`
-                                    );
-                                    setStatusMessage({
-                                      type: 'success',
-                                      text: `Order ${selectedOrder.orderNumber} stage updated to "${st}" (Live in Section 02).`,
-                                    });
-                                  }}
+                                  onClick={()=>setEditStatus(st)}
                                   className={`px-2 py-1 rounded text-[10px] font-mono-tabular font-bold border transition-colors ${
-                                    selectedOrder.status === st
+                                    editStatus === st
                                       ? 'bg-[#FF5C35] text-white border-[#FF5C35]'
                                       : 'bg-[#F7F3EA] text-[#4A463E] border-[#D4CCBE] hover:border-[#101014]'
                                   }`}
                                 >
-                                  0{sIdx + 1}. {st}
+                                  {st}
                                 </button>
                               ))}
                             </div>
@@ -3243,7 +2816,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                               htmlFor="admin-note-input"
                               className="block text-[11px] font-semibold text-[#4A463E] mb-1"
                             >
-                              Admin Note to Customer
+                              Customer message · visible on tracking
                             </label>
                             <input
                               id="admin-note-input"
@@ -3257,7 +2830,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
                           <button
                             type="button"
-                            data-testid="admin-save-order-status-btn"
+                            data-testid="admin-save-order-status-btn" disabled={busy||!selectedOrder}
                             onClick={async () => {
                               if(needsVerification(editStatus,editPrice,selectedOrder.paymentStatus)){
                                 setStatusMessage({type:'error',text:'Verify the payment first.'});return;
@@ -3265,27 +2838,17 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                               if(editPrice!==selectedOrder.priceInr && selectedOrder.paymentStatus==='Verified'){
                                 setStatusMessage({type:'error',text:'The verified fee cannot be changed.'});return;
                               }
-                              await onAdminUpdateOrder(
-                                selectedOrder,
-                                {
-                                  priceInr: editPrice,
-                                  estimatedCompletion: sanitizeString(
-                                    editEta,
-                                    80
-                                  ),
-                                  status: editStatus,
-                                  adminNote: sanitizeString(editAdminNote, 950),
-                                  missingInfoRequest: sanitizeString(
-                                    editMissingPrompt,
-                                    950
-                                  ),
-                                },
-                                `Admin updated status to ${editStatus}`
-                              );
-                              setStatusMessage({
-                                type: 'success',
-                                text: `Updated order ${selectedOrder.orderNumber} to ${editStatus}.`,
-                              });
+                              const changes = Object.fromEntries(Object.entries({
+                                priceInr:editPrice,estimatedCompletion:sanitizeString(editEta,80),status:editStatus,
+                                adminNote:sanitizeString(editAdminNote,950),missingInfoRequest:sanitizeString(editMissingPrompt,950)
+                              }).filter(([key,v])=>selectedOrder[key as keyof ServiceOrder]!==v))
+                              if(!Object.keys(changes).length){setStatusMessage({type:'success',text:'Already up to date'});return}
+                              if(!Number.isSafeInteger(editPrice)||editPrice<0||editPrice>100000){alert('Check fee');return}
+                              if(editStatus==='Needs Customer Information'&&!editMissingPrompt.trim()){alert('Enter the information required');return}
+                              if(editStatus==='Cancelled'&&selectedOrder.paymentStatus==='Verified'){alert('Use the refund workflow to cancel a paid order');return}
+                              if(!confirm([selectedOrder.orderNumber,selectedOrder.customerName,money(selectedOrder.priceInr)+' → '+money(editPrice),selectedOrder.status+' → '+editStatus,'Save changes?'].join('\n')))return
+                              await safe(()=>onAdminUpdateOrder(selectedOrder,changes,'Order updated · '+editStatus),selectedOrder.orderNumber+' saved')
+
                             }}
                             className="w-full min-h-[42px] px-4 py-2 bg-[#FF5C35] hover:bg-[#E04823] text-white text-xs font-bold rounded-lg transition-colors"
                           >
@@ -3293,13 +2856,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           </button>
                         </div>
 
+                        </>}
                         {/* 3. Authorized Customer Files & Final Deliverable Upload / URL */}
                         <div className="bg-[#FFFDF9] p-4 rounded-xl border border-[#E6DFD3] space-y-3">
                           <div className="text-xs font-bold text-[#101014]">
                             Order files and final delivery
                           </div>
                           {owner&&<OrderBill key={selectedOrder.id} order={selectedOrder} en={lang==='en'}/>}
-                          {isLiveAdmin&&<CloseFiles key={selectedOrder.id} order={selectedOrder} history={orderHistory[selectedOrder.orderNumber]}/>}
+                          {owner&&<CloseFiles key={selectedOrder.id} order={selectedOrder} history={orderHistory[selectedOrder.orderNumber]}/>}
 
                           <p className="doc-policy">
                             {hasPermission(orderHistory[selectedOrder.orderNumber]||[],selectedOrder.customerId)
@@ -3345,6 +2909,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             ))}
                           </ul>
 
+                          {!closed(selectedOrder)&&<>
                           {!isLiveAdmin && <>
                           {/* Attach Deliverable PDF URL */}
                           <div className="pt-1 space-y-2">
@@ -3415,7 +2980,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             >
                               Preview sample PDF (sandbox)
                             </button>}
-                          </div>}
+                          </div>}</>}
                         </div>
                       </div>
                     ) : (
@@ -3441,7 +3006,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 <div>
                   <div className="font-mono-tabular text-xs font-bold uppercase tracking-[0.18em] text-[#C83713]">
                     {lang === 'en'
-                      ? '05.B // SECTION 01.B LIVE EXAM & SCHOLARSHIP RADAR MANAGER'
+                      ? 'Exam Radar'
                       : '05.B // सेक्शन 01.B लाइव परीक्षा और छात्रवृत्ति रडार प्रबंधन'}
                   </div>
                   <h2 className="text-xl font-extrabold text-[#101014] font-display mt-0.5">
@@ -3451,7 +3016,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </h2>
                   <p className="text-xs text-[#787166] mt-0.5">
                     {lang === 'en'
-                      ? 'Add or edit active Bihar & Central portals shown in Section 01.B on the homepage.'
+                      ? 'Add or edit active Bihar & Central portals shown on the homepage.'
                       : 'होमपेज के सेक्शन 01.B में दिखने वाले सक्रिय बिहार और केंद्रीय फॉर्म जोड़ें या संपादित करें।'}
                   </p>
                 </div>
@@ -3469,7 +3034,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         ? 'Edit Exam / Scholarship Radar Card'
                         : 'परीक्षा / छात्रवृत्ति कार्ड संपादित करें'
                       : lang === 'en'
-                      ? '+ Add New Active Exam / Scholarship to Section 01.B'
+                      ? '+ Add New Active Exam / Scholarship'
                       : '+ सेक्शन 01.B में नया परीक्षा / छात्रवृत्ति फॉर्म जोड़ें'}
                   </h3>
                   {radarEditId && (
@@ -3658,7 +3223,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         ? 'Update Radar Item'
                         : 'रडार आइटम अपडेट करें'
                       : lang === 'en'
-                      ? 'Publish to Section 01.B Exam Radar'
+                      ? 'Publish Exam Radar'
                       : 'सेक्शन 01.B परीक्षा रडार में जोड़ें'}
                   </span>
                 </button>
@@ -3757,7 +3322,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 <div>
                   <div className="font-mono-tabular text-xs font-bold uppercase tracking-[0.18em] text-[#C83713]">
                     {lang === 'en'
-                      ? '06. CITIZEN DIRECTORY'
+                      ? 'Accounts'
                       : '06. ग्राहक सूची'}
                   </div>
                   <h2 className="text-xl font-extrabold text-[#101014] font-display mt-0.5">
@@ -3821,7 +3386,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         className="hover:bg-[#F7F3EA]/70"
                       >
                         <td className="py-3.5 px-4 font-bold text-[#101014]">
-                          {cust.name}
+                          {cust.name}<small className="block">ID · {cust.customerId}</small>
+                          <small>{[...new Set(orders.filter(o=>o.customerId===cust.customerId).map(o=>o.customerName))].filter(n=>n!==cust.name).join(' · ')}</small>
                         </td>
                         <td className="py-3.5 px-3.5 font-mono-tabular text-xs">
                           <div className="font-semibold text-[#101014]">
@@ -3849,7 +3415,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           <button
                             type="button"
                             onClick={() => {
-                              setOrderSearchQuery(cust.phone);
+                              go('orders');account(cust.customerId);
                               setStatusFilter('ALL');
                               setActiveSection('orders');
                             }}
@@ -3869,19 +3435,19 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           {/* ================================================================= */}
           {/* SECTION 5: PAYMENTS & MANUAL UPI VERIFICATION LEDGER              */}
           {/* ================================================================= */}
-          {activeSection==='business'&&owner&&<BusinessDesk en={lang==='en'} orders={orders} settings={settings}/>}
+          {activeSection==='business'&&owner&&<BusinessDesk key={billTab} initialTab={billTab} en={lang==='en'} orders={orders} settings={settings}/>}
           {activeSection === 'payments' && (
             <div className="bg-[#FFFDF9] border border-[#101014] p-5 sm:p-6 space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#DCD4C6]">
                 <div>
                   <div className="font-mono-tabular text-xs font-bold uppercase tracking-[0.18em] text-[#C83713]">
                     {lang === 'en'
-                      ? '07. UPI VERIFICATION LEDGER'
+                      ? 'Payments'
                       : '07. मैनुअल UPI भुगतान सत्यापन'}
                   </div>
                   <h2 className="text-xl font-extrabold text-[#101014] font-display mt-0.5">
                     {lang === 'en'
-                      ? 'Manual UPI Payment Verification & Ledger'
+                      ? 'Payment review'
                       : 'मैनुअल UPI भुगतान सत्यापन और खाता'}
                   </h2>
                   <p className="text-xs text-[#787166] mt-0.5">
@@ -3903,6 +3469,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 </div>
               </div>
 
+              <input className="desk-field" type="search" aria-label="Search payments" value={paymentSearch} onChange={e=>{findPayment(e.target.value);more(25)}} placeholder="Order ID, name, phone or UTR"/>
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
                 {[
                   'ALL',
@@ -3914,7 +3481,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   <button
                     key={pst}
                     type="button"
-                    onClick={() => setPaymentStatusFilter(pst)}
+                    onClick={() => {setPaymentStatusFilter(pst);more(25)}}
                     className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 border ${
                       paymentStatusFilter === pst
                         ? 'bg-[#101014] text-white border-[#101014]'
@@ -3947,7 +3514,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#DCD4C6]">
-                    {filteredPayments.map((ord) => (
+                    {filteredPayments.slice(0,limit).map((ord) => (
                       <tr key={ord.id} className="hover:bg-[#F7F3EA]/70">
                         <td className="py-3.5 px-4 font-mono-tabular font-bold text-[#C83E1B] whitespace-nowrap">
                           {ord.orderNumber}
@@ -3988,60 +3555,15 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                if(!window.confirm('Confirm you received ₹'+ord.priceInr+' for '+ord.orderNumber+' in your account or at the counter.'))return;
-                                await onAdminUpdateOrder(
-                                  ord,
-                                  {
-                                    paymentStatus: 'Verified',
-                                    status:
-                                      ord.status === 'Payment Verification' ||
-                                      ord.status === 'Awaiting Payment'
-                                        ? 'In Progress'
-                                        : ord.status,
-                                  },
-                                  `Centre verified payment (reference: ${
-                                    ord.paymentUtr || 'Confirmed'
-                                  })`
-                                );
-                                setStatusMessage({
-                                  type: 'success',
-                                  text: `Verified ₹${ord.priceInr} payment for ${ord.orderNumber}.`,
-                                });
-                              }}
-                              className="min-h-[34px] px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg"
-                            >
-                              Verify
-                            </button>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await onAdminUpdateOrder(
-                                  ord,
-                                  {
-                                    paymentStatus: 'Rejected',
-                                    status: 'Awaiting Payment',
-                                  },
-                                  'Admin rejected unverified UTR.'
-                                );
-                                setStatusMessage({
-                                  type: 'error',
-                                  text: `Rejected payment for ${ord.orderNumber}.`,
-                                });
-                              }}
-                              className="min-h-[34px] px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold rounded-lg"
-                            >
-                              Reject
-                            </button>
-                          </div>
+                          {paymentButtons(ord)}
+                          <button className="desk-link" onClick={()=>search('','',ord.id)}>Order ↗</button>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+                {!filteredPayments.length&&<p className="p-4">No matching payments</p>}
+                {filteredPayments.length>limit&&<button className="desk-link" onClick={()=>more(limit+25)}>+ 25 more</button>}
               </div>
             </div>
           )}
@@ -4142,7 +3664,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           >
                             {msg.status === 'New'
                               ? lang === 'en'
-                                ? 'Mark as Replied'
+                                ? 'Mark replied (status only)'
                                 : 'उत्तर दिया गया चिह्नित करें'
                               : lang === 'en'
                               ? 'Mark as New'
@@ -4152,7 +3674,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             type="button"
                             aria-label={`Delete message ${msg.id}`}
                             onClick={async () => {
-                              await onAdminDeleteContactMessage(msg.id);
+                              if(!confirm('Delete message from '+msg.name+'?'))return;await onAdminDeleteContactMessage(msg.id);
                               setStatusMessage({
                                 type: 'success',
                                 text: `Deleted message ${msg.id}.`,
@@ -4218,7 +3740,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               <div className="pb-4 border-b border-[#DCD4C6]">
                 <div className="font-mono-tabular text-xs font-bold uppercase tracking-[0.18em] text-[#C83713]">
                   {lang === 'en'
-                    ? '09. CENTER CONFIGURATION & UPI'
+                    ? 'Settings'
                     : '09. केंद्र सेटिंग्स और आधिकारिक UPI'}
                 </div>
                 <h2 className="text-xl font-extrabold text-[#101014] font-display mt-0.5">
@@ -4242,7 +3764,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       : 'मान्य व्यवसाय UPI आईडी और UPI ऐप पर दिखने वाला नाम दर्ज करें।' });
                     return;
                   }
-                  await onAdminSaveSettings({
+                  if(!confirm('Save payment settings?\n'+settings.upiId+' → '+upiId+'\n'+payeeName+' · '+(isUpiEnabled?'Enabled':'Disabled')))return
+                  try{await onAdminSaveSettings({
                     ...settings,
                     upiId: sanitizeString(upiId, 100),
                     payeeName: sanitizeString(payeeName, 100),
@@ -4252,7 +3775,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     isUpiConfigured: isUpiEnabled && Boolean(upiId.trim()),
                     shopPhone: sanitizeString(shopPhone, 30),
                     updatedAt: new Date().toISOString(),
-                  });
+                  });}catch{alert('Settings not saved. Confirm owner sign-in and try again.');return}
                   setStatusMessage({
                     type: 'success',
                     text:
@@ -4366,15 +3889,16 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#101014] mb-1.5">
-                    Upload Official Merchant UPI QR Code Image (PNG / JPG)
+                  <label htmlFor="merchant-qr" className="block text-xs font-semibold text-[#101014] mb-1.5">
+                    Upload merchant QR (PNG / JPG, up to 250 KB)
                   </label>
                   <input
                     type="file"
-                    accept=".png,.jpg,.jpeg"
+                    id="merchant-qr" accept=".png,.jpg,.jpeg"
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
+                      if(file.size>256000||!['image/png','image/jpeg'].includes(file.type)){alert('Choose a PNG or JPG up to 250 KB');return}
                       const reader = new FileReader();
                       reader.onload = () =>
                         setQrDataUrl(String(reader.result || ''));
@@ -4384,6 +3908,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   />
                 </div>
 
+                <div className="desk-preview"><p>Current · {settings.upiId||'—'} · {settings.payeeName}</p>
+                <strong>Preview · {upiId} · {payeeName}</strong>
+                {qrDataUrl&&<><img src={qrDataUrl} alt="Merchant QR preview" width="154"/><button type="button" onClick={()=>setQrDataUrl('')}>Remove image</button></>}
+                <p>Check the payee in your UPI app before saving. Checkout generates a QR from the UPI ID.</p></div>
                 <button
                   type="submit"
                   className="min-h-[48px] px-6 py-2.5 bg-[#FF5C35] hover:bg-[#E04823] text-white text-sm font-bold rounded-xl transition-colors"
@@ -4392,7 +3920,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 </button>
               </form>
 
-              {/* Project Source & Google Drive Cloud Backup Card */}
+              {owner&&<AdminBackups en={en}/>}
               <div className="mt-8 pt-6 border-t border-[#DCD4C6]">
                 <div className="p-5 bg-[#181822] text-[#F7F3EA] border border-white/10 rounded-xl space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/10">
@@ -4401,13 +3929,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       <div>
                         <h3 className="font-bold text-sm text-[#F7F3EA]">
                           {lang === 'en'
-                            ? 'Complete Project Backup & Google Drive Export'
+                            ? 'Source code & Google Drive'
                             : 'प्रोजेक्ट बैकअप एवं गूगल ड्राइव एक्सपोर्ट'}
                         </h3>
                         <p className="text-xs text-[#A39E93]">
                           {lang === 'en'
-                            ? 'Source archive: aditya-online-center.zip (~8.5 MB)'
-                            : 'सोर्स कोड आर्काइव: aditya-online-center.zip (~8.5 MB)'}
+                            ? 'Source archive: aditya-online-center.zip'
+                            : 'सोर्स कोड आर्काइव: aditya-online-center.zip'}
                         </p>
                       </div>
                     </div>
@@ -4425,17 +3953,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     )}
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <a
-                      href="/downloads/aditya-online-center.zip"
-                      download="aditya-online-center.zip"
-                      className="p-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg flex items-center justify-between text-[#F7F3EA] transition-colors"
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        <Download className="w-4 h-4 text-[#38BDF8]" />
-                        <span>{lang === 'en' ? 'Direct ZIP Download' : 'डायरेक्ट ZIP डाउनलोड'}</span>
-                      </span>
-                      <span className="font-mono-tabular text-[11px] text-[#A39E93]">8.5 MB</span>
-                    </a>
+                    <p>{en?'Source only. Orders, payments and customer files are separate.':'केवल कोड। ऑर्डर, भुगतान और दस्तावेज़ अलग हैं।'}</p>
                     <div className="p-3 bg-white/5 border border-white/10 rounded-lg flex items-center gap-2 text-[#A39E93]">
                       <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
                       <span className="text-[11px]">
@@ -5456,7 +4974,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 </div>
               </div>
 
-              {/* Submit / Cancel Footer */}
+              <div className="desk-preview"><b>Mobile preview · {formCategory}</b><h3>{formTitleEn} · {formTitleHi}</h3>
+                  <strong>{money(formPriceInr)} · {formEtaEn}</strong><p>{formInstructionsEn}</p><p>{formInstructionsHi}</p>
+                  {formDocRequirements.map(r=><p key={r.docId}>{documentLibrary.find(i=>i.id===r.docId)?.labelEn} · {r.required?'Required':'Optional'}</p>)}</div>
+                {/* Submit / Cancel Footer */}
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#E6DFD3]">
                 <button
                   type="button"

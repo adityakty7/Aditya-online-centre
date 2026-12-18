@@ -90,6 +90,7 @@ export function Rewards({ en }: { en: boolean }) {
             {en ? 'successful referrals' : 'सफल रेफ़रल'} ·{' '}
             {w.events.filter((e) => e.state === 'Pending').length} {en ? 'pending' : 'लंबित'}
           </p>
+          <p>{en?'Reserved':'आरक्षित'} · {money(w.events.filter(e=>e.state==='Reserved').reduce((n,e)=>n-e.amount,0))} · {en?'Expired':'समाप्त'} · {money(w.expired||0)}</p>
           {w.nextExpiry > 0 && (
             <p>
               {en ? 'Next expiry' : 'अगली समाप्ति'} · {date(w.nextExpiry)}

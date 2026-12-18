@@ -26,6 +26,7 @@ export type Wallet = {
   balance: number;
   debt: number;
   nextExpiry: number;
+  expired?:number;
   events: Credit[];
   config: Program;
   valid?: boolean;
