@@ -1071,7 +1071,7 @@ test('Official Brand Identity, Uploaded Transparent PNG Logo, Simplified Square 
   assert.match(indexHtml, /href="\/favicon\.svg"/);
   assert.match(
     indexHtml,
-    /Aditya_Online_Center_Logo_Transparent_59adeda5\.png/
+    /pwa-192x192\.png/
   );
 
   // Verify sitemap.html, sitemap.xml, and robots.txt exist in /public/
@@ -1079,12 +1079,12 @@ test('Official Brand Identity, Uploaded Transparent PNG Logo, Simplified Square 
   assert.equal(fs.existsSync(sitemapHtmlPath), true);
   const sitemapHtml = fs.readFileSync(sitemapHtmlPath, 'utf8');
   assert.match(sitemapHtml, /HTML Sitemap — Aditya Online Centre/);
-  assert.match(sitemapHtml, /srv-modern-resume/);
+  assert.match(sitemapHtml, /services\/modern-resume/);
 
   const sitemapXmlPath = new URL('../../public/sitemap.xml', import.meta.url);
   assert.equal(fs.existsSync(sitemapXmlPath), true);
   const sitemapXml = fs.readFileSync(sitemapXmlPath, 'utf8');
-  assert.match(sitemapXml, /https:\/\/aditya-online-centre-jk87\.vercel\.app\/sitemap\.html/);
+  assert.match(sitemapXml, /https:\/\/aditya-online-centre-jk87\.vercel\.app\/hi\/services/);
 
   // Verify Awwwards DESIGN.md art direction & motion system
   const designMdPath = new URL('../../DESIGN.md', import.meta.url);
@@ -1259,14 +1259,14 @@ test('JPEG size targeting adjusts quality in both directions and reports unattai
   assert.equal(fitJpegToSize(encode, 0.9, 10, 20).bytes, 50);
 });
 
-import {readRoute,routeUrl} from './routes';
+import {readRoute,routeUrl,metadata} from './routes';
 import {rankMatch} from './serviceSearch';
 import {allowReuse,stopReuse,hasPermission,filesFor,fieldsFor,needsVerification} from './orderOptions';
 import {removalPlan} from '../../api/_retention.js';
 
 test('Public links round-trip, invalid routes never select a default service',()=>{
   const link=routeUrl('service-detail','srv-pan-new-provider');
-  assert.equal(readRoute(link.slice(1)).serviceId,'srv-pan-new-provider');
+  assert.equal(readRoute('',link).serviceId,'srv-pan-new-provider');
   assert.equal(readRoute('?view=service-detail').serviceId,'');
   assert.equal(readRoute('?view=__proto__').view,'home');
   assert.equal(readRoute('?view=order-confirmation').view,'track-order');
@@ -1285,7 +1285,7 @@ test('Public sitemap links are unique, escaped and never include checkout or pro
   const xml=fs.readFileSync(new URL('../../public/sitemap.xml',import.meta.url),'utf8');
   const links=Array.from(xml.matchAll(/<loc>(.*?)<\/loc>/g),m=>m[1]);
   assert.equal(new Set(links).size,links.length);
-  assert.ok(links.some(url=>url.includes('service-detail&amp;service=srv-pan-new-provider')));
+  assert.ok(links.some(url=>url.includes('/services/pan-new-provider')));
   assert.doesNotMatch(xml,/view=(dashboard|order-form|admin|track-order)/);
 });
 
@@ -1339,3 +1339,19 @@ test('Separate customers sharing one family phone and keep no-upload services em
   assert.deepEqual(result.map(x=>x.verifiedSpentInr).sort(),[80,90])
   assert.deepEqual(getServiceDocumentRequirements({requiredDocs:'No files needed||कोई दस्तावेज़ नहीं',documentRequirementsJson:'[]'}),[])
 })
+
+test('Bilingual public routing preserves legacy order and service URLs',()=>{
+  assert.equal(readRoute('?view=service-detail&service=srv-modern-resume').serviceId,'srv-modern-resume');
+  const url=routeUrl('service-detail','srv-modern-resume','all','hi');
+  assert.equal(url,'/hi/services/modern-resume');
+  assert.deepEqual(readRoute('',url),{view:'service-detail',lang:'hi',category:'all',serviceId:'srv-modern-resume'});
+  assert.equal(routeUrl('services','','pan','hi'),'/hi/services?category=pan');
+  assert.equal(routeUrl('order-form','srv-modern-resume'),'/?view=order-form&service=srv-modern-resume');
+  assert.equal(routeUrl('service-detail','new-service'),'/?view=service-detail&service=new-service');
+  for(const key of ['admin','dashboard','order-form','order-confirmation','track-order','service-detail'] as const){
+    const data=metadata(key,'en',null);
+    assert.match(data.tags.robots,/noindex/);
+    assert.equal(data.links.canonical,undefined);
+    assert.equal(data.graph.length,0);
+  }
+});

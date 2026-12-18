@@ -1,12 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
   "functions": {
     "api/archive.js": { "includeFiles": "{api/_firebase.js,firebase-applet-config.json,private-build/source.zip}" },
     "api/close-files.js": { "includeFiles": "{api/_firebase.js,api/_retention.js,firebase-applet-config.json}" },
     "api/business.js": { "includeFiles": "{api/_firebase.js,api/_business.js,api/_backups.js,firebase-applet-config.json}" }
   },
   "rewrites": [
-    { "source": "/downloads/paper-studio", "destination": "/index.html" }
+    { "source": "/", "has": [{ "type": "query", "key": "view", "value": "(admin|track-order|dashboard|order-form|order-confirmation)" }], "destination": "/app-shell" },
+    { "source": "/downloads/paper-studio", "destination": "/app-shell" }
   ],
   "headers": [
     {

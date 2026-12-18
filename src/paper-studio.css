@@ -13,21 +13,21 @@
 .paper-header, .paper-home, .paper-catalog, .paper-footer { font-family: var(--studio-font); }
 .paper-wrap { width: min(100% - 3rem, 76rem); margin-inline: auto; }
 .paper-header { position: sticky; top: 0; z-index: 35; color: var(--ink); background: #fffbf5fa; border-bottom: 1px solid var(--rule); }
-.paper-header-row, .paper-header-actions, .paper-wordmark, .paper-actions, .paper-primary, .paper-menu button { display: flex; align-items: center; }
+.paper-header-row, .paper-header-actions, .paper-wordmark, .paper-actions, .paper-primary, .paper-menu :is(button,a) { display: flex; align-items: center; }
 .paper-header-row { min-height: 4.6rem; justify-content: space-between; gap: 1rem; }
 .paper-wordmark { gap: .52rem; font-weight: 800; font-size: clamp(1rem,1.55vw,1.32rem); letter-spacing: -.05em; text-align: start; line-height: 1.25; }
 .paper-wordmark img { width: 2.6rem; height: 2.6rem; object-fit: contain; }
 .paper-primary { gap: clamp(.8rem,1.7vw,1.65rem); }
-.paper-primary button, .paper-header-actions button, .paper-menu button { min-height: 44px; font-size: .9rem; font-weight: 600; }
-.paper-primary button { border-bottom: 2px solid transparent; }
-.paper-primary button[aria-current], .paper-primary button:hover { color: var(--clay); border-color: var(--clay); }
+.paper-primary :is(button,a), .paper-header-actions button, .paper-menu :is(button,a) { min-height: 44px; font-size: .9rem; font-weight: 600; }
+.paper-primary :is(button,a) { border-bottom: 2px solid transparent; }
+.paper-primary :is(button,a)[aria-current], .paper-primary :is(button,a):hover { color: var(--clay); border-color: var(--clay); }
 .paper-header-actions { gap: .55rem; }
 .paper-header-actions button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; padding: .25rem .6rem; }
 .paper-account { background: var(--ink); color: var(--sheet); border-radius: 2rem; }
 .paper-account span { max-width: 7rem; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
 .paper-menu-trigger { color: var(--clay); }
 .paper-menu { padding: .5rem 0 .85rem; display: flex; flex-wrap: wrap; gap: .3rem 1.5rem; border-top: 1px solid var(--rule); }
-.paper-menu button { gap: .5rem; }
+.paper-menu :is(button,a) { gap: .5rem; }
 .paper-menu-main { display: none; }
 .paper-location { display: flex; align-items: center; gap: .42rem; color: #714330; font-size: .86rem; font-weight: 700; }
 .paper-hero h1 { font-family: var(--studio-font); font-size: clamp(2.2rem,5.1vw,5.15rem); font-weight: 800; letter-spacing: -.055em; line-height: 1.06; margin: 1rem 0 1.25rem; }

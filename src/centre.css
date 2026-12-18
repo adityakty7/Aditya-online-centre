@@ -13,13 +13,13 @@
 .paper-shell { background:var(--paper); color:var(--ink); }
 .paper-header { background:#fffefaed; backdrop-filter:blur(18px); border-color:#17233914; }
 .paper-header-row { min-height:5rem; }
-.paper-primary button { position:relative; border:0; }
-.paper-primary button[aria-current]::before { content:''; position:absolute; background:var(--accent); height:6px; width:6px; border-radius:50%; bottom:0; left:calc(50% - 3px); }
+.paper-primary :is(button,a) { position:relative; border:0; }
+.paper-primary :is(button,a)[aria-current]::before { content:''; position:absolute; background:var(--accent); height:6px; width:6px; border-radius:50%; bottom:0; left:calc(50% - 3px); }
 .paper-header-actions .paper-account { padding-inline:1.1rem; }
 .paper-header .paper-menu-trigger { color:var(--ink); }
 .paper-menu { max-height:70dvh; overflow:auto; }
-.paper-menu button { text-align:left; }
-.paper-primary button:hover,.paper-menu button:hover { color:var(--clay); }
+.paper-menu :is(button,a) { text-align:left; }
+.paper-primary :is(button,a):hover,.paper-menu :is(button,a):hover { color:var(--clay); }
 .paper-shell :focus-visible { outline:3px solid #397af3; outline-offset:3px; }
 .paper-shell .glass-mobile-dock { background:#fffffff5; border:1px solid #141f3521; box-shadow:0 5px 26px #141d3321; }
 .paper-shell .glass-mobile-dock button[aria-current="page"] { background:var(--ink); }
@@ -337,3 +337,5 @@ html { scroll-padding-bottom:5.5rem; }
   .paper-shell[data-view="services"]:has(.catalog-top input:focus) .glass-mobile-dock { display:none; }
   .paper-service .paper-details-link { text-decoration:underline; text-underline-offset:4px; }
 }
+
+.paper-primary a {display:inline-flex; align-items:center;}

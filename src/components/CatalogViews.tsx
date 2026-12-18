@@ -772,16 +772,16 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10">
             {/* Top Navigation & Editorial Index */}
             <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-white/15">
-              <button
-                type="button"
-                onClick={() => onNavigate('services')}
+              <a
+                href={routeUrl('services','','all',lang)}
+                onClick={e=>{if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();onNavigate('services')}}}
                 className="min-h-[44px] px-4 py-2 rounded-xl border border-white/20 hover:border-[#FF5C35] bg-white/[0.06] backdrop-blur-xl text-xs font-mono-tabular uppercase tracking-wider text-[#F7F3EA] flex items-center gap-2 transition-all"
               >
                 <ArrowLeft className="w-3.5 h-3.5 text-[#FF5C35]" />
                 <span>
                   {lang === 'en' ? 'All services' : 'सभी सेवाओं पर वापस जाएं'}
                 </span>
-              </button>
+              </a>
 
               <button type="button" className="copy-service" onClick={async()=>{
                 try {await navigator.clipboard.writeText(location.href);setCopied(true);setTimeout(()=>setCopied(false),2000);}
@@ -1086,6 +1086,18 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
             </aside>
           </div>
         </section>
+        {activeServices.some(s=>s.id!==selectedService.id && s.category===selectedService.category) && (
+          <nav className="paper-wrap py-8" aria-label={en?'Related services':'संबंधित सेवाएँ'}>
+            <h2 className="text-xl font-bold">{en?'Related services':'संबंधित सेवाएँ'}</h2>
+            <div className="flex flex-wrap gap-x-6 gap-y-2 mt-3">
+              {activeServices.filter(s=>s.id!==selectedService.id && s.category===selectedService.category).slice(0,4).map(s=>
+                <a key={s.id} className="underline underline-offset-4 py-2" href={routeUrl('service-detail',s.id,'all',lang)}
+                  onClick={e=>{if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();onInspectService(s)}}}>
+                  {en?s.titleEn:s.titleHi}
+                </a>)}
+            </div>
+          </nav>
+        )}
       </div>
     );
   }
@@ -1246,7 +1258,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                 {en ? `${requiredCount} ${requiredCount === 1 ? 'document' : 'documents'} required` : `${requiredCount} आवश्यक दस्तावेज़`}
               </p>}
               <p className="paper-card-description">{en ? srv.descEn : srv.descHi}</p>
-              <div className="paper-service-actions"><button className="paper-btn primary" onClick={() => onStartOrder(srv)}>{checkoutReady ? (en ? 'Apply' : 'आवेदन करें') : (en ? 'Request service' : 'सेवा के लिए संपर्क') }</button><a className="paper-details-link" href={routeUrl('service-detail',srv.id)} onClick={e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();onInspectService(srv)}}}>{en ? 'Service details' : 'सेवा विवरण'}</a></div>
+              <div className="paper-service-actions"><button className="paper-btn primary" onClick={() => onStartOrder(srv)}>{checkoutReady ? (en ? 'Apply' : 'आवेदन करें') : (en ? 'Request service' : 'सेवा के लिए संपर्क') }</button><a className="paper-details-link" href={routeUrl('service-detail',srv.id,'all',lang)} aria-label={(en?'Service details for ':'सेवा विवरण ')+title} onClick={e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();onInspectService(srv)}}}>{en ? 'Service details' : 'सेवा विवरण'}</a></div>
             <div className="paper-service-links"><a href={buildServiceWhatsAppUrl(srv.titleEn)} data-testid={'whatsapp-order-' + srv.id} title="WhatsApp" aria-label={'WhatsApp · ' + title}><MessageCircle size={19}/></a>
             {draft && <button onClick={() => { setLivePreviewTemplateId(id === 'srv-marriage-biodata' ? 'marriage-biodata' : 'bank-unfreeze'); setLivePreviewOpen(true); }}>{en ? 'Preview a draft' : 'ड्राफ़्ट देखें'}</button>}</div>
             </div></article>;

@@ -1,3 +1,4 @@
+import { routeUrl } from '../utils/routes';
 import { type LightingSetting, LightPicker } from './StudioLooks';
 import type { MotionSetting } from './Motion';
 import React from 'react';
@@ -93,7 +94,11 @@ export function Navbar({
     } else onNavigate(view);
   }
   const navigation = items.map(([view, label]) => (
-    <button key={view} onClick={() => go(view)} aria-current={view === currentView || (view === 'services' && currentView === 'service-detail') ? 'page' : undefined}>{label}</button>
+    view === 'home' || view === 'services' || view === 'contact'
+      ? <a key={view} href={routeUrl(view,'','all',lang)}
+          onClick={e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();go(view)}}}
+          aria-current={view===currentView || (view==='services'&&currentView==='service-detail')?'page':undefined}>{label}</a>
+      : <button key={view} onClick={() => go(view)} aria-current={view === currentView ? 'page' : undefined}>{label}</button>
   ));
   return (
     <header className="paper-header">

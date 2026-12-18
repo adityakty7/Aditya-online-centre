@@ -7,7 +7,7 @@ export function useSiteMotion() {
   const [disabled, setDisabled] = React.useState(() => {
     try { return localStorage.getItem(preference) === 'true'; } catch { return false; }
   });
-  const [reduce, setReduce] = React.useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [reduce, setReduce] = React.useState(() => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   React.useEffect(() => {
     const media = matchMedia('(prefers-reduced-motion: reduce)');
     const update = () => setReduce(media.matches);

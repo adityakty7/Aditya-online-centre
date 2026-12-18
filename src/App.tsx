@@ -112,11 +112,13 @@ function formatTimestampField(val: unknown): string {
   return String(val);
 }
 
-export default function App() {
+export default function App({ path, seed }: { path?: string; seed?: DigitalService[] } = {}) {
+  const [entry]=React.useState(()=>path ? readRoute('', path) : readRoute(location.search, location.pathname));
   React.useState(referralCode);
   const motion = useSiteMotion();
   const lighting = useLighting();
   const [lang, setLang] = React.useState<Language>(() => {
+    if (path || entry.lang==='hi' || (typeof location !== 'undefined' && location.pathname!=='/')) return entry.lang;
     try {
       if (typeof window !== 'undefined') {
         const saved = window.localStorage.getItem('aoc_lang');
@@ -139,7 +141,6 @@ export default function App() {
       return 'obsidian';
     }
   });
-  const [entry]=React.useState(()=>readRoute(window.location.search));
   const [currentView,setCurrentView]=React.useState<AppView>(entry.view);
   const [serviceId,setServiceId]=React.useState(entry.serviceId);
   const [catalogState,setCatalogState]=React.useState<'loading'|'ready'|'error'>('loading');
@@ -188,6 +189,7 @@ export default function App() {
 
   // Application Data State
   const [services, setServices] = React.useState<DigitalService[]>(() => {
+    if (path && seed?.length) return seed;
     try {
       if (typeof window !== 'undefined') {
         const saved = window.localStorage.getItem('aoc_services_catalog_v1');
@@ -251,12 +253,18 @@ export default function App() {
 
   // Active Order Flow & Selection State
   const needsService=currentView==='service-detail'||currentView==='order-form';
-  const selectedService=services.find(item=>item.isActive&&item.id===serviceId)??null;
+  // The detail snapshot includes only a few related services. Never let it
+  // replace the catalogue when navigating to another view or starting checkout.
+  const useSnapshot = !!seed?.length && currentView===entry.view && serviceId===entry.serviceId &&
+    (currentView==='service-detail' || currentView==='services') && catalogState!=='ready';
+  const displayedServices = useSnapshot ? seed : services;
+  const selectedService=displayedServices.find(item=>item.isActive&&item.id===serviceId)??null;
   const historyKey=React.useRef('');
   React.useEffect(()=>{
     function restore() {
-      const route=readRoute(location.search);
-      historyKey.current=routeUrl(route.view,route.serviceId,route.category);
+      const route=readRoute(location.search,location.pathname);
+      historyKey.current=routeUrl(route.view,route.serviceId,route.category,history.state?.lang||route.lang);
+      setLang(history.state?.lang||route.lang);
       setCurrentView(route.view);
       setServiceId(route.serviceId);
       setSelectedCategory(history.state?.category||route.category);
@@ -266,15 +274,15 @@ export default function App() {
     return ()=>window.removeEventListener('popstate',restore);
   },[]);
   React.useLayoutEffect(()=>{
-    const key=routeUrl(currentView,serviceId,selectedCategory);
-    const data={view:currentView,category:selectedCategory,query:searchQuery};
+    const key=routeUrl(currentView,serviceId,selectedCategory,lang);
+    const data={view:currentView,lang,category:selectedCategory,query:searchQuery};
     // Never put free text, order numbers or customer data into shared links.
     const method=historyKey.current && historyKey.current!==key?'pushState':'replaceState';
     window.history[method](data,'',key);
     historyKey.current=key;
-  },[currentView,serviceId,selectedCategory,searchQuery]);
+  },[currentView,serviceId,selectedCategory,searchQuery,lang]);
   React.useEffect(()=>{
-    pageMeta(currentView,lang,selectedService,selectedCategory);
+    pageMeta(currentView,lang,selectedService);
   },[currentView,lang,selectedService,selectedCategory]);
   React.useEffect(()=>{
     if(catalogState!=='loading')return;
@@ -331,7 +339,7 @@ export default function App() {
   );
 
   const isAuthorizedAdmin =
-    isLiveAdmin || (import.meta.env.DEV && !fbUser && sandboxRole === 'admin');
+    isLiveAdmin || (import.meta.env?.DEV && !fbUser && sandboxRole === 'admin');
   const isOwner=isLiveAdmin&&fbUser?.email===BOOTSTRAPPED_ADMIN_EMAIL;
 
   const handleSaveExamRadarItems = async (nextItems: ExamRadarItem[]) => {
@@ -1701,7 +1709,8 @@ export default function App() {
 
       <main id="main-content" className="flex-1">
         <React.Suspense fallback={<p role="status" className="route-state">{lang==='en'?'Loading…':'लोड हो रहा है…'}</p>}>
-        {((needsService && !selectedService)||((needsService||currentView==='services')&&catalogState!=='ready')) ?
+        {((needsService && !selectedService)||((needsService||currentView==='services')&&catalogState!=='ready'&&
+          !useSnapshot)) ?
           <section className="paper-wrap route-state" role="status">
             <h1>{catalogState==='loading'?(lang==='en'?'Loading service…':'सेवा लोड हो रही है…'):
               catalogState==='error'?(lang==='en'?'Could not load the catalogue':'सेवाएँ लोड नहीं हो सकीं'):
@@ -1710,16 +1719,22 @@ export default function App() {
             {catalogState==='ready'?<button className="paper-btn primary" onClick={()=>{setCurrentView('services');setSelectedCategory('all');setSearchQuery('')}}>{lang==='en'?'All services':'सभी सेवाएँ'}</button>:
               <button className="paper-btn" onClick={()=>setCurrentView('contact')}>{lang==='en'?'Contact centre':'केंद्र से संपर्क करें'}</button>}
           </section> : <>
+        {useSnapshot && catalogState==='error' && (
+          <p role="status" className="paper-wrap">
+            {lang==='en'?'Showing saved information. Reconnect to check current fees and apply. ':'सहेजी गई जानकारी दिखाई जा रही है। मौजूदा शुल्क देखने और आवेदन के लिए फिर से जुड़ें। '}
+            <button className="underline" onClick={()=>location.reload()}>{lang==='en'?'Retry':'दोबारा कोशिश करें'}</button>
+          </p>
+        )}
         {(currentView === 'home' ||
           currentView === 'services' ||
           currentView === 'service-detail') && (
           <CatalogViews
-            catalogReady={catalogState === 'ready'}
+            catalogReady={catalogState === 'ready' || !!path}
             motion={motion}
             mode={currentView}
             lang={lang}
             theme={theme}
-            services={services}
+            services={displayedServices}
             selectedCategory={selectedCategory}
             onSelectCategory={(cat) => {
               setSelectedCategory(cat);
@@ -1752,7 +1767,7 @@ export default function App() {
             settings={settings}
             categories={categories}
             documentLibrary={documentLibrary}
-            checkoutReady={checkoutReady}
+            checkoutReady={checkoutReady && catalogState==='ready'}
             examRadarItems={examRadarItems}
           />
         )}

@@ -49,7 +49,7 @@ export function PaperStudioHome({ catalogReady, lang, services, browse, navigate
           <div className="paper-hero-copy">
             <p className="paper-location"><MapPin size={16} aria-hidden="true"/>{en ? 'Kateya, Gopalganj · Bihar' : 'कटेया, गोपालगंज · बिहार'}</p>
             <h1><Words text={en ? 'Digital services,' : 'डिजिटल सेवाएँ,'}/><br/><em><Words text={en ? 'made simple.' : 'अब और आसान।'}/></em></h1>
-            <p className="paper-intro">{en ? 'Get help with online forms, certificates, resumes and more from your local centre in Kateya.' : 'ऑनलाइन फ़ॉर्म, प्रमाणपत्र, रिज़्यूमे और अन्य कामों के लिए कटेया के अपने सेंटर से मदद पाएँ।'}</p>
+            <p className="paper-intro">{en ? 'Get help with PAN applications, Bihar certificates, scholarships and résumés in Kateya, Gopalganj.' : 'कटेया, गोपालगंज में पैन कार्ड, बिहार प्रमाणपत्र, छात्रवृत्ति और रिज़्यूमे के लिए सहायता पाएँ।'}</p>
             <form className="desk-search" role="search" onSubmit={event => {
               event.preventDefault();
               const value = new FormData(event.currentTarget).get('service');

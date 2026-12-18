@@ -1,3 +1,4 @@
+import '../admin.css';
 import {CatalogSequence} from './CatalogSequence'
 import {AdminBackups} from './AdminBackups'
 import {Overview, CasePanel, type Queue, closed, useOperations, reviewable, pending, matchesQueue} from './AdminDesk'

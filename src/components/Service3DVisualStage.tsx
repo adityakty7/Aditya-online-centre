@@ -850,7 +850,7 @@ export const Service3DVisualStage: React.FC<Service3DVisualStageProps> = ({
         data-testid={`service-3d-stage-${service.id}`} data-visual-mode={showCustomImage ? 'custom_upload' : 'default_3d'}
         data-animation-enabled={motionAllowed}>
         {illustration ?? <>
-        <img className="service-art-cover" src={showCustomImage ? resolvedConfig.customImageUrl : artwork.cover} alt=""
+        <img className="service-art-cover" src={showCustomImage ? resolvedConfig.customImageUrl : artwork.cover} alt={variant === 'detail' ? (lang==='en' ? service.titleEn : service.titleHi) : ''} decoding="async" fetchPriority={variant==='detail'?'high':'auto'}
           onError={showCustomImage ? () => setImgError(true) : undefined}
           loading={variant === 'detail' ? 'eager' : 'lazy'} width={720} height={480}
           style={{ objectPosition: `${safeFocalX}% ${safeFocalY}%`, scale: safeScale }}/>

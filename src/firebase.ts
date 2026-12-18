@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import { getFirestore } from 'firebase/firestore';
 import {
   getStorage,
   ref as storageRef,
@@ -248,13 +248,3 @@ export async function uploadOrOptimizeServiceImage(
     storageType: 'optimized_inline',
   };
 }
-
-async function testConnection() {
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch {
-    // Client is operating in offline / local cache mode; handled gracefully by App state.
-  }
-}
-
-testConnection();

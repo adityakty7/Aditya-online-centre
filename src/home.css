@@ -55,12 +55,12 @@
 .home-pills button { border-radius: 2rem; padding: .62rem 1rem; font-size: .9rem; min-height: 43px; border: 1px solid #bcae98; background: var(--sheet); color: var(--ink); font-weight: 650; }
 .home-pills button[aria-pressed="true"] { color: var(--sheet); background: #183e3c; border-color: #183e3c; }
 .finder-results { max-height: 23rem; overflow: auto; padding: .3rem; }
-.finder-results button, .web-showcase button {
+.finder-results :is(a,button), .web-showcase button {
   display: flex; width: 100%; align-items: center; justify-content: space-between; padding: 1rem 0;
   gap: 1rem; text-align: left; font-weight: 700; border-bottom: 1px solid #95745157;
 }
 .finder-results strong, .web-showcase strong { display: inline-flex; gap: .55rem; align-items: center; color: var(--clay-dark); white-space: nowrap; }
-.finder-results button:hover, .notice-list a:hover, .notice-list button:hover { text-decoration: underline; }
+.finder-results :is(a,button):hover, .notice-list a:hover, .notice-list button:hover { text-decoration: underline; }
 .notice-list, .free-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); }
 .notice-list article { background: var(--sheet); border-top: 3px solid var(--clay); display: flex; flex-direction: column; gap: .75rem; padding: 1.4rem; align-items: start; }
 .notice-list small { color: var(--clay-dark); font-weight: 700; }

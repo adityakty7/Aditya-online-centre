@@ -8,6 +8,8 @@ function add(path) {
 }
 for (const path of [
   'package.json',
+  'scripts/public-catalogue.json',
+  'src/data/indexedIds.json',
   'bun.lock',
   'tsconfig.json',
   'index.html',

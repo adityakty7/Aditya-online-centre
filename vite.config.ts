@@ -55,7 +55,7 @@ export default defineConfig(() => {
               name: 'Browse Digital Services',
               short_name: 'Services',
               description: 'Browse all online services in Kateya, Bihar',
-              url: '/?view=services',
+              url: '/services',
               icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }],
             },
             {
@@ -84,7 +84,8 @@ export default defineConfig(() => {
             {
               urlPattern: ({ request, url, sameOrigin }) =>
                 sameOrigin && request.mode === 'navigate' &&
-                ['/', '/index.html', '/downloads/paper-studio'].includes(url.pathname),
+                (/^\/(hi\/?)?(services(\/[a-z0-9-]+)?|terms|privacy|contact)?$/.test(url.pathname) ||
+                  ['/index.html', '/downloads/paper-studio'].includes(url.pathname)),
               handler: 'NetworkOnly',
               options: {
                 precacheFallback: { fallbackURL: 'index.html?offline-shell' },
@@ -125,6 +126,12 @@ export default defineConfig(() => {
         },
       }),
     ],
+    build: {
+      rolldownOptions: { output: { codeSplitting: { groups: [
+        { name: 'firebase', test: /node_modules\/(?:@firebase|firebase)\// },
+        { name: 'react-vendor', test: /node_modules\/(?:react-dom|react|scheduler)\// },
+      ] } } },
+    },
     resolve: {
       alias: {
         '@': import.meta.dirname,

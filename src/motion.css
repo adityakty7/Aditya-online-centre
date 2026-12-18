@@ -13,14 +13,14 @@ html:has(dialog[open]), body:has(dialog[open]) { overflow:hidden; }
 .studio-menu .paper-menu { display:grid; grid-template-columns:1.8fr 1fr; max-height:none; gap:3rem; overflow:visible; align-items:start; padding:5vh 0; border-color:#ffffff33; }
 .studio-menu .paper-menu-main,.menu-secondary { display:grid; }
 .studio-menu .paper-menu-main { counter-reset:link; }
-.studio-menu .paper-menu button { color:white; border-bottom:1px solid #ffffff26; min-height:52px; }
-.studio-menu .paper-menu-main button { font-size:clamp(2.3rem,min(6vw,7.2vh),5.6rem); letter-spacing:-.055em; font-weight:700; line-height:1.18; padding:.12em 0; }
-.studio-menu .paper-menu-main button::before { counter-increment:link; content:'0'counter(link); color:#ffa886; font-size:.85rem; letter-spacing:0; margin-right:.6rem; }
-.studio-menu .paper-menu button:is(:hover,[aria-current],[aria-pressed=true]) { color:#ffad87; }
+.studio-menu .paper-menu :is(button,a) { color:white; border-bottom:1px solid #ffffff26; min-height:52px; }
+.studio-menu .paper-menu-main :is(button,a) { font-size:clamp(2.3rem,min(6vw,7.2vh),5.6rem); letter-spacing:-.055em; font-weight:700; line-height:1.18; padding:.12em 0; }
+.studio-menu .paper-menu-main :is(button,a)::before { counter-increment:link; content:'0'counter(link); color:#ffa886; font-size:.85rem; letter-spacing:0; margin-right:.6rem; }
+.studio-menu .paper-menu :is(button,a):is(:hover,[aria-current],[aria-pressed=true]) { color:#ffad87; }
 .studio-menu .menu-secondary button { font-size:1rem; gap:.5rem; }
 @media(max-width:730px) {
  .studio-menu .paper-menu { grid-template-columns:1fr; gap:1.3rem; padding:1rem 0 3rem; }
- .studio-menu .paper-menu-main button { font-size:clamp(1.6rem,8vw,2.75rem); }
+ .studio-menu .paper-menu-main :is(button,a) { font-size:clamp(1.6rem,8vw,2.75rem); }
  .menu-secondary { grid-template-columns:1fr 1fr; gap:0 1rem; }
  .studio-menu .menu-secondary button { font-size:.9rem; }
 }
@@ -41,10 +41,10 @@ html:has(dialog[open]), body:has(dialog[open]) { overflow:hidden; }
    & .fold-intro div { animation:fold-logo .55s cubic-bezier(.22,.8,.3,1.1) both; }
    & .fold-intro div::before { animation:fold-paper .45s .06s ease both; }
    & .studio-menu[open] { animation:menu-in .38s ease-out; }
-   & .studio-menu[open] .paper-menu-main button { animation:menu-link .38s .09s ease-out both; transition:padding .3s; }
-   & .studio-menu[open] .paper-menu-main button:nth-child(n+3) { animation-delay:.15s; }
-   & .studio-menu[open] .paper-menu-main button:nth-child(n+5) { animation-delay:.21s; }
-   & .studio-menu .paper-menu-main button:hover { padding-left:.28em; }
+   & .studio-menu[open] .paper-menu-main :is(button,a) { animation:menu-link .38s .09s ease-out both; transition:padding .3s; }
+   & .studio-menu[open] .paper-menu-main :is(button,a):nth-child(n+3) { animation-delay:.15s; }
+   & .studio-menu[open] .paper-menu-main :is(button,a):nth-child(n+5) { animation-delay:.21s; }
+   & .studio-menu .paper-menu-main :is(button,a):hover { padding-left:.28em; }
    & :is(.desk-search button,.paper-btn.primary,.paper-account,.footer-top) { transition:translate .18s ease-out,scale .18s ease-out,background-color .2s; }
    & :is(button,.paper-btn):active { scale:.96; }
    & .folder-scene .folder-art { transform:rotateX(calc(var(--tilt-y,0)*-10deg)) rotateY(calc(var(--tilt-x,0)*12deg)); transition:transform .22s ease-out; }
