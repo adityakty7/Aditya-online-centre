@@ -439,7 +439,7 @@ test('Static Security Rules Audit: firestore.rules enforces all 8 pillars, custo
   assert.match(rulesText, /incoming\(\)\.paymentStatus == 'Unpaid'/);
   assert.match(rulesText, /incoming\(\)\.paymentUtr == ''/);
   assert.match(rulesText, /incoming\(\)\.adminNote == ''/);
-  assert.match(rulesText, /existing\(\)\.paymentStatus != 'Verified'/);
+  assert.match(rulesText, /before\.paymentStatus != 'Verified'/);
   assert.match(rulesText, /data\.dataUrl\.matches\('\^data:\(application\/pdf\|image\/jpeg/);
   assert.match(rulesText, /match \/contact_messages\/\{messageId\}/);
   assert.match(rulesText, /isValidContactMessage\(incoming\(\), messageId\)/);

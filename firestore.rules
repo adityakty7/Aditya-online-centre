@@ -457,78 +457,78 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         exists(/databases/$(database)/documents/users/$(incoming().customerId));
 
-      allow update: if isVerifiedUser() &&
-        isValidId(orderId) &&
-        isValidServiceOrder(incoming(), orderId) &&
-        incoming().orderNumber == existing().orderNumber &&
-        incoming().customerId == existing().customerId &&
-        incoming().serviceId == existing().serviceId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        (
+      // Reject stale or forbidden field changes before running the full schema validator.
+      function allowedOrderChange(before, after) {
+        let changed = after.diff(before).affectedKeys();
+        return !(before.status in ['Delivered','Cancelled']) && (
           // Only the trusted API can settle payments or cancel a paid order.
           (isBootstrappedAdmin() &&
-            !(existing().status in ['Delivered', 'Cancelled']) &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
+            changed.hasOnly([
               'priceInr','status','adminNote','missingInfoRequest','estimatedCompletion','hasDeliverable','updatedAt'
             ]) &&
-            (!(existing().paymentStatus in ['Verified','Pending Verification']) || incoming().priceInr == existing().priceInr) &&
-            (incoming().paymentStatus != 'Verified' || incoming().status != 'Cancelled') &&
-            (incoming().priceInr == 0 || incoming().paymentStatus == 'Verified' ||
-              (!(incoming().status in ['In Progress','Completed','Delivered']) && !incoming().hasDeliverable))
+            (!(before.paymentStatus in ['Verified','Pending Verification']) || after.priceInr == before.priceInr) &&
+            (after.paymentStatus != 'Verified' || after.status != 'Cancelled') &&
+            (after.priceInr == 0 || after.paymentStatus == 'Verified' ||
+              (!(after.status in ['In Progress','Completed','Delivered']) && !after.hasDeliverable))
           ) ||
           (
-            existing().customerId == request.auth.uid &&
-            existing().status != 'Delivered' &&
-            existing().status != 'Cancelled' &&
+            before.customerId == request.auth.uid &&
             (
               // Action 1: Customer submits UPI UTR reference (only before payment is verified and before completion)
               (
-                existing().paymentStatus != 'Verified' &&
+                before.paymentStatus != 'Verified' &&
                 (
-                  existing().status == 'Submitted' ||
-                  existing().status == 'Under Review' ||
-                  existing().status == 'Awaiting Payment' ||
-                  existing().status == 'Payment Verification'
+                  before.status == 'Submitted' ||
+                  before.status == 'Under Review' ||
+                  before.status == 'Awaiting Payment' ||
+                  before.status == 'Payment Verification'
                 ) &&
-                incoming().diff(existing()).affectedKeys().hasOnly([
+                changed.hasOnly([
                   'paymentUtr', 'paymentStatus', 'status', 'updatedAt'
                 ]) &&
-                incoming().paymentStatus == 'Pending Verification' &&
-                incoming().status == 'Payment Verification' &&
-                incoming().paymentUtr.size() >= 6 &&
-                incoming().paymentUtr.size() <= 36 &&
-                incoming().paymentUtr.matches('^[a-zA-Z0-9_\\-]+$')
+                after.paymentStatus == 'Pending Verification' &&
+                after.status == 'Payment Verification' &&
+                after.paymentUtr.size() >= 6 &&
+                after.paymentUtr.size() <= 36 &&
+                after.paymentUtr.matches('^[a-zA-Z0-9_\\-]+$')
               ) ||
               // Action 2: Customer replies to missing information request
               (
-                existing().status == 'Needs Customer Information' &&
-                incoming().diff(existing()).affectedKeys().hasOnly([
+                before.status == 'Needs Customer Information' &&
+                (before.priceInr == 0 || before.paymentStatus == 'Verified') &&
+                changed.hasOnly([
                   'customerInfoReply', 'status', 'updatedAt'
                 ]) &&
-                incoming().status == 'In Progress' &&
-                incoming().customerInfoReply.size() >= 1
+                after.status == 'In Progress' &&
+                after.customerInfoReply.size() >= 1
               ) ||
               // Action 3: Customer increments uploadedFileCount
               (
-                incoming().diff(existing()).affectedKeys().hasOnly([
+                changed.hasOnly([
                   'uploadedFileCount', 'updatedAt'
                 ]) &&
-                incoming().uploadedFileCount == existing().uploadedFileCount + 1 &&
-                incoming().uploadedFileCount <= 12
+                after.uploadedFileCount == before.uploadedFileCount + 1 &&
+                after.uploadedFileCount <= 12
               ) ||
               // Action 4: Customer cancels early-stage order
               (
-                existing().paymentStatus != 'Verified' &&
-                (existing().status == 'Submitted' || existing().status == 'Under Review' || existing().status == 'Awaiting Payment') &&
-                incoming().diff(existing()).affectedKeys().hasOnly([
+                before.paymentStatus != 'Verified' &&
+                (before.status == 'Submitted' || before.status == 'Under Review' || before.status == 'Awaiting Payment') &&
+                changed.hasOnly([
                   'status', 'updatedAt'
                 ]) &&
-                incoming().status == 'Cancelled'
+                after.status == 'Cancelled'
               )
             )
           )
         );
+      }
+
+      allow update: if isVerifiedUser() &&
+        isValidId(orderId) &&
+        incoming().updatedAt == request.time &&
+        allowedOrderChange(resource.data, request.resource.data) &&
+        isValidServiceOrder(request.resource.data, orderId);
       allow delete: if false;
 
       // Use the final parent state so a new order and its children can commit together.
