@@ -25,6 +25,7 @@ import { findServices, privateQuery, taskFor, type Match } from '../utils/servic
 import { choices, filesFor } from '../utils/orderOptions';
 import { cleanDocumentLabel, getServiceDocumentRequirements, buildServiceWhatsAppUrl } from '../utils/rules';
 import { routeUrl } from '../utils/routes';
+import { catalogIcon } from './CatalogIcon';
 import { artworkForService } from '../utils/catalogArtwork';
 import { startingFee } from '../data/studioServices';
 
@@ -294,7 +295,7 @@ export function SmartFinder({
                         panel.current?.focus();
                       }}
                     >
-                      {s && <img alt="" src={artworkForService(s).icon} width="36" height="36" />}
+                      {s && (catalogIcon(s.id, 36) ?? <img alt="" src={artworkForService(s).icon} width="36" height="36" />)}
                       <span>
                         {label}
                         {s && 'service' in m && m.task && <small>{en ? s.titleEn : s.titleHi}</small>}
@@ -309,7 +310,7 @@ export function SmartFinder({
           {service && (
             <article className="sf-match">
               <div className="sf-title">
-                <img alt="" width="52" height="52" src={artworkForService(service).icon} />
+                {catalogIcon(service.id, 52) ?? <img alt="" width="52" height="52" src={artworkForService(service).icon} />}
                 <h3>{title}</h3>
               </div>
               {options.length > 0 && (

@@ -2,9 +2,29 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const read = (p) => fs.readFileSync('dist/' + p, 'utf8');
 const urls = [...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
-const count = JSON.parse(fs.readFileSync('src/data/indexedIds.json', 'utf8')).length;
+const indexed = new Map(JSON.parse(fs.readFileSync('src/data/indexedIds.json', 'utf8')));
+const count = indexed.size;
 assert.ok(count > 0);
 assert.equal(urls.length, 2 * (count + 5));
+// Check the actual rendered artwork, including service pages opened from search.
+const icons = new Map();
+function verifyIcons(html, expectedCount, path) {
+  const seen = new Set();
+  const stages = html.matchAll(/data-testid="service-3d-stage-([^"]+)"[^>]*><span [^>]*class="catalog-icon" style="([^"]+)"/g);
+  for (const [, id, style] of stages) {
+    const sheet = /background-image:url\(([^)]+)\)/.exec(style)?.[1];
+    const position = /background-position:([^;]+)/.exec(style)?.[1];
+    assert.ok(sheet && fs.existsSync('dist' + sheet) && position, 'Missing icon for ' + id);
+    const tile = sheet + '#' + position;
+    assert.ok(indexed.has(id), id);
+    if (path.includes('/services/')) assert.ok(path.endsWith('/' + indexed.get(id)), path);
+    if (icons.has(id)) assert.equal(icons.get(id), tile, 'Inconsistent icon for ' + id);
+    icons.set(id, tile);
+    seen.add(id);
+  }
+  assert.equal(seen.size, expectedCount, 'Missing service artwork on ' + path);
+}
+
 const unique = new Set(urls);
 const titles = new Set(),
   descriptions = new Set();
@@ -59,6 +79,7 @@ for (const url of urls) {
   assert(graph.some((o) => o['@type'] === 'LocalBusiness'));
   if (p.includes('/services/')) {
     for (const type of ['Service', 'BreadcrumbList']) assert(graph.some((o) => o['@type'] === type));
+    verifyIcons(html, 1, p);
     service++;
   }
   const alternates = Array.from(html.matchAll(/rel="alternate" hreflang="(.*?)" href="(.*?)"/g));
@@ -72,6 +93,7 @@ for (const url of urls) {
   });
   for (const [, , t] of alternates) assert(unique.has(t));
   if (p.endsWith('/services')) {
+    verifyIcons(html, count, p);
     const links = new Set(
       Array.from(html.matchAll(/<a [^>]*?href="(\/(?:hi\/)?services\/[^"]+)"/g), (m) => m[1]),
     );
@@ -79,6 +101,7 @@ for (const url of urls) {
     for (const link of links) assert(unique.has(origin + link));
   }
 }
+assert.equal(new Set(icons.values()).size, count, 'Duplicate service artwork');
 assert.equal(titles.size, urls.length);
 assert.equal(descriptions.size, urls.length);
 assert.equal(service, count * 2);
@@ -90,5 +113,6 @@ console.log({
   hi,
   service,
   urls: unique.size,
+  uniqueServiceIcons: icons.size,
   privateShell: 'noindex',
 });

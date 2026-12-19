@@ -473,7 +473,7 @@
 .paper-orderable-card > [data-visual-mode], .studio-enquiry:not(:only-child) .catalog-icon {
   width: 100%; height: auto; aspect-ratio: 1; border-radius: .7rem; align-self: start;
 }
-.catalog-icon { display: block; width: 100%; aspect-ratio: 1; background: url('/assets/paper-studio/catalog-icons.webp') no-repeat; background-size: 402% 402%; }
+.catalog-icon { display: block; width: 100%; aspect-ratio: 1; background-repeat: no-repeat; background-size: 404% 404%; }
 .service-artwork-detail:has(.catalog-icon) { aspect-ratio: 1; width: min(100%, 10rem); margin-inline: auto; }
 .paper-orderable-card .service-art-icon { display: none; }
 .paper-orderable-card .paper-service-body, .studio-enquiry:not(:only-child) .paper-service-body { padding: 0; }

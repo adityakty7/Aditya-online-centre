@@ -197,7 +197,7 @@
 .directory-return {
   z-index:23; position:fixed; bottom:1.6rem; left:50%; translate:-50% 0; display:flex; white-space:nowrap;
   align-items:center; gap:.5rem; border-radius:2rem; padding:.65rem 1.1rem; min-height:44px; background:var(--ink);
-  font-size:.9rem; font-weight:650; color:white; box-shadow:0 5px 16px #14233d30; border:1px solid #ffffff30;
+  font-size:.9rem; font-weight:650; color:var(--sheet); box-shadow:0 5px 16px #14233d30; border:1px solid #ffffff30;
 }
 @media (max-width:990px) {
   .directory-illustration { width:12rem; top:0; translate:0 -6%; }
@@ -288,6 +288,12 @@
 .paper-footer .paper-legal { border-color:#ffffff36; }
 @media (max-width:1023px) {
   .directory-return { bottom:calc(5.8rem + env(safe-area-inset-bottom)); }
+  /* Filtered lists end with a return action below the last service. */
+  .search-results ~ .directory-return {
+    position:static;
+    translate:none;
+    margin:1rem auto;
+  }
   .portal-welcome { grid-template-columns:1fr; text-align:center; }
   .portal-welcome .paper-actions { justify-content:center; }
   .portal-welcome h1 + p { margin:auto; }

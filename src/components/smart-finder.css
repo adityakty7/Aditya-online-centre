@@ -333,8 +333,8 @@ dialog.sf-dialog {
 .sf-dialog form button {
   flex-shrink: 0;
 }
-.sf-options img,
-.sf-title img {
+.sf-options :is(img, .catalog-icon),
+.sf-title :is(img, .catalog-icon) {
   border-radius: 28%;
   flex: none;
 }
