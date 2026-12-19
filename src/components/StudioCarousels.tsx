@@ -2,7 +2,7 @@ import { popularServices as items, type PopularService } from '../data/popularSe
 import { routeUrl } from '../utils/routes';
 import { Words } from './Motion';
 import React from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, Clock3, Expand, Layers, Columns, LayoutGrid, Clapperboard, X, Award } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Expand, Layers, Columns, LayoutGrid, Clapperboard, X, Award } from 'lucide-react';
 import { certificateKey, startingFee } from '../data/studioServices';
 
 function PopularArt({ item, locale }: { item: PopularService; locale: 0 | 1 }) {
@@ -106,15 +106,7 @@ export function PopularServices({ en, catalogReady, browse }: PopularProps) {
       <strong>{detail === -1 ? title : <>
         {title.slice(0, detail)}<span className="popular-detail">{title.slice(detail + 2, -1)}</span>
       </>}</strong>
-      <span className="popular-fee">
-        <b>{startingFee(item.price, en)}</b>
-        <span className="popular-facts">
-          <Clock3 aria-hidden="true" size={17}/>
-          <span>{item.meta[locale]}
-            {item.timing && <span className="popular-time">{item.timing[locale]}</span>}
-          </span>
-        </span>
-      </span>
+      <span className="popular-fee"><b>{startingFee(item.price, en)}</b></span>
     </span>;
   }
 

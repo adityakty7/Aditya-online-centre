@@ -151,11 +151,8 @@ html:has(dialog[open]), body:has(dialog[open]) { overflow:hidden; }
 .stack-card .popular-index { position:absolute; top:0; left:var(--inset); right:12%; height:var(--stack-step); margin:0; font-size:.8rem; }
 .stack-card .popular-copy strong { grid-area:1/1; align-self:end; padding:3.6rem 0 0 8%; font-size:clamp(1.6rem,3.15vw,2.75rem); line-height:1.14; }
 .stack-card .popular-detail { font-size:.53em; line-height:1.35; font-weight:500; margin-top:.52em; }
-.stack-card .popular-fee { grid-area:2/1; align-self:start; margin:1.6rem 0 2rem 8%; gap:1em; font-size:clamp(.9rem,1.3vw,1.05rem); }
+.stack-card .popular-fee { grid-area:2/1; align-self:start; margin:1.25rem 0 2rem 8%; font-size:clamp(.9rem,1.3vw,1.05rem); }
 .stack-card .popular-fee b { font-size:1.48em; }
-.stack-card .popular-facts { flex:1 1 10rem; border-inline-start:1px solid #ffedd455; padding-inline-start:1em; }
-.stack-card .popular-facts svg { display:block; }
-.stack-card .popular-time { font-size:clamp(.8rem,1.1vw,.94rem); }
 .stack-card .popular-art {
   grid-area:1/2/3; width:75%; margin:calc(var(--stack-step) + .7rem) auto 2rem;
 }
@@ -200,14 +197,12 @@ html:has(dialog[open]), body:has(dialog[open]) { overflow:hidden; }
 @media(max-width:680px) {
  .layout-pick { margin:.35rem 0; }
  .stack-card { grid-template-columns:minmax(0,1fr) 43%; border-radius:1.25rem; }
- .stack-card .popular-copy strong { align-self:center; padding:calc(var(--stack-step) + .9rem) 0 0 9%; font-size:clamp(1.16rem,5.4vw,1.7rem); }
+ .stack-card .popular-copy strong { padding:calc(var(--stack-step) + .9rem) 0 0 9%; font-size:clamp(1.16rem,5.4vw,1.7rem); }
  .stack-card .popular-index { font-size:clamp(.67rem,3.1vw,.78rem); gap:.5rem; }
  .stack-card .popular-detail { font-size:.72em; }
- .stack-card .popular-fee { grid-column:1/-1; margin:1.25rem var(--inset) 1.1rem; gap:.8em; font-size:.86rem; }
+ .stack-card .popular-fee { margin:.8rem 0 1.2rem 9%; font-size:.86rem; }
  .stack-card .popular-fee b { font-size:1.28em; }
- .stack-card .popular-facts { flex-basis:7rem; padding-inline-start:.8em; }
- .stack-card .popular-time { font-size:.78rem; }
- .stack-card .popular-art { grid-row:1; width:78%; margin:calc(var(--stack-step) + .9rem) auto 0; }
+ .stack-card .popular-art { width:78%; margin:calc(var(--stack-step) + .9rem) auto 1.2rem; }
 }
 .studio-fan { --radius:calc(var(--card)*.87); perspective:1150px; cursor:grab; }
 .sample-rotor { position:absolute; inset:0; transform-style:preserve-3d; }
