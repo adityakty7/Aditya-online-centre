@@ -2,16 +2,19 @@ import { popularServices as items, type PopularService } from '../data/popularSe
 import { routeUrl } from '../utils/routes';
 import { Words } from './Motion';
 import React from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, Expand, Layers, Columns, LayoutGrid, Clapperboard, X, Award } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Clock3, Expand, Layers, Columns, LayoutGrid, Clapperboard, X, Award } from 'lucide-react';
 import { certificateKey, startingFee } from '../data/studioServices';
 
 function PopularArt({ item, locale }: { item: PopularService; locale: 0 | 1 }) {
-  return <img className="popular-art" alt={item.alt[locale]} draggable={false}
+  return <>
+    <span className="popular-backdrop" aria-hidden="true"/>
+    <img className="popular-art" alt={item.alt[locale]} draggable={false}
     src={'/assets/services/' + item.image} width={627} height={627} loading="eager" fetchPriority="low" decoding="async"
     onError={event => {
       const img = event.currentTarget;
       if (!img.src.endsWith('/centre.webp')) img.src = '/centre.webp';
-    }}/>;
+    }}/>
+  </>;
 }
 
 interface ControlsProps {
@@ -44,6 +47,7 @@ interface PopularProps {
 
 export function PopularServices({ en, catalogReady, browse }: PopularProps) {
   const [layout,setLayout]=React.useState<'grid'|'swipe'|'stack'>('stack');
+  const showcase = React.useRef<HTMLElement>(null);
   const tour=React.useRef<HTMLDialogElement>(null);
   const [playing,setPlaying]=React.useState(false);
   const rail = React.useRef<HTMLDivElement>(null);
@@ -51,11 +55,36 @@ export function PopularServices({ en, catalogReady, browse }: PopularProps) {
   const [stops, setStops] = React.useState<number[]>([]);
   const locale = en ? 0 : 1;
 
+  React.useEffect(() => {
+    const root = showcase.current;
+    if (!root || !('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) entry.target.toggleAttribute('data-in-view', entry.isIntersecting);
+    });
+    const selector = playing ? '.tour-scroll section' : '.stack-card, .popular-grid a, .studio-rail a';
+    const cards = root.querySelectorAll(selector);
+    cards.forEach(card => observer.observe(card));
+    return () => {
+      observer.disconnect();
+      cards.forEach(card => card.removeAttribute('data-in-view'));
+    };
+  }, [layout, playing]);
+
+  function releaseCard(event: React.PointerEvent<HTMLAnchorElement>) {
+    event.currentTarget.removeAttribute('data-pressed');
+  }
+
   // Direct links also work before the live catalogue connects and in a new tab.
   function link(key: string) {
     return {
       href: routeUrl('services', '', key, en ? 'en' : 'hi'),
       draggable: false,
+      onPointerDown(event: React.PointerEvent<HTMLAnchorElement>) {
+        if (event.pointerType === 'touch') event.currentTarget.setAttribute('data-pressed', '');
+      },
+      onPointerUp: releaseCard,
+      onPointerLeave: releaseCard,
+      onPointerCancel: releaseCard,
       onClick(event: React.MouseEvent<HTMLAnchorElement>) {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
         tour.current?.close();
@@ -68,17 +97,24 @@ export function PopularServices({ en, catalogReady, browse }: PopularProps) {
 
   function copy(item: PopularService, n: number) {
     const title = item.title[locale];
-    const detail = title.indexOf(' (');
+    const detail = title.endsWith(')') ? title.indexOf(' (') : -1;
     return <span className="popular-copy">
       <span className="popular-index">
-        <span aria-hidden="true">0{n + 1} · {item.label[locale]}</span>
+        <span aria-hidden="true"><span className="popular-number">0{n + 1}</span>{item.label[locale]}</span>
         {item.badge && <span className="popular-badge">{item.badge[locale]}</span>}
       </span>
       <strong>{detail === -1 ? title : <>
-        {title.slice(0, detail)}<span className="popular-detail">{title.slice(detail)}</span>
+        {title.slice(0, detail)}<span className="popular-detail">{title.slice(detail + 2, -1)}</span>
       </>}</strong>
-      <span className="popular-fee"><b>{startingFee(item.price, en)}</b> · {item.meta[locale]}</span>
-      {item.timing && <span className="popular-time">{item.timing[locale]}</span>}
+      <span className="popular-fee">
+        <b>{startingFee(item.price, en)}</b>
+        <span className="popular-facts">
+          <Clock3 aria-hidden="true" size={17}/>
+          <span>{item.meta[locale]}
+            {item.timing && <span className="popular-time">{item.timing[locale]}</span>}
+          </span>
+        </span>
+      </span>
     </span>;
   }
 
@@ -135,7 +171,7 @@ export function PopularServices({ en, catalogReady, browse }: PopularProps) {
     delete event.currentTarget.dataset.dragging;
   }
 
-  return <section className="paper-section studio-popular" aria-labelledby="popular-title">
+  return <section ref={showcase} className="paper-section studio-popular" aria-labelledby="popular-title">
     <div className="paper-section-heading">
       <h2 id="popular-title"><Words text={en ? 'Popular services' : 'लोकप्रिय सेवाएँ'}/></h2>
       <a {...link('all')}>{en ? 'View all' : 'सभी देखें'} <ArrowRight size={18}/></a>

@@ -17,33 +17,62 @@
 .studio-popular a { text-decoration:none; }
 .studio-popular a:focus-visible { outline:3px solid #ff923d; outline-offset:-4px; }
 .studio-popular :is(.stack-card,.popular-grid a,.studio-rail a) {
-  color:#fff9ec; border:1px solid #ffffff24; text-align:start;
+  color:#fff9ec; border:1px solid #ffffff30; text-align:start;
+  background-image:radial-gradient(ellipse at 95% 15%,#ffdfaa24,transparent 58%),linear-gradient(145deg,transparent 20%,#070e293d);
+}
+/* Contour lines live behind the artwork, inside the card's own stacking context. */
+.studio-popular :is(.stack-card,.popular-grid a,.studio-rail a,.tour-scroll section) {
+  isolation:isolate; overflow:clip;
+}
+.tour-scroll section { position:relative; }
+.popular-backdrop { position:absolute; inset:0; pointer-events:none; z-index:-1; overflow:clip; }
+.popular-backdrop::before {
+  content:""; position:absolute;
+  width:68%; height:144%; right:-14%; top:-23%;
+  background:
+    repeating-radial-gradient(ellipse at center,transparent 0 calc(9% - 1px),#ffebbf47 9%,transparent calc(9% + 1px) 10%),
+    radial-gradient(ellipse at 60% 40%,#ffb34f80,transparent 60%);
+  mask-image:radial-gradient(ellipse closest-side,#000 35%,transparent 100%);
+}
+.studio-rail .popular-backdrop::before,
+.tour-scroll .popular-backdrop::before {
+  width:140%; height:95%; right:-20%; top:10%;
+}
+.tour-scroll .popular-backdrop::before { top:-12%; }
+.popular-grid .popular-backdrop::before { width:115%; height:96%; top:-19%; right:-8%; }
+@media(min-width:931px) {
+  .popular-grid a:is(:nth-child(-n+2),:nth-child(n+7)) .popular-backdrop::before {
+    width:80%; height:150%; top:-25%; right:38%;
+  }
 }
 .popular-art { display:block; aspect-ratio:1; object-fit:contain; width:100%; height:auto; flex:none; pointer-events:none;
-  border-radius:18%; background:#0e1e35; box-shadow:0 .5rem 1rem #060e241f, 0 0 0 1px #ffffff24;
+  border-radius:34%; background:#0e1e35;
+  box-shadow:0 0 0 1px #ffdfaf88,0 0 0 .35em #fff7de12,0 0 0 calc(.35em + 1px) #ffedce30,0 .8em 1.5em #05112a40;
 }
 .popular-copy { display:block; min-width:0; overflow-wrap:anywhere; }
 .popular-copy strong { display:block; font-size:clamp(1.12rem,1.55vw,1.45rem); font-weight:800; line-height:1.22; letter-spacing:-.035em; text-wrap:balance; }
 .popular-copy:lang(hi) strong { letter-spacing:0; line-height:1.38; }
-.popular-copy .popular-detail { display:block; margin-top:.35em; font-size:.76em; font-weight:600; letter-spacing:normal; color:#e1e8f3; }
-.popular-index { display:flex; flex-wrap:wrap; align-items:center; column-gap:.7rem; row-gap:.3rem; color:#ffcf94; font-size:.76rem; font-weight:750; line-height:1.3; margin-bottom:.75rem; }
-.popular-badge { border:1px solid #ffad6c66; background:#0c193540; border-radius:99px; color:#ffdaac; padding:.18em .65em; font-size:.93em; white-space:nowrap; }
-.popular-fee,.popular-time { display:block; line-height:1.45; }
-.popular-fee { margin-top:.8em; font-size:.93rem; font-weight:600; }
-.popular-fee b { color:#ffcf94; font-weight:800; white-space:nowrap; }
-.popular-time { color:#c6d2e5; font-size:.81rem; margin-top:.27em; }
+.popular-detail { display:block; margin-top:.35em; font-size:.76em; font-weight:600; letter-spacing:normal; color:#fff4e4e6; }
+.popular-index { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .7rem; color:#ffebcd; font-size:.76rem; font-weight:700; line-height:1.3; margin-bottom:.75rem; }
+.popular-number { font-variant-numeric:tabular-nums; border-right:1px solid #ffedd477; padding-right:.6em; margin-right:.6em; }
+.popular-badge { border:1px solid #ffcf8e88; background:#361b1780; border-radius:99px; color:#ffdda9; padding:.18em .65em; font-size:.93em; white-space:nowrap; }
+.popular-fee { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .9rem; margin-top:1em; padding-top:.85em; border-top:1px solid #ffedd445; font-size:.9rem; font-weight:650; line-height:1.4; }
+.popular-fee b { color:#ffdda9; font-size:1.24em; font-weight:800; white-space:nowrap; }
+.popular-facts { display:flex; align-items:center; gap:.6em; min-width:0; }
+.popular-facts svg { display:none; flex:none; color:#ffdda9; }
+.popular-time { display:block; color:#fff4e4e6; font-size:.81rem; font-weight:500; margin-top:.14em; }
 .popular-grid { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:clamp(.7rem,1.4vw,1.25rem); }
 .popular-grid a { display:flex; position:relative; align-items:center; padding:clamp(1rem,1.65vw,1.6rem); gap:4%; border-radius:1.65rem; grid-column:span 6; }
 .popular-grid a:where(:nth-child(n+3):nth-child(-n+6)) { grid-column:span 3; flex-direction:column; align-items:start; gap:.65rem; }
-.popular-grid .popular-art { width:36%; border-radius:1rem; }
+.popular-grid .popular-art { width:35%; }
 .popular-grid a:where(:nth-child(n+3):nth-child(-n+6)) .popular-art { align-self:center; width:65%; }
 .popular-grid a:where(:nth-child(-n+2)) strong { font-size:clamp(1.3rem,1.95vw,1.86rem); }
-.popular-grid a>svg,.stack-card>svg,.studio-rail a>svg { position:absolute; top:.8rem; right:.8rem; width:1.8rem; height:1.8rem; padding:.25rem; border-radius:50%; background:#ffffff12; border:1px solid #fff4; color:#ffb177; }
+.popular-grid a>svg,.stack-card>svg,.studio-rail a>svg { position:absolute; top:.8rem; right:.8rem; width:1.8rem; height:1.8rem; padding:.25rem; border-radius:50%; background:#fff3de; color:#142137; z-index:1; }
 .popular-grid .popular-index { padding-right:1.7rem; min-height:1.4rem; }
 @media(max-width:930px){
  .popular-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
  .popular-grid a { grid-column:span 1; flex-direction:column; align-items:flex-start; gap:.55rem; border-radius:1.2rem; padding:clamp(.75rem,3.7vw,1.4rem); }
- .popular-grid a .popular-art { align-self:center; width:min(76%,10rem); }
+ .popular-grid a .popular-art { align-self:center; width:min(74%,10rem); margin-block:.6rem; }
  .popular-grid a strong { font-size:clamp(1rem,4.3vw,1.45rem); }
  .popular-grid a>svg { width:1.5rem; height:1.5rem; top:.42rem; right:.42rem; }
  .popular-grid .popular-index { padding:0; margin-bottom:.45rem; }
@@ -58,19 +87,19 @@
 }
 @media(max-width:385px) { .popular-modes .layout-pick svg { display:none; } }
 @media(hover:hover) and (prefers-reduced-motion:no-preference) {
- [data-effects=on] .popular-grid :is(.popular-art,svg) { transition:transform .35s; }
+ [data-effects=on] .popular-grid :is(.popular-art,a>svg) { transition:transform .35s; }
  [data-effects=on] .popular-grid a:hover .popular-art { transform:translateY(-5%) rotate(-5deg) scale(1.06); }
- [data-effects=on] .popular-grid a:hover svg { transform:rotate(45deg); }
+ [data-effects=on] .popular-grid a:hover>svg { transform:rotate(45deg); }
 }
 .service-tour { position:fixed; inset:0; width:100%; height:100dvh; max-width:none; max-height:none; margin:0; padding:0; border:none; background:#10192a; color:white; }
 .close-tour { position:absolute; top:max(1rem,env(safe-area-inset-top)); right:1rem; width:48px; height:48px; background:#11182999; border:1px solid #fff6; border-radius:50%; display:grid; place-items:center; z-index:1; }
 .tour-scroll { height:100%; overflow-y:auto; overscroll-behavior:contain; scroll-snap-type:y proximity; }
 .tour-scroll section { min-height:100dvh; scroll-snap-align:start; display:grid; place-items:center; background-image:radial-gradient(ellipse at 50% 25%,#ffffff12,transparent 60%); text-align:center; padding:4.5rem 1rem 2rem; }
 .tour-scroll a { display:block; color:#fff9ec; max-width:52rem; border-radius:1.5rem; }
-.tour-scroll .popular-art { width:min(36vh,66vw); margin:0 auto 1.25rem; border-radius:1.6rem; }
+.tour-scroll .popular-art { width:min(36vh,66vw); margin:0 auto 1.8rem; }
 .tour-scroll .popular-index { justify-content:center; font-size:.9rem; }
 .tour-scroll strong { font-size:clamp(1.6rem,4.6vw,3.5rem); }
-.tour-scroll .popular-fee { font-size:1.13rem; }
+.tour-scroll .popular-fee { font-size:1.13rem; justify-content:center; text-align:start; width:fit-content; margin-inline:auto; }
 .tour-scroll .popular-time { font-size:.95rem; }
 .tour-scroll button,.tour-action { display:flex; width:fit-content; align-items:center; gap:.6rem; margin:.65rem auto; padding:.8rem 1.3rem; border-radius:2rem; font-weight:700; }
 .tour-action { background:#fff6e7; color:#11243c; margin-top:1.5rem; }

@@ -140,38 +140,74 @@ html:has(dialog[open]), body:has(dialog[open]) { overflow:hidden; }
 .layout-pick button { display:flex; align-items:center; gap:.5rem; padding:.6rem 1rem; min-height:38px; font-size:.83rem; font-weight:700; border-radius:2rem; }
 .layout-pick [aria-pressed=true] { color:white; background:var(--ink); }
 .stack-deck { --stack-step:clamp(1.65rem,4vh,2.25rem); display:flex; flex-direction:column; gap:1.35rem; align-items:center; margin:1.25rem auto; }
-.stack-card { display:grid; grid-template-columns:1fr 39%; align-items:center; position:sticky; border-radius:1.7rem; width:min(100%,57rem); color:white; box-shadow:0 -10px 24px #18263e1a; overflow:hidden; text-align:left; }
-.stack-card .popular-copy { padding:3.25rem 0 2rem 8%; }
-.stack-card .popular-index { position:absolute; top:0; left:5%; height:var(--stack-step); margin:0; font-size:.8rem; }
-.stack-card .popular-copy strong { font-size:clamp(1.6rem,3.15vw,2.75rem); line-height:1.14; }
-.stack-card .popular-detail { font-size:.64em; }
-.stack-card .popular-fee { font-size:clamp(1rem,1.6vw,1.25rem); }
-.stack-card .popular-time { font-size:clamp(.875rem,1.25vw,1rem); }
+.stack-card {
+  --inset:5%;
+  display:grid; grid-template-columns:minmax(0,1fr) 39%; align-items:center; position:sticky;
+  border-radius:1.7rem; width:min(100%,57rem); box-shadow:0 -6px 24px #18263e14,0 9px 18px -12px #0b172d66;
+  overflow:hidden;
+}
+/* Keep the first line exposed and clickable as the cards stack. */
+.stack-card .popular-copy { display:contents; }
+.stack-card .popular-index { position:absolute; top:0; left:var(--inset); right:12%; height:var(--stack-step); margin:0; font-size:.8rem; }
+.stack-card .popular-copy strong { grid-area:1/1; align-self:end; padding:3.6rem 0 0 8%; font-size:clamp(1.6rem,3.15vw,2.75rem); line-height:1.14; }
+.stack-card .popular-detail { font-size:.53em; line-height:1.35; font-weight:500; margin-top:.52em; }
+.stack-card .popular-fee { grid-area:2/1; align-self:start; margin:1.6rem 0 2rem 8%; gap:1em; font-size:clamp(.9rem,1.3vw,1.05rem); }
+.stack-card .popular-fee b { font-size:1.48em; }
+.stack-card .popular-facts { flex:1 1 10rem; border-inline-start:1px solid #ffedd455; padding-inline-start:1em; }
+.stack-card .popular-facts svg { display:block; }
+.stack-card .popular-time { font-size:clamp(.8rem,1.1vw,.94rem); }
 .stack-card .popular-art {
-  width:80%;
-  margin:var(--stack-step) auto 1.6rem;
+  grid-area:1/2/3; width:75%; margin:calc(var(--stack-step) + .7rem) auto 2rem;
 }
 .stack-deck .stack-card>svg {
   top:calc(var(--stack-step) / 2);
   translate:0 -50%;
   width:calc(var(--stack-step) - .42rem);
   height:calc(var(--stack-step) - .42rem);
-  padding:.15rem;
-  right:1.25rem;
+  padding:.2rem;
+  right:var(--inset);
+}
+@keyframes popular-current {
+  from { transform:translate(-5%,4%) rotate(-18deg) scale(.96); opacity:.65; }
+  to { transform:translate(5%,-4%) rotate(13deg) scale(1.12); opacity:1; }
+}
+@keyframes popular-arrival {
+  from { translate:0 12px; rotate:-6deg; scale:.91; }
+  to { translate:0 0; rotate:0deg; scale:1; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  [data-motion=on] .stack-card>svg,
+  [data-motion=on] .studio-popular .popular-art { transition:transform .3s ease; }
+  /* Animate the artwork only so the sticky offsets and tap areas stay fixed. */
+  [data-motion=on] .studio-popular [data-in-view] .popular-backdrop::before {
+    animation:popular-current 6s ease-in-out infinite alternate;
+  }
+  [data-motion=on] .studio-popular [data-in-view]:nth-child(even) .popular-backdrop::before { animation-direction:alternate-reverse; }
+  [data-motion=on] :is(.stack-card,.popular-grid a,.studio-rail a)[data-in-view] .popular-art {
+    animation:popular-arrival .55s cubic-bezier(.2,.75,.25,1);
+  }
+  [data-motion=on] .studio-popular :is(.stack-card,.popular-grid a,.studio-rail a):is(:active,[data-pressed]) .popular-art {
+    transform:scale(.94); transition-duration:.09s;
+  }
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+  [data-motion=on] .stack-card:is(:hover,:focus-visible) .popular-art { transform:rotate(-3deg) scale(1.035); }
+  [data-motion=on] .stack-card:is(:hover,:focus-visible)>svg { transform:rotate(45deg); }
 }
 .stack-card:focus-visible { z-index:1; }
 [data-motion=off] .stack-card { position:relative; top:auto!important; }
 @media(max-height:580px) { .stack-card { position:relative; top:auto!important; } }
 @media(max-width:680px) {
  .layout-pick { margin:.35rem 0; }
- .stack-card { min-height:12rem; grid-template-columns:52% 48%; border-radius:1.25rem; }
- .stack-card .popular-copy strong { font-size:clamp(1.14rem,5.2vw,1.65rem); }
- .stack-card .popular-index { font-size:.74rem; }
- .stack-card .popular-copy { padding:2.65rem 0 1.2rem 8%; }
- .stack-card .popular-detail { font-size:.76em; }
- .stack-card .popular-fee { font-size:.88rem; }
+ .stack-card { grid-template-columns:minmax(0,1fr) 43%; border-radius:1.25rem; }
+ .stack-card .popular-copy strong { align-self:center; padding:calc(var(--stack-step) + .9rem) 0 0 9%; font-size:clamp(1.16rem,5.4vw,1.7rem); }
+ .stack-card .popular-index { font-size:clamp(.67rem,3.1vw,.78rem); gap:.5rem; }
+ .stack-card .popular-detail { font-size:.72em; }
+ .stack-card .popular-fee { grid-column:1/-1; margin:1.25rem var(--inset) 1.1rem; gap:.8em; font-size:.86rem; }
+ .stack-card .popular-fee b { font-size:1.28em; }
+ .stack-card .popular-facts { flex-basis:7rem; padding-inline-start:.8em; }
  .stack-card .popular-time { font-size:.78rem; }
- .stack-card .popular-art { margin-bottom:1rem; }
+ .stack-card .popular-art { grid-row:1; width:78%; margin:calc(var(--stack-step) + .9rem) auto 0; }
 }
 .studio-fan { --radius:calc(var(--card)*.87); perspective:1150px; cursor:grab; }
 .sample-rotor { position:absolute; inset:0; transform-style:preserve-3d; }
