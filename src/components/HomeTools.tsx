@@ -99,7 +99,7 @@ function FileTool({ tool, en }: { tool: string; en: boolean }) {
     <p>{merge ? (en ? 'Select two or more unlocked PDFs in page order.' : 'दो या अधिक बिना लॉक वाले PDF क्रम से चुनें।')
       : (en ? 'Choose JPG or PNG' : 'JPG या PNG चुनें') + (tool === 'passport' ? ' · 413 × 531 px' : '')}</p>
     <p>{en ? 'Up to 20 MB total. Files stay on your device.' : 'कुल 20 MB तक। फ़ाइलें आपके डिवाइस पर रहती हैं।'}</p>
-    <input type="file" multiple={pdf} disabled={busy} accept={merge ? 'application/pdf' : 'image/jpeg,image/png'}
+    <input type="file" aria-labelledby="tool-name" multiple={pdf} disabled={busy} accept={merge ? 'application/pdf' : 'image/jpeg,image/png'}
       onChange={e => { if (e.target.files?.length) void convert(Array.from(e.target.files)); }}/>
     {busy && <p role="status">{en ? 'Preparing file…' : 'फ़ाइल बन रही है…'}</p>}
     {error && <p role="alert">{en ? 'Check file count, size, format and password protection.' : 'फ़ाइलों की संख्या, साइज़, फ़ॉर्मेट और पासवर्ड जाँचें।'}</p>}

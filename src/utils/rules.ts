@@ -1775,10 +1775,15 @@ export function getOfficialExamUrl(input: string): string | undefined {
   return undefined;
 }
 
+function calendarDate(date: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date.startsWith('0000-')) return null;
+  const midnight = new Date(date + 'T00:00:00.000Z');
+  return Number.isFinite(midnight.getTime()) && midnight.toISOString().slice(0, 10) === date
+    ? midnight : null;
+}
+
 function parseIndiaDate(date: string, time: string): number {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return NaN;
-  const midnightUtc = new Date(`${date}T00:00:00.000Z`);
-  if (Number.isNaN(midnightUtc.getTime()) || midnightUtc.toISOString().slice(0, 10) !== date) return NaN;
+  if (!calendarDate(date)) return NaN;
   return Date.parse(`${date}T${time}+05:30`);
 }
 
@@ -2016,15 +2021,9 @@ export function calculateExactAgeAndEligibility(
   dobIso: string,
   cutoffIso: string
 ): AgeCalculationResult {
-  const dobParts = String(dobIso || '').split('-').map(Number);
-  const cutParts = String(cutoffIso || '').split('-').map(Number);
-
-  if (
-    dobParts.length !== 3 ||
-    cutParts.length !== 3 ||
-    dobParts.some((n) => Number.isNaN(n)) ||
-    cutParts.some((n) => Number.isNaN(n))
-  ) {
+  const dobDate = calendarDate(dobIso);
+  const cutDate = calendarDate(cutoffIso);
+  if (!dobDate || !cutDate) {
     return {
       valid: false,
       years: 0,
@@ -2038,9 +2037,6 @@ export function calculateExactAgeAndEligibility(
       errorHi: 'कृपया सही जन्म तिथि और कट-ऑफ तिथि चुनें।',
     };
   }
-
-  const dobDate = new Date(Date.UTC(dobParts[0], dobParts[1] - 1, dobParts[2]));
-  const cutDate = new Date(Date.UTC(cutParts[0], cutParts[1] - 1, cutParts[2]));
 
   if (cutDate.getTime() <= dobDate.getTime()) {
     return {
@@ -2057,16 +2053,17 @@ export function calculateExactAgeAndEligibility(
     };
   }
 
-  let years = cutParts[0] - dobParts[0];
-  let months = cutParts[1] - dobParts[1];
-  let days = cutParts[2] - dobParts[2];
+  let years = cutDate.getUTCFullYear() - dobDate.getUTCFullYear();
+  let months = cutDate.getUTCMonth() - dobDate.getUTCMonth();
+  let days = cutDate.getUTCDate() - dobDate.getUTCDate();
 
   if (days < 0) {
     months -= 1;
-    const prevMonthLastDay = new Date(
-      Date.UTC(cutParts[0], cutParts[1] - 1, 0)
-    ).getUTCDate();
-    days += prevMonthLastDay;
+    // A 29th–31st birthday may not exist in the preceding month.
+    const previousEnd = new Date(cutDate);
+    previousEnd.setUTCDate(0);
+    const lastDay = previousEnd.getUTCDate();
+    days = cutDate.getUTCDate() + lastDay - Math.min(lastDay, dobDate.getUTCDate());
   }
   if (months < 0) {
     years -= 1;
@@ -2076,8 +2073,6 @@ export function calculateExactAgeAndEligibility(
   const totalDays = Math.floor(
     (cutDate.getTime() - dobDate.getTime()) / (1000 * 60 * 60 * 24)
   );
-
-  const exactAgeDecimal = years + months / 12 + days / 365.25;
 
   const rules = [
     {
@@ -2090,7 +2085,7 @@ export function calculateExactAgeAndEligibility(
     {
       categoryKey: 'obc_ebc',
       labelEn: 'BC / EBC / OBC & Unreserved Female (18–40 Yrs)',
-      labelHi: 'पिछड़ा / अत्यंत पिछड़ा वर्ग (BC/EBC/OBC · 18–40 वर्ष)',
+      labelHi: 'पिछड़ा / अत्यंत पिछड़ा वर्ग और अनारक्षित वर्ग की महिलाएँ (18–40 वर्ष)',
       minAgeYears: 18,
       maxAgeYears: 40,
     },
@@ -2115,7 +2110,7 @@ export function calculateExactAgeAndEligibility(
     const isOverMax =
       years > r.maxAgeYears ||
       (years === r.maxAgeYears && (months > 0 || days > 0));
-    const eligible = !isUnderMin && !isOverMax && exactAgeDecimal >= r.minAgeYears;
+    const eligible = !isUnderMin && !isOverMax;
 
     let statusEn = 'ELIGIBLE';
     let statusHi = 'पात्र (Eligible)';
@@ -2141,7 +2136,9 @@ export function calculateExactAgeAndEligibility(
     months,
     days,
     totalDays,
-    summaryEn: `${years} Years, ${months} Months, ${days} Days`,
+    summaryEn: [years, months, days].map((n, i) =>
+      n + ' ' + ['Year', 'Month', 'Day'][i] + (n === 1 ? '' : 's')
+    ).join(', '),
     summaryHi: `${years} वर्ष, ${months} माह, ${days} दिन`,
     categories,
   };

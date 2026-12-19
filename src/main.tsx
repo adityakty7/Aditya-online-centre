@@ -61,7 +61,7 @@ if (verification) {
 } else {
   const el = document.getElementById('catalogue-seed');
   const seed =
-    el && el.dataset.path === location.pathname && !new URLSearchParams(location.search).has('view')
+    el && el.dataset.path === location.pathname.replace(/\/$/, '') && !new URLSearchParams(location.search).has('view')
       ? JSON.parse(el.textContent || 'null')
       : undefined;
   el?.remove();

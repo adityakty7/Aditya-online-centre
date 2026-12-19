@@ -96,6 +96,14 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
     React.useState<Language>(lang);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
+  const errorRef = React.useRef<HTMLDivElement>(null);
+  function showFormError(message: string) {
+    setFormError(message);
+    requestAnimationFrame(() => {
+      errorRef.current?.focus({ preventScroll: true });
+      errorRef.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+  }
   const [savedMessageId, setSavedMessageId] = React.useState<string | null>(
     null
   );
@@ -312,7 +320,7 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
     });
 
     if (!validation.valid) {
-      setFormError(
+      showFormError(
         (lang === 'en' ? validation.errorEn : validation.errorHi) ||
           'Invalid input.'
       );
@@ -332,7 +340,7 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
       });
       setSavedMessageId(msgId);
     } catch (err) {
-      setFormError(
+      showFormError(
         err instanceof Error
           ? err.message
           : lang === 'en'
@@ -639,6 +647,8 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
               >
                 {formError && (
                   <div
+                    ref={errorRef}
+                    tabIndex={-1}
                     role="alert"
                     className="p-3.5 bg-red-50 border-l-4 border-red-600 text-xs text-red-900 flex items-start gap-2.5"
                   >
@@ -656,7 +666,7 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
                       {lang === 'en' ? 'Full Name *' : 'पूरा नाम *'}
                     </label>
                     <input
-                      id="contact-name"
+                      id="contact-name" autoComplete="name"
                       type="text"
                       required
                       maxLength={100}
@@ -681,13 +691,13 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
                         : 'फ़ोन / व्हाट्सएप नंबर *'}
                     </label>
                     <input
-                      id="contact-phone"
+                      id="contact-phone" autoComplete="tel"
                       type="tel"
                       required
                       maxLength={20}
                       value={contactPhone}
                       onChange={(e) => setContactPhone(e.target.value)}
-                      placeholder="e.g., 9876543210"
+                      placeholder={lang === 'en' ? 'e.g., 9876543210' : 'जैसे 9876543210'}
                       className="w-full min-h-[44px] px-3.5 py-2 bg-[#F7F3EA] border border-[#101014] text-sm font-mono-tabular text-[#101014] focus:border-[#FF5C35] focus:outline-none"
                     />
                   </div>
@@ -704,7 +714,7 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
                         : 'ईमेल पता (वैकल्पिक)'}
                     </label>
                     <input
-                      id="contact-email"
+                      id="contact-email" autoComplete="email"
                       type="email"
                       maxLength={150}
                       value={contactEmail}

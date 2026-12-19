@@ -1353,3 +1353,19 @@ test('Bilingual public routing preserves legacy order and service URLs',()=>{
     assert.equal(data.graph.length,0);
   }
 });
+
+test('Age calculator rejects impossible dates and handles short months without negative days', () => {
+  for (const invalid of ['2025-02-29', '2001-02-30', '2003-04-31', '2001-00-18', '']) {
+    assert.equal(calculateExactAgeAndEligibility(invalid, '2026-03-01').valid, false);
+    assert.equal(calculateExactAgeAndEligibility('2000-01-01', invalid).valid, false);
+  }
+  const age = calculateExactAgeAndEligibility('2001-01-31', '2026-03-01');
+  assert.equal(age.summaryEn, '25 Years, 1 Month, 1 Day');
+  assert.equal(age.summaryHi, '25 वर्ष, 1 माह, 1 दिन');
+  assert.equal(calculateExactAgeAndEligibility('2024-01-31', '2024-03-01').totalDays, 30);
+  assert.equal(calculateExactAgeAndEligibility('2024-01-31', '2024-03-01').days, 1);
+  assert.equal(calculateExactAgeAndEligibility('2008-02-29', '2026-02-28').categories[0].eligible, false);
+  assert.equal(calculateExactAgeAndEligibility('2008-02-29', '2026-03-01').categories[0].eligible, true);
+  assert.equal(calculateExactAgeAndEligibility('1989-05-05', '2026-05-05').categories[0].eligible, true);
+  assert.equal(calculateExactAgeAndEligibility('1989-05-05', '2026-05-06').categories[0].eligible, false);
+});

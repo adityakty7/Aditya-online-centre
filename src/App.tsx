@@ -258,8 +258,9 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
   const needsService=currentView==='service-detail'||currentView==='order-form';
   // The detail snapshot includes only a few related services. Never let it
   // replace the catalogue when navigating to another view or starting checkout.
-  const useSnapshot = !!seed?.length && currentView===entry.view && serviceId===entry.serviceId &&
-    (currentView==='service-detail' || currentView==='services') && catalogState!=='ready';
+  const hasListSnapshot = entry.view === 'services' && !!seed?.length;
+  const useSnapshot = !!seed?.length && catalogState !== 'ready' && currentView === entry.view &&
+    (currentView === 'services' || (currentView === 'service-detail' && serviceId === entry.serviceId));
   // Public additions stay out of admin data and checkout until an active record exists.
   const catalogue = React.useMemo(() => withBiharServices(services), [services]);
   const quickOrders = React.useMemo(() => {
@@ -1677,6 +1678,21 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
     }
   };
 
+  // Unfiltered navigation is distinct from browsing a category or restoring browser history.
+  function navigate(view: AppView, options?: { scrollToTop: boolean }) {
+    if (view === 'services') {
+      if (catalogState !== 'ready' && !hasListSnapshot) {
+        window.location.assign(routeUrl('services', '', 'all', lang));
+        return;
+      }
+      setServiceId('');
+      setSelectedCategory('all');
+      setSearchQuery('');
+    }
+    setCurrentView(view);
+    if (options?.scrollToTop !== false) window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
   return (
     <div
       data-theme={theme}
@@ -1702,11 +1718,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
         light={lighting}
         motion={motion}
         currentView={currentView}
-        onNavigate={(view, options) => {
-          if (view === 'services') { setSelectedCategory('all'); setSearchQuery(''); }
-          setCurrentView(view);
-          if (options?.scrollToTop !== false) window.scrollTo({ top: 0, behavior: 'instant' });
-        }}
+        onNavigate={navigate}
         lang={lang}
         onToggleLang={setLang}
         theme={theme}
@@ -1761,6 +1773,13 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
             onChangeSearch={setSearchQuery}
             selectedService={selectedService}
             onInspectService={(srv) => {
+              if (catalogState !== 'ready' && !quickOrders.has(srv.id)) {
+                const detail = routeUrl('service-detail', srv.id, 'all', lang);
+                if (!detail.startsWith('/?')) {
+                  window.location.assign(detail);
+                  return;
+                }
+              }
               setServiceId(srv.id);
               setCurrentView('service-detail');
               window.scrollTo({ top: 0, behavior: 'instant' });
@@ -1775,9 +1794,12 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
               setCurrentView('order-form');
               window.scrollTo({ top: 0, behavior: 'instant' });
             }}
-            onNavigate={(v) => {
-              setCurrentView(v);
-              window.scrollTo({ top: 0, behavior: 'instant' });
+            onNavigate={view => {
+              if (view === 'services' && currentView !== 'service-detail') {
+                // The catalogue sets its own category and search text before navigating.
+                setCurrentView(view);
+                window.scrollTo({ top: 0, behavior: 'instant' });
+              } else navigate(view);
             }}
             onQuickTrackOrder={(ordNum) => {
               setSelectedOrderNumber(ordNum);
@@ -1800,7 +1822,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
               : 'सेवा, शुल्क और डिलीवरी का समय तय करने के लिए केंद्र से संपर्क करें।'}</p>
             <div className="paper-actions">
               <a className="paper-btn primary" href={selectedService ? serviceOrderUrl(selectedService, lang === 'en') : buildServiceWhatsAppUrl('Service enquiry')}>WhatsApp</a>
-              <button className="paper-btn" onClick={() => setCurrentView('services')}>{lang === 'en' ? 'Browse services' : 'सेवाएँ देखें'}</button>
+              <button className="paper-btn" onClick={() => navigate('services')}>{lang === 'en' ? 'Browse services' : 'सेवाएँ देखें'}</button>
             </div>
           </section>
         )}
@@ -1820,7 +1842,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
             settings={settings}
             onSignInForOrder={openAccount}
             onCreateOrder={handleCreateOrder}
-            onNavigate={setCurrentView}
+            onNavigate={navigate}
             onTrackSpecificOrder={(ordNum) => {
               setSelectedOrderNumber(ordNum);
               setCurrentView('track-order');
@@ -1848,7 +1870,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
             onSubmitUpiPayment={handleSubmitUpiPayment}
             onSubmitCustomerInfoReply={handleSubmitCustomerInfoReply}
             onCancelOrder={handleCancelOrder}
-            onNavigate={setCurrentView}
+            onNavigate={navigate}
           />
         )}
 
@@ -1920,7 +1942,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
             mode={currentView}
             lang={lang}
             settings={settings}
-            onNavigate={setCurrentView}
+            onNavigate={navigate}
             onSubmitContactMessage={handleSubmitContactMessage}
           />
         )}
@@ -2201,9 +2223,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
                     return;
                   }
                   if (item.targetView) {
-                    if (item.targetView === 'services') { setSelectedCategory('all'); setSearchQuery(''); }
-                    setCurrentView(item.targetView);
-                    window.scrollTo({ top: 0, behavior: 'instant' });
+                    navigate(item.targetView);
                   }
                 }}
                 className={`min-h-[46px] px-0.5 py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9.5px] sm:text-[11px] tracking-tight font-bold transition-all ${
@@ -2224,11 +2244,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
         </div>
       </nav>
 
-      <PaperFooter lang={lang} admin={isAuthorizedAdmin} navigate={view => {
-        if (view === 'services') { setSelectedCategory('all'); setSearchQuery(''); }
-        setCurrentView(view);
-        window.scrollTo({ top: 0, behavior: 'instant' });
-      }} onStaff={() => {
+      <PaperFooter lang={lang} admin={isAuthorizedAdmin} navigate={navigate} onStaff={() => {
         if (isAuthorizedAdmin) {
           setCurrentView('admin');
           window.scrollTo({ top: 0, behavior: 'instant' });

@@ -1125,6 +1125,10 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
 
 
   const browse = (category: string, query = '') => {
+    if (mode === 'home' && !catalogReady && !query) {
+      window.location.assign(routeUrl('services', '', category, lang));
+      return;
+    }
     onSelectCategory(category);
     onChangeSearch(query);
     onNavigate('services');
