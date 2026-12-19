@@ -4,6 +4,7 @@ import React from 'react';
 import { renderToReadableStream } from 'react-dom/server';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { withBiharServices } from '../src/data/biharServices';
 import App from '../src/App';
 import type { DigitalService } from '../src/types';
 import { metadata, origin, readRoute, routeUrl } from '../src/utils/routes';
@@ -24,7 +25,7 @@ writeFileSync(
   ),
 );
 const rows: DigitalService[] = JSON.parse(readFileSync('scripts/public-catalogue.json', 'utf8'));
-const services = rows.map((row) => ({ ...INITIAL_SERVICES.find((s) => s.id === row.id), ...row }));
+const services = withBiharServices(rows).map((row) => ({ ...INITIAL_SERVICES.find((s) => s.id === row.id), ...row }));
 const urls = Array.from(
   readFileSync('public/sitemap.xml', 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g),
   (m) => new URL(m[1]),
@@ -114,6 +115,7 @@ for (const url of urls) {
             estimatedTimeHi,
             isActive,
             documentRequirementsJson,
+            customFieldsJson,
           }) => ({
             id,
             category,
@@ -126,6 +128,7 @@ for (const url of urls) {
             estimatedTimeHi,
             isActive,
             documentRequirementsJson,
+            customFieldsJson,
           }),
         )
       : null;

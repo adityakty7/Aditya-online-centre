@@ -1,5 +1,6 @@
 // Build from the same public, active catalogue as the storefront. Never query customer records.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { withBiharServices } from '../src/data/biharServices.ts';
 import { createHash } from 'node:crypto';
 const config = JSON.parse(readFileSync('firebase-applet-config.json'));
 const origin =
@@ -81,13 +82,15 @@ const records = await fetchRecords().catch((err) => {
   if (process.env.VERCEL_ENV === 'production') throw err;
   console.warn('Using saved public catalogue:', err.message);
 });
-const active = records
+const remote = records
   ? records.filter((r) => r.document).map(readPublic)
   : JSON.parse(readFileSync(snapshot));
-if (!active.length || new Set(active.map((s) => s.id)).size !== active.length)
+remote.sort((a, b) => a.id.localeCompare(b.id, 'en'));
+const active = withBiharServices(remote);
+if (!remote.length || new Set(active.map((s) => s.id)).size !== active.length)
   throw Error('Empty or duplicate service list');
 active.sort((a, b) => a.id.localeCompare(b.id, 'en'));
-if (records) writeFileSync(snapshot, JSON.stringify(active, null, 2) + '\n');
+if (records) writeFileSync(snapshot, JSON.stringify(remote, null, 2) + '\n');
 const routes = active.map((s) => {
   const slug = /^srv-[a-z0-9]+(-[a-z0-9]+)*$/.test(s.id)
     ? s.id.slice(4)

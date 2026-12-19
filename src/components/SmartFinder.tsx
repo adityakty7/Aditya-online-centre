@@ -1,4 +1,5 @@
 import React from 'react';
+import { withBiharServices } from '../data/biharServices';
 import {
   ArrowRight,
   ArrowLeft,
@@ -54,6 +55,7 @@ interface Props {
   services: DigitalService[];
   catalogReady: boolean;
   checkoutReady: boolean;
+  quickOrders: ReadonlySet<string>;
   library: DocumentLibraryItem[];
   close: () => void;
   browse: () => void;
@@ -71,6 +73,7 @@ export function SmartFinder({
   services,
   catalogReady,
   checkoutReady,
+  quickOrders,
   library,
   close,
   browse,
@@ -100,7 +103,7 @@ export function SmartFinder({
     let ignore = false;
     import('../../scripts/public-catalogue.json')
       .then(({ default: data }) => {
-        if (!ignore) setSnapshot(data as unknown as DigitalService[]);
+        if (!ignore) setSnapshot(withBiharServices(data as unknown as DigitalService[]));
       })
       .catch(() => {
         if (!ignore) setSnapshot([]);
@@ -412,7 +415,7 @@ export function SmartFinder({
             </a>
             {catalogReady && (
               <button className="sf-cta" onClick={() => leave(() => start(service, currentTask))}>
-                {checkoutReady ? (en ? 'Apply now' : 'आवेदन करें') : en ? 'Request service' : 'संपर्क करें'}
+                {quickOrders.has(service.id) ? 'WhatsApp' : checkoutReady ? (en ? 'Apply now' : 'आवेदन करें') : en ? 'Request service' : 'संपर्क करें'}
                 <ArrowRight size={17} />
               </button>
             )}

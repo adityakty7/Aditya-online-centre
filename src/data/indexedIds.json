@@ -12,16 +12,52 @@
     "application-correction"
   ],
   [
+    "srv-ayushman-pmjay",
+    "ayushman-pmjay"
+  ],
+  [
+    "srv-bihar-bhu-lagan",
+    "bihar-bhu-lagan"
+  ],
+  [
+    "srv-bihar-bhu-naksha",
+    "bihar-bhu-naksha"
+  ],
+  [
+    "srv-bihar-bscc",
+    "bihar-bscc"
+  ],
+  [
     "srv-bihar-caste-certificate",
     "bihar-caste-certificate"
+  ],
+  [
+    "srv-bihar-character",
+    "bihar-character"
+  ],
+  [
+    "srv-bihar-dbt-kisan",
+    "bihar-dbt-kisan"
   ],
   [
     "srv-bihar-ews-certificate",
     "bihar-ews-certificate"
   ],
   [
+    "srv-bihar-farmer-id",
+    "bihar-farmer-id"
+  ],
+  [
     "srv-bihar-income-certificate",
     "bihar-income-certificate"
+  ],
+  [
+    "srv-bihar-jamabandi",
+    "bihar-jamabandi"
+  ],
+  [
+    "srv-bihar-kyp-sha",
+    "bihar-kyp-sha"
   ],
   [
     "srv-bihar-land-lpc",
@@ -34,6 +70,14 @@
   [
     "srv-bihar-land-parimarjan",
     "bihar-land-parimarjan"
+  ],
+  [
+    "srv-bihar-land-survey",
+    "bihar-land-survey"
+  ],
+  [
+    "srv-bihar-marriage",
+    "bihar-marriage"
   ],
   [
     "srv-bihar-ncl-certificate",
@@ -72,6 +116,14 @@
     "cpgrams-grievance"
   ],
   [
+    "srv-digilocker-apaar",
+    "digilocker-apaar"
+  ],
+  [
+    "srv-disability-udid",
+    "disability-udid"
+  ],
+  [
     "srv-dl-address-change",
     "dl-address-change"
   ],
@@ -88,12 +140,24 @@
     "document-ready-pack"
   ],
   [
+    "srv-e-shram",
+    "e-shram"
+  ],
+  [
+    "srv-epfo-pf",
+    "epfo-pf"
+  ],
+  [
     "srv-fssai-new",
     "fssai-new"
   ],
   [
     "srv-fssai-renewal",
     "fssai-renewal"
+  ],
+  [
+    "srv-google-business-profile",
+    "google-business-profile"
   ],
   [
     "srv-govt-job-form",
@@ -116,6 +180,10 @@
     "modern-resume"
   ],
   [
+    "srv-nbpdcl-electricity",
+    "nbpdcl-electricity"
+  ],
+  [
     "srv-pan-correction-reprint",
     "pan-correction-reprint"
   ],
@@ -124,8 +192,16 @@
     "pan-new-provider"
   ],
   [
+    "srv-passport-appointment",
+    "passport-appointment"
+  ],
+  [
     "srv-pdf-resize-merge",
     "pdf-resize-merge"
+  ],
+  [
+    "srv-pm-kisan",
+    "pm-kisan"
   ],
   [
     "srv-scholarship-admission",
@@ -138,6 +214,18 @@
   [
     "srv-scholarship-fresh-renewal",
     "scholarship-fresh-renewal"
+  ],
+  [
+    "srv-shop-design",
+    "shop-design"
+  ],
+  [
+    "srv-travel-ticket",
+    "travel-ticket"
+  ],
+  [
+    "srv-udyam-msme",
+    "udyam-msme"
   ],
   [
     "srv-vehicle-rc-address-change",

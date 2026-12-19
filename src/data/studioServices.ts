@@ -14,6 +14,7 @@ export function browseCategory(service: DigitalService) {
 }
 
 export const browseLabels = [
+  { key: 'bihar_land_records', labelEn: 'Bihar Land Records', labelHi: 'बिहार भूमि अभिलेख' },
   { key:'business_registration',labelEn:'Food business registration',labelHi:'खाद्य व्यवसाय पंजीकरण' },
   { key:'small_business_public_requests',labelEn:'RTI & public grievances',labelHi:'सूचना अधिकार और शिकायत' },
   { key:'digital_documents_epfo', labelEn:'Document preparation',labelHi:'दस्तावेज़ की तैयारी' },
@@ -92,6 +93,25 @@ export const enquiries: Enquiry[] = [
     startingPrice: 29999, artworkPosition: '100% 100%', keywords: 'app development android ios ऐप डेवलपमेंट',
   },
 ];
+
+const formCategories = new Set([
+  'govt_job_assistance', 'scholarship_admission', 'other_online_forms', certificateKey, 'ration_card',
+  'voter_id', 'aadhaar', 'pan', 'passport_pcc', 'bihar_land_records', 'driving_licence_vehicle_rc',
+  'pension_health_benefits', 'small_business_public_requests', 'business_registration',
+  'kisan_agriculture', 'worker_welfare', 'passport_utilities',
+]);
+
+export function isOnlineForm(service: DigitalService) {
+  // Printing, ticket bookings and marketing share categories with application services.
+  if (['srv-travel-ticket', 'srv-bihar-bhu-naksha', 'srv-bihar-jamabandi'].includes(service.id)) return false;
+  return service.id === 'srv-udyam-msme' || formCategories.has(browseCategory(service));
+}
+
+export function catalogueCounts(services: DigitalService[]) {
+  const active = services.filter(s => s.isActive);
+  const categories = new Set([...active.map(browseCategory), ...enquiries.map(q => q.category)]);
+  return { services: active.length, enquiries: enquiries.length, categories: categories.size };
+}
 
 export function startingFee(price: number, en: boolean) {
   const fee = '₹' + price.toLocaleString('en-IN');

@@ -3,7 +3,7 @@ import { Words } from './Motion';
 import React from 'react';
 import { ArrowRight, ChevronsLeftRight, Clock, Download, IndianRupee, Languages, MapPin, MessageCircle, Phone, Store, Star } from 'lucide-react';
 import { BUSINESS_INFO as centre } from '../config/businessInfo';
-import { browseCategory, enquiries, startingFee } from '../data/studioServices';
+import { catalogueCounts, enquiries, startingFee } from '../data/studioServices';
 import { customerReviews, reviewText } from '../data/reviews';
 import { freeToolCount } from './HomeTools';
 import type { HomeProps } from './HomeDiscovery';
@@ -89,7 +89,7 @@ const features = [
 ] as const;
 
 export function CentreStory({ en, services, navigate, catalogReady }: Pick<HomeProps, 'en' | 'services'> & { navigate: () => void; catalogReady: boolean }) {
-  const categories = new Set([...services.map(browseCategory), ...enquiries.map(q => q.category)]);
+  const counts = catalogueCounts(services);
   return <>
     <section className="paper-section home-benefits">
       <h2>{en ? 'Why choose Aditya?' : 'आदित्य को क्यों चुनें?'}</h2>
@@ -97,14 +97,14 @@ export function CentreStory({ en, services, navigate, catalogReady }: Pick<HomeP
     </section>
     <section className="centre-counts" aria-label={en ? 'Centre statistics' : 'केंद्र की जानकारी'}>
       <div>
-        <strong>{catalogReady ? services.length + enquiries.length : '—'}</strong>
-        {en ? 'Services & enquiries' : 'सेवाएँ और पूछताछ'}
+        <strong>{catalogReady ? counts.services : '—'}</strong>
+        {en ? 'Services' : 'सेवाएँ'}
       </div>
-      <div><strong>{catalogReady ? categories.size : '—'}</strong>{en ? 'Subcategories' : 'उपश्रेणियाँ'}</div>
+      <div><strong>{catalogReady ? counts.categories : '—'}</strong>{en ? 'Categories' : 'श्रेणियाँ'}</div>
       <div><strong>{freeToolCount}</strong>{en ? 'Free tools' : 'मुफ़्त टूल'}</div>
       {catalogReady && <p>{en
-        ? `${services.length} order options · ${enquiries.length} enquiries`
-        : `${services.length} ऑर्डर विकल्प · ${enquiries.length} पूछताछ`}</p>}
+        ? `${counts.enquiries} additional enquiries`
+        : `पूछताछ के ${counts.enquiries} अतिरिक्त विकल्प`}</p>}
     </section>
     <section className="paper-section founder">
       <img src={centre.ownerPhotoUrl} width="640" height="640" loading="lazy" alt={en ? centre.ownerNameEn + ", founder of Aditya Online Centre in Kateya, Bihar" : centre.ownerNameHi + ", आदित्य ऑनलाइन सेंटर, कटेया, बिहार के संस्थापक"}/>

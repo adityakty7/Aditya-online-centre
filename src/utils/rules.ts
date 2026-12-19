@@ -1553,14 +1553,24 @@ export function clampComparisonSlider(value: unknown, fallback = 62): number {
   return Math.min(95, Math.max(5, Math.round(num)));
 }
 
+export function serviceOrderUrl(service: {titleEn: string; titleHi: string; priceInr: number}, en: boolean) {
+  const name = en ? service.titleEn : service.titleHi;
+  return buildServiceWhatsAppUrl(name, undefined, service.priceInr, en);
+}
+
 export function buildServiceWhatsAppUrl(
   serviceTitle: string,
-  whatsappNumber = '6206800799'
+  whatsappNumber = '6206800799',
+  price?: number,
+  en = true
 ): string {
   const cleanTitle = sanitizeString(serviceTitle || 'Digital Service', 140);
   const digits = String(whatsappNumber || '6206800799').replace(/\D/g, '');
   const fullNumber = digits.startsWith('91') && digits.length === 12 ? digits : `91${digits}`;
-  const text = `Hello Aditya, I want to apply for ${cleanTitle}`;
+  const fee = Number.isFinite(price) ? ` (₹${price})` : '';
+  const text = en
+    ? `Hello Aditya, I want to apply for ${cleanTitle}${fee}`
+    : `नमस्ते आदित्य, मुझे ${cleanTitle}${fee} के लिए आवेदन करना है।`;
   return `https://wa.me/${fullNumber}?text=${encodeURIComponent(text)}`;
 }
 

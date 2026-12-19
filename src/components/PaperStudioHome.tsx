@@ -14,11 +14,6 @@ import { HomeGuides } from './HomeGuides';
 import type { AppView, DigitalService, Language, ExamRadarItem } from '../types';
 
 const artwork = '/assets/paper-studio/';
-export const formCategories = [
-  'govt_job_assistance', 'scholarship_admission', 'other_online_forms', 'bihar_certificates_ration',
-  'voter_id', 'aadhaar', 'pan', 'passport_pcc', 'bihar_land_records', 'driving_licence_vehicle_rc',
-  'digital_documents_epfo', 'pension_health_benefits', 'small_business_public_requests',
-];
 interface Props {
   openAccount: () => void;
   catalogReady: boolean;

@@ -61,12 +61,12 @@ export function UpdateStrip({ en, notices, motionOff }: { en: boolean; notices: 
 }
 
 const paths = [
-  { title: ['Government services','सरकारी सेवाएँ'], intent: ['Get a certificate','प्रमाणपत्र बनवाना है'], keys: [certificateKey, 'ration_card', 'pension_health_benefits'] },
+  { title: ['Government services','सरकारी सेवाएँ'], intent: ['Get a certificate','प्रमाणपत्र बनवाना है'], keys: [certificateKey, 'ration_card', 'pension_health_benefits', 'worker_welfare'] },
   { title: ['Education','शिक्षा'], intent: ['I’m a student','मैं विद्यार्थी हूँ'], keys: ['scholarship_admission', 'pdf_tools'] },
   { title: ['Jobs & exams','नौकरी और परीक्षा'], intent: ['Apply for a job','नौकरी के लिए आवेदन'], keys: ['govt_job_assistance','resume_biodata'] },
-  { title: ['Identity cards','पहचान पत्र'], intent: ['Update an ID','पहचान पत्र में सुधार'], keys: ['aadhaar','pan','voter_id','passport_pcc'] },
-  { title: ['Land & transport','भूमि और परिवहन'], intent: ['Land or licence help','भूमि या लाइसेंस'], keys: ['bihar_land_records','driving_licence_vehicle_rc','travel_quotes'] },
-  { title: ['Business','व्यवसाय'], intent: ['I run a business','मेरा व्यवसाय है'], keys: ['small_business_public_requests','website_development','app_development'] },
+  { title: ['Identity cards','पहचान पत्र'], intent: ['Update an ID','पहचान पत्र में सुधार'], keys: ['aadhaar','pan','voter_id','passport_pcc','passport_utilities'] },
+  { title: ['Land & transport','भूमि और परिवहन'], intent: ['Land or licence help','भूमि या लाइसेंस'], keys: ['bihar_land_records','driving_licence_vehicle_rc','travel_quotes','kisan_agriculture'] },
+  { title: ['Business','व्यवसाय'], intent: ['I run a business','मेरा व्यवसाय है'], keys: ['business_growth','business_registration','small_business_public_requests','website_development','app_development'] },
   { title: ['Digital services','डिजिटल सेवाएँ'], intent: ['Prepare a document','दस्तावेज़ तैयार करना है'], keys: ['digital_documents_epfo','pdf_tools','letters_formatting'] },
   { title: ['Web & apps','वेबसाइट और ऐप'], intent: ['Build a website or app','वेबसाइट या ऐप बनवाना है'], keys: ['website_development','app_development','ecommerce','software'] },
 ];

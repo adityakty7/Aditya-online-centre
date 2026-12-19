@@ -23,8 +23,8 @@ import {
 } from '../types';
 import { INITIAL_SERVICES, SERVICE_CATEGORIES } from '../data/initialCatalog';
 import { BUSINESS_INFO } from '../config/businessInfo';
-import { browseCategory, browseLabels, certificateKey, enquiries, startingFee, type Enquiry } from '../data/studioServices';
-import { PaperStudioHome, formCategories } from './PaperStudioHome';
+import { catalogueCounts, isOnlineForm, browseCategory, browseLabels, certificateKey, enquiries, startingFee, type Enquiry } from '../data/studioServices';
+import { PaperStudioHome } from './PaperStudioHome';
 import { catalogueCategoryPriority, orderCatalogServices } from '../utils/catalogArtwork';
 import {
   BEFORE_AFTER_SHOWCASE_TABS,
@@ -32,7 +32,7 @@ import {
   normalizeServiceId,
   INITIAL_EXAM_RADAR_ITEMS,
   LiveDraftTemplateId,
-  buildServiceWhatsAppUrl,
+  serviceOrderUrl,
   calculateBundleEstimate,
   clampComparisonSlider,
   cleanDocumentLabel,
@@ -57,6 +57,7 @@ import {
 interface CatalogViewsProps {
   openAccount: () => void;
   catalogReady: boolean;
+  quickOrders: ReadonlySet<string>;
   motion: MotionSetting;
   mode: 'home' | 'services' | 'service-detail';
   lang: Language;
@@ -687,6 +688,7 @@ const InteractiveBundleEstimator: React.FC<{
 export const CatalogViews: React.FC<CatalogViewsProps> = ({
   openAccount,
   catalogReady,
+  quickOrders,
   mode,
   motion,
   checkoutReady,
@@ -738,16 +740,20 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
 
   const score=(s:DigitalService)=>{
     const label=categoriesToDisplay.find(c=>c.key===browseCategory(s));
-    return rankMatch(searchQuery,s.id,[s.titleEn,s.titleHi],[s.descEn,s.descHi],[label?.labelEn,label?.labelHi].join(' '));
+    // A ticket or an electricity connection is not a passport application.
+    const group = s.category === 'passport_utilities' && /^(passport|पासपोर्ट)$/i.test(searchQuery.trim())
+      ? '' : [label?.labelEn, label?.labelHi].join(' ');
+    return rankMatch(searchQuery,s.id,[s.titleEn,s.titleHi],[s.descEn,s.descHi],group);
   };
   const filteredServices = React.useMemo(() => orderCatalogServices(activeServices).filter(srv=>
     (selectedCategory==='all'||browseCategory(srv)===selectedCategory||
-      (selectedCategory==='online_forms'&&formCategories.includes(srv.category))) && score(srv)>0
+      (selectedCategory==='online_forms'&&isOnlineForm(srv))) && score(srv)>0
   ).sort((a,b)=>score(b)-score(a)), [activeServices,selectedCategory,searchQuery,categoriesToDisplay]);
   const en = lang === 'en';
   const [copied,setCopied]=React.useState(false);
 
   if (mode === 'service-detail' && selectedService) {
+    const quickOrder = quickOrders.has(selectedService.id);
     const customFields: ServiceCustomField[] = (() => {
       try {
         const tasks=choices[selectedService.id];
@@ -853,7 +859,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                 </div>
 
                 <div className="space-y-2.5 w-full">
-                  <button
+                  {!quickOrder && <button
                     type="button"
                     onClick={() => onStartOrder(selectedService)}
                     className="w-full min-h-[48px] px-6 py-3 rounded-xl bg-gradient-to-r from-[#FF5C35] to-[#E54922] hover:from-[#FF6B47] hover:to-[#FF5C35] text-white font-bold text-sm shadow-[0_8px_28px_rgba(255,92,53,0.4)] transition-all flex items-center justify-center gap-2"
@@ -864,11 +870,11 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                         : 'ऑर्डर शुरू करें और दस्तावेज़ जोड़ें'}
                     </span>
                     <ArrowRight className="w-4 h-4" />
-                  </button>
+                  </button>}
                   <CategoryHint id={browseCategory(selectedService)} en={en}/>
                   <ServicePolicy en={en}/>
                   <a
-                    href={buildServiceWhatsAppUrl(selectedService.titleEn)}
+                    href={serviceOrderUrl(selectedService, en)}
                     rel="noopener noreferrer"
                     data-testid={`detail-whatsapp-order-${selectedService.id}`}
                     className="w-full min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-400/50 text-emerald-200 hover:text-white font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2"
@@ -984,8 +990,8 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                       </span>
                       <span>
                         {lang === 'en'
-                          ? 'Information Collected During Order'
-                          : 'ऑर्डर फॉर्म में पूछी जाने वाली जानकारी'}
+                          ? 'Information to have ready'
+                          : 'ये जानकारी तैयार रखें'}
                       </span>
                     </h2>
                   </div>
@@ -1034,6 +1040,13 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                   </h3>
                 </div>
 
+                {quickOrder ? <>
+                  <p>{en ? 'Message the centre on WhatsApp to confirm the fee, time and next steps.' : 'शुल्क, समय और आगे की प्रक्रिया की पुष्टि के लिए केंद्र को WhatsApp पर संदेश भेजें।'}</p>
+                  <p>{en ? selectedService.instructionsEn : selectedService.instructionsHi}</p>
+                  <a className="paper-btn primary" href={serviceOrderUrl(selectedService, en)}>
+                    {en ? 'Order on WhatsApp' : 'WhatsApp पर ऑर्डर करें'}
+                  </a>
+                </> : <>
                 <ol className="space-y-4 text-xs sm:text-sm text-[#D8D3C8]">
                   <li className="flex items-start gap-3">
                     <span className="font-mono-tabular text-xs font-bold text-[#FFCE99] pt-0.5">
@@ -1087,6 +1100,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                       : 'बैंक पासवर्ड, पिन या OTP कभी नहीं मांगा जाता'}
                   </p>
                 </div>
+                </>}
               </div>
             </aside>
           </div>
@@ -1114,7 +1128,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
     onNavigate('services');
   };
   const finder = finderQuery !== null && (
-    <SmartFinder initial={finderQuery} lang={lang} services={activeServices} catalogReady={catalogReady}
+    <SmartFinder quickOrders={quickOrders} initial={finderQuery} lang={lang} services={activeServices} catalogReady={catalogReady}
       checkoutReady={checkoutReady} library={documentLibrary} close={()=>setFinderQuery(null)}
       start={onStartOrder} inspect={onInspectService} browse={()=>browse('all')} contact={()=>onNavigate('contact')}/>
   );
@@ -1150,12 +1164,13 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
     </PaperStudioHome></>;
   }
 
+  const counts = catalogueCounts(activeServices);
   const officialForms = matchingForms(selectedCategory, searchQuery);
   const visibleCategories = categoriesToDisplay.filter(c =>
     c.key === 'all' || activeServices.some(s => browseCategory(s) === c.key) || enquiries.some(item => item.category === c.key)
   );
   const query = searchQuery.trim().toLowerCase();
-  const epfo=['epfo','pf','ईपीएफओ'].includes(query);
+  const epfo=['all','worker_welfare','online_forms'].includes(selectedCategory) && ['epfo','pf','ईपीएफओ','पीएफ'].includes(query);
   const enquiryScore=(item:Enquiry)=>rankMatch(query,item.id,item.title,[...item.description,item.keywords],item.category);
   const visibleEnquiries = enquiries.filter(item => {
     const matches = selectedCategory === 'all' || selectedCategory === item.category ||
@@ -1229,7 +1244,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
       ))}
     </div>
     {!searchQuery && selectedCategory==='all' && <details className="jump-catalog">
-      <summary>{en?'Browse by category':'श्रेणी से खोजें'} · {filteredServices.length} {en?'order options':'ऑर्डर विकल्प'} · {visibleEnquiries.length} {en?'enquiries':'पूछताछ'}</summary>
+      <summary>{counts.categories} {en?'categories':'श्रेणियाँ'} · {counts.services} {en?'services':'सेवाएँ'} · {counts.enquiries} {en?'enquiries':'पूछताछ'}</summary>
       <div>{visibleCategories.filter(c=>c.key!=='all').map(c=>
         <button key={c.key} onClick={()=>onSelectCategory(c.key)}>{en?c.labelEn:c.labelHi} <b>{(groupedServices.get(c.key)?.length||0)+visibleEnquiries.filter(i=>i.category===c.key).length}</b></button>)}
         <button onClick={()=>onSelectCategory('government_forms')}>{en?'Official portals':'आधिकारिक पोर्टल'} <b>{officialForms.length}</b></button>
@@ -1276,8 +1291,8 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                 {en ? `${requiredCount} ${requiredCount === 1 ? 'document' : 'documents'} required` : `${requiredCount} आवश्यक दस्तावेज़`}
               </p>}
               <p className="paper-card-description">{en ? srv.descEn : srv.descHi}</p>
-              <div className="paper-service-actions"><button className="paper-btn primary" onClick={() => onStartOrder(srv)}>{checkoutReady ? (en ? 'Apply' : 'आवेदन करें') : (en ? 'Request service' : 'सेवा के लिए संपर्क') }</button><a className="paper-details-link" href={routeUrl('service-detail',srv.id,'all',lang)} aria-label={(en?'Service details for ':'सेवा विवरण ')+title} onClick={e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();onInspectService(srv)}}}>{en ? 'Service details' : 'सेवा विवरण'}</a></div>
-            <div className="paper-service-links"><a href={buildServiceWhatsAppUrl(srv.titleEn)} data-testid={'whatsapp-order-' + srv.id} title="WhatsApp" aria-label={'WhatsApp · ' + title}><MessageCircle size={19}/></a>
+              <div className="paper-service-actions"><button className="paper-btn primary" onClick={() => onStartOrder(srv)}>{quickOrders.has(srv.id) ? 'WhatsApp' : checkoutReady ? (en ? 'Apply' : 'आवेदन करें') : (en ? 'Request service' : 'सेवा के लिए संपर्क') }</button><a className="paper-details-link" href={routeUrl('service-detail',srv.id,'all',lang)} aria-label={(en?'Service details for ':'सेवा विवरण ')+title} onClick={e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();onInspectService(srv)}}}>{en ? 'Service details' : 'सेवा विवरण'}</a></div>
+            <div className="paper-service-links"><a href={serviceOrderUrl(srv, en)} data-testid={'whatsapp-order-' + srv.id} title="WhatsApp" aria-label={'WhatsApp · ' + title}><MessageCircle size={19}/></a>
             {draft && <button onClick={() => { setLivePreviewTemplateId(id === 'srv-marriage-biodata' ? 'marriage-biodata' : 'bank-unfreeze'); setLivePreviewOpen(true); }}>{en ? 'Preview a draft' : 'ड्राफ़्ट देखें'}</button>}</div>
             </div></article>;
         })}
@@ -1285,7 +1300,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
         </div>
       </section>;
     })}
-    {preview && <ServiceSheet service={preview} lang={lang} library={documentLibrary} motionOff={globalDisable3D}
+    {preview && <ServiceSheet quickOrder={quickOrders.has(preview.id)} service={preview} lang={lang} library={documentLibrary} motionOff={globalDisable3D}
       close={()=>setPreviewId('')} checkoutReady={checkoutReady}
       details={()=>{setPreviewId('');onInspectService(preview);}}
       apply={()=>{setPreviewId('');onStartOrder(preview);}}/>}
@@ -1295,7 +1310,8 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
   </section>;
 };
 
-function ServiceSheet({service,lang,library,motionOff,checkoutReady,close,apply,details}:{
+function ServiceSheet({service,lang,library,motionOff,checkoutReady,quickOrder,close,apply,details}:{
+  quickOrder:boolean;
   service:DigitalService; lang:Language; library:DocumentLibraryItem[]; motionOff:boolean;
   checkoutReady:boolean; close:()=>void; apply:()=>void; details:()=>void;
 }) {
@@ -1303,6 +1319,13 @@ function ServiceSheet({service,lang,library,motionOff,checkoutReady,close,apply,
   const ref=React.useRef<HTMLDialogElement>(null);
   const origin=React.useRef<number|null>(null);
   const docs=getServiceDocumentRequirements(service,library);
+  const fields: ServiceCustomField[] = React.useMemo(() => {
+    if (!quickOrder) return [];
+    try {
+      const items = JSON.parse(service.customFieldsJson || '[]');
+      return Array.isArray(items) ? items : [];
+    } catch { return []; }
+  }, [service.customFieldsJson, quickOrder]);
   React.useLayoutEffect(()=>{
     const element=ref.current!;
     element.showModal();
@@ -1341,10 +1364,15 @@ function ServiceSheet({service,lang,library,motionOff,checkoutReady,close,apply,
             {!item.required && (en?' (optional)':' (वैकल्पिक)')}</b>
           <span>{item.allowedFormats.join(', ').toUpperCase()} · {en?"Max":"अधिकतम"} {item.maxSizeKb} KB</span>
         </li>)}</ul> : <p>{en?'No uploads listed.':'कोई फ़ाइल सूचीबद्ध नहीं है।'}</p>}
+        {fields.length > 0 && <>
+          <h3>{en ? 'Information to have ready' : 'ये जानकारी तैयार रखें'}</h3>
+          <ul>{fields.map(field => <li key={field.id}>{en ? field.labelEn : field.labelHi}</li>)}</ul>
+        </>}
+        {quickOrder && <p>{en ? service.instructionsEn : service.instructionsHi}</p>}
       </div>
       <div className="sheet-actions">
         <button className="paper-btn" onClick={details}>{en?'Full details':'पूरा विवरण'}</button>
-        <button className="paper-btn primary" onClick={apply}>{checkoutReady?(en?'Apply':'आवेदन करें'):(en?'Request service':'संपर्क करें')} <ArrowRight size={16}/></button>
+        <button className="paper-btn primary" onClick={apply}>{quickOrder ? 'WhatsApp' : checkoutReady?(en?'Apply':'आवेदन करें'):(en?'Request service':'संपर्क करें')} <ArrowRight size={16}/></button>
       </div>
     </div>
   </dialog>;

@@ -1,6 +1,22 @@
 import { normalizeServiceId } from './rules';
 
 const aliases:Record<string,string[]>={
+ 'srv-bihar-character':['character','acharan','charitra','आचरण','चरित्र'],
+ 'srv-bihar-marriage':['vivah','विवाह प्रमाण पत्र','शादी का प्रमाण पत्र'],
+ 'srv-bihar-bhu-lagan':['lagan','bhulagan','rasid','लगान','भूलगान','रसीद'],
+ 'srv-bihar-jamabandi':['khata','khesra','खेसरा','जमाबंदी'],
+ 'srv-bihar-bhu-naksha':['bhunaksha','naksha','भूनक्शा','नक्शा'],
+ 'srv-bihar-bscc':['bscc','बीएससीसी','स्टूडेंट क्रेडिट कार्ड'],
+ 'srv-bihar-kyp-sha':['kyp','sha','केवाईपी','कुशल युवा'],
+ 'srv-bihar-farmer-id':['farmer','kisan','किसान','एग्रीस्टैक'],
+ 'srv-bihar-dbt-kisan':['farmer','kisan','किसान','dbt'],
+ 'srv-pm-kisan':['farmer','kisan','किसान','pmkisan'],
+ 'srv-passport-appointment':['passport','पासपोर्ट'],
+ 'srv-epfo-pf':['pf','epfo','uan','पीएफ','पीएफ निकासी'],
+ 'srv-udyam-msme':['udyam','udyog','msme','उद्यम'],
+ 'srv-e-shram':['eshram','ईश्रम','श्रमिक'],
+ 'srv-ayushman-pmjay':['pmjay','आयुष्मान'],
+ 'srv-digilocker-apaar':['apar','डिजीलॉकर','अपार'],
  'srv-aadhaar-pan-update':['aadhaar','adhar','aadhar','adhaar','aadharcard','aadhaarcard','aadhar card','aadhaar card','आधार','आधार कार्ड','aadhaar update','aadhaar pan link'],
  'srv-bihar-income-certificate':['income','income certificate','aay','ay','aay praman patra','ay praman patra','aay praman patr','आय','आय प्रमाणपत्र'],
  'srv-bihar-residence-certificate':['niwas','nivas','niwas praman patra','awasiy','awasiya','domicile','resident certificate','निवास','निवास प्रमाणपत्र','आवासीय प्रमाणपत्र'],

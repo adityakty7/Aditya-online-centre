@@ -217,7 +217,7 @@
   .paper-group-heading span { font-size:.73rem; }
   .paper-service-list { gap:.8rem; }
   .paper-service-list .paper-orderable-card { padding:.9rem; gap:.85rem; }
-  .paper-orderable-card h3 { margin-right:1.5rem; font-size:1.04rem; }
+  .paper-orderable-card h3 { margin-right:2.25rem; font-size:1.04rem; }
   .paper-orderable-card .paper-service-meta strong { font-size:1.04rem; }
   .paper-orderable-card .paper-service-meta span { font-size:.78rem; }
   .paper-orderable-card .paper-service-actions .paper-btn { padding-inline:1.1rem; }

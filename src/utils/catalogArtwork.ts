@@ -2,6 +2,8 @@ import type { DigitalService } from '../types';
 import { normalizeServiceId } from './rules';
 
 const serviceArt: Record<string, string> = {
+  'srv-nbpdcl-electricity': 'household',
+  'srv-digilocker-apaar': 'digital',
   'srv-govt-job-form': 'exam',
   'srv-scholarship-admission': 'scholarship',
   'srv-modern-resume': 'resume',
@@ -13,6 +15,8 @@ const serviceArt: Record<string, string> = {
 };
 
 const categoryArt: Record<string, string> = {
+  kisan_agriculture: 'land', passport_utilities: 'passport',
+  worker_welfare: 'pension', business_growth: 'business',
   govt_job_assistance: 'exam', scholarship_admission: 'scholarship',
   bihar_certificates_ration: 'household', other_online_forms: 'certificate',
   resume_biodata: 'resume', pdf_tools: 'pdf-photo', letters_formatting: 'typing',

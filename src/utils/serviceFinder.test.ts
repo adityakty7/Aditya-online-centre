@@ -3,10 +3,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { findServices, privateQuery, taskFor, conversational } from './serviceFinder';
 import { filesFor } from './orderOptions';
-import { getServiceDocumentRequirements } from './rules';
+import { getServiceDocumentRequirements, serviceOrderUrl } from './rules';
+import { biharServices, withBiharServices } from '../data/biharServices';
+import { catalogueCounts, isOnlineForm, browseCategory, enquiries } from '../data/studioServices';
+import { rankMatch } from './serviceSearch';
 import type { DigitalService } from '../types';
 
-const catalogue: DigitalService[] = JSON.parse(readFileSync('scripts/public-catalogue.json', 'utf8'));
+const original: DigitalService[] = JSON.parse(readFileSync('scripts/public-catalogue.json', 'utf8'));
+const catalogue = withBiharServices(original);
 const hits = (q: string, rows = catalogue) =>
   findServices(q, rows).map((m) => ('service' in m ? [m.service.id, m.task] : [m.enquiry.id]));
 
@@ -48,7 +52,8 @@ test('Broad questions give choices, enquiries stay separate and unavailable requ
   assert.deepEqual(hits('जन्म प्रमाण पत्र'), [['birth-certificate']]);
   assert.deepEqual(hits('Aadhaar mobile number update'), []);
   assert.deepEqual(hits('Aadhaar date of birth change'), []);
-  assert.deepEqual(hits('passport form'), []);
+  assert.deepEqual(hits('passport form'), [['srv-passport-appointment', undefined]]);
+  assert.deepEqual(hits('passport form', []), []);
   assert.deepEqual(
     hits(
       'PAN correction',
@@ -74,4 +79,57 @@ test('The same task and upload rules run in the finder and order form', () => {
     assert.deepEqual(filesFor(task, getServiceDocumentRequirements(m.service)), []);
     assert.notEqual(taskFor(m.service, 'invalid'), 'invalid');
   }
+});
+
+test('Bihar listings preserve the existing catalogue, including live overrides', () => {
+  assert.equal(biharServices.length, 22);
+  assert.equal(new Set(catalogue.map(s => s.id)).size, catalogue.length);
+  assert.deepEqual(catalogue.slice(0, original.length), original);
+  const replacement = { ...biharServices[0], priceInr: 123, isActive: false };
+  const rows = withBiharServices([replacement]);
+  assert.deepEqual(rows.filter(s => s.id === replacement.id), [replacement]);
+  assert.equal(catalogueCounts(rows).services, biharServices.length - 1);
+  const groups = new Set([...catalogue.map(browseCategory), ...enquiries.map(q => q.category)]);
+  assert.equal(catalogueCounts(catalogue).categories, groups.size);
+  assert.deepEqual(biharServices.map(s => s.priceInr), [
+    80, 100, 80, 50, 50, 60, 100, 100, 90, 50, 70, 60, 60, 180, 60, 50, 120, 60, 60, 200, 499, 250,
+  ]);
+});
+
+test('Each new listing has bilingual requirements, time, copy and a priced WhatsApp message', () => {
+  for (const s of biharServices) {
+    const docs = getServiceDocumentRequirements(s);
+    const fields = JSON.parse(s.customFieldsJson);
+    assert.ok(docs.length + fields.length > 0, s.id);
+    for (const row of [...docs, ...fields]) {
+      assert.ok(row.required && row.labelEn && /[अ-ह]/.test(row.labelHi), s.id);
+    }
+    for (const value of [s.titleHi, s.estimatedTimeHi, s.descHi]) assert.match(value, /[अ-ह]/);
+    for (const en of [true, false]) {
+      const link = new URL(serviceOrderUrl(s, en));
+      assert.equal(link.origin + link.pathname, 'https://wa.me/916206800799');
+      assert.ok(link.searchParams.get('text')?.includes(`${en ? s.titleEn : s.titleHi} (₹${s.priceInr})`));
+    }
+  }
+});
+
+test('Both search modes cover the new services and online forms exclude unrelated work', () => {
+  for (const [id, ...terms] of [
+    ['bihar-farmer-id', 'kisan', 'farmer', 'किसान'],
+    ['passport-appointment', 'passport', 'पासपोर्ट'],
+    ['epfo-pf', 'pf', 'पीएफ'], ['bihar-character', 'character', 'आचरण'],
+    ['bihar-bhu-lagan', 'lagan', 'लगान'], ['udyam-msme', 'udyam', 'उद्यम'],
+    ['bihar-bscc', 'bscc', 'बीएससीसी'], ['bihar-kyp-sha', 'kyp', 'केवाईपी'],
+  ]) {
+    const s = catalogue.find(row => row.id === 'srv-' + id)!;
+    for (const q of terms) {
+      assert.ok(hits(q).some(([key]) => key === s.id), q);
+      assert.ok(rankMatch(q, s.id, [s.titleEn, s.titleHi]) > 0, q);
+    }
+  }
+  const forms = new Set(catalogue.filter(isOnlineForm).map(s => s.id));
+  for (const id of ['bihar-character', 'udyam-msme', 'epfo-pf', 'passport-appointment', 'pm-kisan', 'fssai-new'])
+    assert.ok(forms.has('srv-' + id), id);
+  for (const id of ['travel-ticket', 'modern-resume', 'shop-design', 'google-business-profile', 'bihar-jamabandi'])
+    assert.ok(!forms.has('srv-' + id), id);
 });

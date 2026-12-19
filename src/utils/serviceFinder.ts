@@ -21,6 +21,29 @@ const form = 'apply bharna bharni bharwana bharwani भरना भरनी �
 // narrow it to one task. Prices and availability always come from the catalogue.
 const aadhaar = 'aadhaar aadhar adhar adhaar aadhaarcard aadharcard आधार';
 const topics: Topic[] = [
+  ['passport पासपोर्ट', [['passport-appointment']]],
+  ['character acharan charitra आचरण चरित्र', [['bihar-character']]],
+  ['udid disability दिव्यांगता', [['disability-udid']]],
+  ['lagan bhulagan rasid लगान भूलगान रसीद', [['bihar-bhu-lagan']]],
+  ['jamabandi जमाबंदी', [['bihar-jamabandi']]],
+  ['naksha bhunaksha नक्शा भूनक्शा', [['bihar-bhu-naksha']]],
+  ['dlrs survey vanshavali सर्वेक्षण वंशावली', [['bihar-land-survey']]],
+  ['bscc बीएससीसी', [['bihar-bscc']]],
+  ['kyp sha केवाईपी', [['bihar-kyp-sha']]],
+  ['digilocker apaar डिजिलॉकर अपार', [['digilocker-apaar']]],
+  ['kisan farmer किसान agriculture कृषि agristack dbt डीबीटी', [
+    ['bihar-farmer-id', 'agristack एग्रीस्टैक पहचान'],
+    ['bihar-dbt-kisan', 'dbt डीबीटी'],
+    ['pm-kisan', 'pm पीएम'],
+  ]],
+  ['nbpdcl electricity बिजली', [['nbpdcl-electricity']]],
+  ['ticket train flight टिकट ट्रेन हवाई', [['travel-ticket']]],
+  ['epfo pf uan पीएफ ईपीएफओ यूएएन', [['epfo-pf']]],
+  ['ayushman pmjay आयुष्मान', [['ayushman-pmjay']]],
+  ['eshram shram श्रम ईश्रम', [['e-shram']]],
+  ['udyam msme उद्यम एमएसएमई', [['udyam-msme']]],
+  ['maps मैप्स', [['google-business-profile']]],
+  ['visiting flex banner विज़िटिंग फ़्लेक्स बैनर', [['shop-design']]],
   [
     aadhaar,
     [
@@ -102,6 +125,10 @@ const topics: Topic[] = [
   [
     'land jamin zameen जमीन भूमि mutation dakhil parimarjan परिमार्जन दाखिल खारिज lpc',
     [
+      ['bihar-bhu-lagan'],
+      ['bihar-jamabandi'],
+      ['bihar-bhu-naksha'],
+      ['bihar-land-survey'],
       ['bihar-land-lpc', 'lpc possession एलपीसी'],
       ['bihar-land-parimarjan', 'parimarjan परिमार्जन ' + fix],
       ['bihar-land-mutation-application', 'mutation dakhil खारिज दाखिल'],
@@ -125,6 +152,9 @@ const topics: Topic[] = [
       ['bihar-residence-certificate'],
       ['bihar-ews-certificate'],
       ['bihar-ncl-certificate'],
+      ['bihar-marriage', 'marriage shadi shaadi vivah शादी विवाह'],
+      ['bihar-character'],
+      ['disability-udid'],
       ['birth-certificate'],
       ['death-certificate'],
       ['citizen-form-support'],

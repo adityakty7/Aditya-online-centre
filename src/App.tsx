@@ -1,3 +1,4 @@
+import { biharServices, withBiharServices } from './data/biharServices';
 import {business,referralCode,type Offer} from './utils/business';
 import { allowReuse, needsVerification } from './utils/orderOptions';
 import {readRoute,routeUrl,pageMeta} from './utils/routes';
@@ -66,7 +67,7 @@ import {
 import { BRAND_IDENTITY, BUSINESS_INFO } from './config/businessInfo';
 import { BrandLogo } from './components/BrandLogo';
 import {
-  buildServiceWhatsAppUrl,
+  buildServiceWhatsAppUrl, serviceOrderUrl,
   formatFriendlyAuthError,
   generateContactMessageId,
   generateOrderNumber,
@@ -259,7 +260,14 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
   // replace the catalogue when navigating to another view or starting checkout.
   const useSnapshot = !!seed?.length && currentView===entry.view && serviceId===entry.serviceId &&
     (currentView==='service-detail' || currentView==='services') && catalogState!=='ready';
-  const displayedServices = useSnapshot ? seed : services;
+  // Public additions stay out of admin data and checkout until an active record exists.
+  const catalogue = React.useMemo(() => withBiharServices(services), [services]);
+  const quickOrders = React.useMemo(() => {
+    const live = new Set(catalogState === 'ready' ? services.map(s => s.id) : []);
+    return new Set(biharServices.filter(s => !live.has(s.id)).map(s => s.id));
+  }, [services, catalogState]);
+  const displayedServices = useSnapshot ? seed : currentView === 'order-form' ? services : catalogue;
+  const localDetail = currentView === 'service-detail' && quickOrders.has(serviceId);
   const selectedService=displayedServices.find(item=>item.isActive&&item.id===serviceId)??null;
   const historyKey=React.useRef('');
   React.useEffect(()=>{
@@ -1715,7 +1723,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
       <main id="main-content" className="flex-1">
         <React.Suspense fallback={<p role="status" className="route-state route-loading">{lang==='en'?'Loading…':'लोड हो रहा है…'}</p>}>
         {((needsService && !selectedService)||((needsService||currentView==='services')&&catalogState!=='ready'&&
-          !useSnapshot)) ?
+          !useSnapshot && !localDetail)) ?
           <section className={'paper-wrap route-state' + (catalogState === 'loading' ? ' route-loading' : '')} role="status">
             <h1>{catalogState==='loading'?(lang==='en'?'Loading service…':'सेवा लोड हो रही है…'):
               catalogState==='error'?(lang==='en'?'Could not load the catalogue':'सेवाएँ लोड नहीं हो सकीं'):
@@ -1735,6 +1743,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
           currentView === 'service-detail') && (
           <CatalogViews
             openAccount={()=>fbUser ? setCurrentView('dashboard') : openAccount()}
+            quickOrders={quickOrders}
             catalogReady={catalogState === 'ready' || !!path}
             motion={motion}
             mode={currentView}
@@ -1757,6 +1766,10 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
               window.scrollTo({ top: 0, behavior: 'instant' });
             }}
             onStartOrder={(srv, task='') => {
+              if (quickOrders.has(srv.id)) {
+                window.location.assign(serviceOrderUrl(srv, lang === 'en'));
+                return;
+              }
               setOrderTask(task);
               setServiceId(srv.id);
               setCurrentView('order-form');
@@ -1786,7 +1799,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
               ? 'Contact the centre to confirm the service, fee and delivery time.'
               : 'सेवा, शुल्क और डिलीवरी का समय तय करने के लिए केंद्र से संपर्क करें।'}</p>
             <div className="paper-actions">
-              <a className="paper-btn primary" href={buildServiceWhatsAppUrl(selectedService?.titleEn || 'Service enquiry')}>WhatsApp</a>
+              <a className="paper-btn primary" href={selectedService ? serviceOrderUrl(selectedService, lang === 'en') : buildServiceWhatsAppUrl('Service enquiry')}>WhatsApp</a>
               <button className="paper-btn" onClick={() => setCurrentView('services')}>{lang === 'en' ? 'Browse services' : 'सेवाएँ देखें'}</button>
             </div>
           </section>

@@ -380,6 +380,22 @@ export const SERVICE_CATEGORIES: CategoryMeta[] = [
     isCustom: false,
     order: 6,
   },
+  {
+    key: 'kisan_agriculture', labelEn: 'Kisan & Agriculture Services', labelHi: 'किसान एवं कृषि सेवाएँ',
+    summaryEn: 'Farmer IDs, DBT and PM-KISAN.', summaryHi: 'किसान आईडी, डीबीटी और पीएम-किसान।',
+  },
+  {
+    key: 'passport_utilities', labelEn: 'Passport & Utility Services', labelHi: 'पासपोर्ट एवं यूटिलिटी सेवाएँ',
+    summaryEn: 'Passport, electricity and travel assistance.', summaryHi: 'पासपोर्ट, बिजली और यात्रा में सहायता।',
+  },
+  {
+    key: 'worker_welfare', labelEn: 'Worker & Welfare Services', labelHi: 'श्रमिक एवं कल्याण सेवाएँ',
+    summaryEn: 'EPFO, Ayushman Bharat and e-Shram.', summaryHi: 'ईपीएफओ, आयुष्मान भारत और ई-श्रम।',
+  },
+  {
+    key: 'business_growth', labelEn: 'Business & Local Growth', labelHi: 'बिज़नेस एवं लोकल ग्रोथ',
+    summaryEn: 'Udyam registration, Google Maps and design.', summaryHi: 'उद्यम पंजीकरण, गूगल मैप्स और डिज़ाइन।',
+  },
 ];
 
 export const INITIAL_SERVICES: DigitalService[] = [
