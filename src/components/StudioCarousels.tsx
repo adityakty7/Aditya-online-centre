@@ -10,7 +10,7 @@ const covers = [
   { key: 'pan', en: 'PAN Card', hi: 'पैन कार्ड', position: '100% 0', color: '#06277e', newArt: true },
   { key: 'scholarship_admission', en: 'Scholarships', hi: 'छात्रवृत्ति', position: '50% 100%', color: '#51123f' },
   { key: certificateKey, position: '0 100%', color: '#84450b' },
-  { key: 'resume_biodata', en: 'Resume & biodata', hi: 'रिज़्यूमे और बायोडाटा', position: '100% 0', color: '#68071a' },
+  { key: 'resume_biodata', en: 'Resume & Biodata', hi: 'रिज़्यूमे और बायोडाटा', position: '100% 0', color: '#68071a' },
   { key: 'voter_id', en: 'Voter ID', hi: 'वोटर आईडी', position: '100% 100%', color: '#00585a' },
   { key: 'website_development', color: '#30125b', newArt: true },
   { key: 'app_development', color: '#014352', newArt: true },
@@ -154,7 +154,7 @@ export function PopularServices({ en, services, browse }: PopularProps) {
       </button>)}
     </div>:layout==='stack'? <div className="stack-deck">
       {items.map((item,i)=><button className="stack-card" key={item.key}
-        style={{backgroundColor:item.color,top: 'calc(6rem + '+ i +' * min(4vh,2.25rem))'}}
+        style={{backgroundColor:item.color,top: 'calc(var(--stack-offset, 6rem) + '+ i +' * min(4vh,2.25rem))'}}
         onClick={()=>browse(item.key)}>
         <span aria-hidden="true">0{i+1} · {item.title}</span>
         <div><strong>{item.title}</strong><small>{item.fee}</small></div>
@@ -256,7 +256,7 @@ export function SampleFan({ en, open }: { en: boolean; open: (sample: StudioSamp
             style={{background:sample.color,transform:'rotateY('+i*72+'deg) translateZ(var(--radius)) rotateY('+(-Math.sign(position)*30)+'deg)'}}
             tabIndex={active?0:-1} aria-haspopup={active?'dialog':undefined}
             onClick={()=>active?open(sample):select(i)}>
-            {sample.image==='certificate'?<CertificateSample en={en}/>:<img loading="lazy" draggable={false} src={'/assets/paper-studio/'+sample.image+'.webp'} alt="" width="560" height="560"/>}
+            {sample.image==='certificate'?<CertificateSample en={en}/>:<img loading="lazy" draggable={false} src={'/assets/paper-studio/'+sample.image+'.webp'} alt={en ? sample.en + " sample from Aditya Online Centre, Kateya" : "आदित्य ऑनलाइन सेंटर, कटेया का नमूना — " + sample.hi} width="560" height="560"/>}
             <strong>{en?sample.en:sample.hi}<Expand size={18}/></strong>
           </button>;
         })}

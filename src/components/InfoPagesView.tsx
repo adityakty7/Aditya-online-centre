@@ -147,7 +147,7 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
               </div>
               <div className="sm:col-span-9 text-[#101014]">
                 {lang === 'en'
-                  ? 'Signed-in customers can view their own orders and files. Authorized center staff can access these files to complete the service. When you ask the center to submit an application, the relevant official portal may receive the documents it requires.'
+                  ? 'Signed-in customers can view their own orders and files. Authorized centre staff can access these files to complete the service. When you ask the centre to submit an application, the relevant official portal may receive the documents it requires.'
                   : 'लॉगिन किए हुए ग्राहक अपने ऑर्डर और फ़ाइलें देख सकते हैं। सेवा पूरी करने के लिए अधिकृत कर्मचारी भी फ़ाइलें देख सकते हैं। यदि आप आवेदन जमा करने को कहते हैं, तो ज़रूरी दस्तावेज़ संबंधित आधिकारिक पोर्टल पर भेजे जा सकते हैं।'}
               </div>
             </div>
@@ -233,7 +233,7 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
               </div>
               <div className="sm:col-span-9 text-[#101014]">
                 {lang === 'en'
-                  ? '1. Independent Cyber Cafe Assistance: Aditya Online Centre is an independent private digital services center in Kateya, Gopalganj, Bihar, India. We provide typing, document formatting, and online form-filling assistance. We are not affiliated with any government department and do not issue official government certificates.'
+                  ? '1. Independent Cyber Cafe Assistance: Aditya Online Centre is an independent private digital services centre in Kateya, Gopalganj, Bihar, India. We provide typing, document formatting, and online form-filling assistance. We are not affiliated with any government department and do not issue official government certificates.'
                   : '1. स्वतंत्र डिजिटल सेवा केंद्र: आदित्य ऑनलाइन सेंटर कटेया, गोपालगंज, बिहार, भारत में एक स्वतंत्र निजी डिजिटल सेवा केंद्र है। हम टाइपिंग, दस्तावेज़ सुधार और फॉर्म भरने में सहायता प्रदान करते हैं। हम किसी सरकारी विभाग से संबद्ध नहीं हैं।'}
               </div>
             </div>
@@ -244,7 +244,7 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
               </div>
               <div className="sm:col-span-9 text-[#101014]">
                 {lang === 'en'
-                  ? '2. Manual UPI Payment Verification: Submitting a UTR number or payment screenshot marks an order as "Pending Verification". Work proceeds and deliverables are finalized once the center administrator verifies the actual credit in the business bank account.'
+                  ? '2. Manual UPI Payment Verification: Submitting a UTR number or payment screenshot marks an order as "Pending Verification". Work proceeds and deliverables are finalized once the centre administrator verifies the actual credit in the business bank account.'
                   : '2. मैनुअल UPI भुगतान सत्यापन: UTR नंबर या रसीद अपलोड करने पर भुगतान "सत्यापन लंबित" रहता है। बैंक खाते में वास्तविक राशि की पुष्टि के बाद ही भुगतान सत्यापित माना जाता है।'}
               </div>
             </div>
@@ -571,7 +571,7 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
               </h2>
               <p className="text-xs text-[#5C5852] mt-1">
                 {lang === 'en'
-                  ? 'Messages are securely stored in our database and can only be read by authorized center administrators.'
+                  ? 'Messages are securely stored in our database and can only be read by authorized centre administrators.'
                   : 'आपका संदेश सुरक्षित डेटाबेस में सहेजा जाता है और केवल अधिकृत व्यवस्थापक (Admin) द्वारा पढ़ा जा सकता है।'}
               </p>
             </div>

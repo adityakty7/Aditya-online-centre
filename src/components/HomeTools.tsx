@@ -104,7 +104,7 @@ function FileTool({ tool, en }: { tool: string; en: boolean }) {
     {busy && <p role="status">{en ? 'Preparing file…' : 'फ़ाइल बन रही है…'}</p>}
     {error && <p role="alert">{en ? 'Check file count, size, format and password protection.' : 'फ़ाइलों की संख्या, साइज़, फ़ॉर्मेट और पासवर्ड जाँचें।'}</p>}
     {result && url && <>
-      {!pdf && <img src={url} alt={en ? 'Preview' : 'पूर्वावलोकन'}/>}
+      {!pdf && <img src={url} alt={en ? 'Processed photo preview' : 'तैयार फ़ोटो का पूर्वावलोकन'}/>}
       <a href={url} className="paper-btn primary" download={'aditya-' + tool + (pdf ? '.pdf' : '.jpg')}>
         {en ? 'Download' : 'डाउनलोड'} · {(result.size / 1024).toFixed(1)} KB
       </a>
@@ -119,17 +119,18 @@ export function FreeTools({ lang, services, onStartOrder }: {
   const [active, setActive] = React.useState<typeof tools[number]>();
   const dialog = React.useRef<HTMLDialogElement>(null);
   React.useEffect(() => { if (active) dialog.current?.showModal(); }, [active]);
+  const studentTool = active && ['age', 'resize', 'signature'].includes(active[0]);
   return <section className="paper-section" id="free-tools" tabIndex={-1}>
     <h2>{en ? 'Free digital tools' : 'मुफ़्त डिजिटल टूल'}</h2>
     <div className="free-grid">{tools.map(tool => {
       const Icon = tool[3];
       return <button key={tool[0]} aria-haspopup="dialog" onClick={() => setActive(tool)}><Icon/>{tool[en ? 1 : 2]}</button>;
     })}</div>
-    {active && <dialog className="tool-dialog" aria-labelledby="tool-name" ref={dialog} onClose={() => setActive(undefined)}>
+    {active && <dialog className="tool-dialog" data-student={studentTool} aria-labelledby="tool-name" ref={dialog} onClose={() => setActive(undefined)}>
       <header><h3 id="tool-name">{active[en ? 1 : 2]}</h3>
         <button aria-label={en ? 'Close' : 'बंद करें'} onClick={() => dialog.current?.close()}><X/></button>
       </header>
-      {['age','resize','signature'].includes(active[0])
+      {studentTool
         ? <StudentUtilityLab lang={lang} services={services} initialTool={active[0]} onStartOrder={service => { dialog.current?.close(); onStartOrder(service); }}/>
         : <FileTool tool={active[0]} en={en}/>}
     </dialog>}

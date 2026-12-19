@@ -119,7 +119,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
   const motion = useSiteMotion();
   const lighting = useLighting();
   const [lang, setLang] = React.useState<Language>(() => {
-    if (path || entry.lang==='hi' || (typeof location !== 'undefined' && location.pathname!=='/' && location.pathname!=='/app-shell')) return entry.lang;
+    if (path || entry.view === 'home' || entry.lang==='hi' || (typeof location !== 'undefined' && location.pathname!=='/' && location.pathname!=='/app-shell')) return entry.lang;
     try {
       if (typeof window !== 'undefined') {
         const saved = window.localStorage.getItem('aoc_lang');
@@ -281,7 +281,9 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
     const data={view:currentView,lang,category:selectedCategory,query:privateQuery(searchQuery)?'':searchQuery};
     // Never put free text, order numbers or customer data into shared links.
     const method=historyKey.current && historyKey.current!==key?'pushState':'replaceState';
-    window.history[method](data,'',key);
+    const section = currentView === 'home' && /^#(free-tools|work-samples)$/.test(location.hash)
+      ? location.hash : '';
+    window.history[method](data,'',key + section);
     historyKey.current=key;
   },[currentView,serviceId,selectedCategory,searchQuery,lang]);
   React.useEffect(()=>{
@@ -886,7 +888,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
     const customer = auth.currentUser;
     if (!customer?.emailVerified) {
       throw new Error(lang === 'en'
-        ? 'Sign in with Google to send your order to the center.'
+        ? 'Sign in with Google to send your order to the centre.'
         : 'सेंटर को ऑर्डर भेजने के लिए Google से लॉगिन करें।');
     }
     if (submittingOrderRef.current) return;
@@ -982,7 +984,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
         orderId: orderNumber,
         customerId: customer.uid,
         status: 'Submitted' as const,
-        note: 'Order and supporting documents received by the center.',
+        note: 'Order and supporting documents received by the centre.',
         actorUid: customer.uid,
         actorRole: 'customer' as const,
         actorName: orderFields.customerName,
@@ -1711,10 +1713,10 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
       />
 
       <main id="main-content" className="flex-1">
-        <React.Suspense fallback={<p role="status" className="route-state">{lang==='en'?'Loading…':'लोड हो रहा है…'}</p>}>
+        <React.Suspense fallback={<p role="status" className="route-state route-loading">{lang==='en'?'Loading…':'लोड हो रहा है…'}</p>}>
         {((needsService && !selectedService)||((needsService||currentView==='services')&&catalogState!=='ready'&&
           !useSnapshot)) ?
-          <section className="paper-wrap route-state" role="status">
+          <section className={'paper-wrap route-state' + (catalogState === 'loading' ? ' route-loading' : '')} role="status">
             <h1>{catalogState==='loading'?(lang==='en'?'Loading service…':'सेवा लोड हो रही है…'):
               catalogState==='error'?(lang==='en'?'Could not load the catalogue':'सेवाएँ लोड नहीं हो सकीं'):
               (lang==='en'?'Service unavailable':'सेवा उपलब्ध नहीं है')}</h1>
@@ -1976,7 +1978,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
                 </button>
                 {(currentView === 'order-form' || authError) && (
                   <a href={BUSINESS_INFO.whatsappUrl} className="inline-flex min-h-[44px] items-center font-semibold text-emerald-800 underline">
-                    {lang === 'en' ? 'Contact the center on WhatsApp' : 'WhatsApp पर सेंटर से संपर्क करें'}
+                    {lang === 'en' ? 'Contact the centre on WhatsApp' : 'WhatsApp पर सेंटर से संपर्क करें'}
                   </a>
                 )}
               </div>

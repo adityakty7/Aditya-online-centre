@@ -4,7 +4,7 @@ import React from 'react';
 import { ArrowRight, ChevronsLeftRight, Clock, Download, IndianRupee, Languages, MapPin, MessageCircle, Phone, Store, Star } from 'lucide-react';
 import { BUSINESS_INFO as centre } from '../config/businessInfo';
 import { browseCategory, enquiries, startingFee } from '../data/studioServices';
-import { CUSTOMER_TESTIMONIALS } from '../utils/rules';
+import { customerReviews, reviewText } from '../data/reviews';
 import { freeToolCount } from './HomeTools';
 import type { HomeProps } from './HomeDiscovery';
 
@@ -27,9 +27,9 @@ export function CompareWork({ en, browse }: Pick<HomeProps, 'en' | 'browse'>) {
       <button className="paper-btn primary" onClick={() => browse(current[3])}>{en ? 'See services' : 'सेवाएँ देखें'} <ArrowRight size={17}/></button>
     </div>
     <div className="comparison" data-sample={current[0]}>
-      <img width="560" height="560" loading="lazy" src={'/assets/paper-studio/' + current[0] + '.webp'} alt={current[en ? 1 : 2]}/>
+      <img width="560" height="560" loading="lazy" src={'/assets/paper-studio/' + current[0] + '.webp'} alt={en ? current[1] + " after formatting at Aditya Online Centre, Kateya" : "कटेया केंद्र पर तैयार नमूना — " + current[2]}/>
       <div className="rough" style={{clipPath:'inset(0 ' + (100-percent) + '% 0 0)'}}>
-        {index === 2 ? <img loading="lazy" src="/assets/paper-studio/photos.webp" alt=""/> :
+        {index === 2 ? <img loading="lazy" src="/assets/paper-studio/photos.webp" alt={en ? "Passport photo before editing" : "संपादन से पहले की पासपोर्ट फ़ोटो"}/> :
           <div>{[
             'RESUME\n\nName __________\nEducation ______________\nSkills ____________\nExperience ______________',
             'BIODATA\n\nName ___________\nEducation ___________\nOccupation ___________\nFamily ________________',
@@ -47,7 +47,7 @@ export function Development({ en, browse }: Pick<HomeProps, 'en' | 'browse'>) {
   const [portfolio, setPortfolio] = React.useState(0);
   const concepts = [
     { image: 'digital-shop', label: en ? 'Store concept' : 'स्टोर का नमूना', alt: en ? 'Pottery store design on laptop and phones' : 'लैपटॉप और फ़ोन पर मिट्टी के बर्तनों का स्टोर' },
-    { image: 'centre-site', label: en ? 'Aditya Online Centre' : 'आदित्य ऑनलाइन सेंटर', alt: en ? 'Online services homepage' : 'सेवा केंद्र का होमपेज' },
+    { image: 'centre-site', label: en ? 'Aditya Online Centre' : 'आदित्य ऑनलाइन सेंटर', alt: en ? 'Aditya Online Centre homepage for digital services in Kateya' : 'आदित्य ऑनलाइन सेंटर, कटेया की डिजिटल सेवाओं का होमपेज' },
   ];
   const strip = React.useRef<HTMLDivElement>(null);
   return <section className="web-showcase"  id="digital-studio"><div className="paper-wrap">
@@ -100,14 +100,14 @@ export function CentreStory({ en, services, navigate, catalogReady }: Pick<HomeP
         <strong>{catalogReady ? services.length + enquiries.length : '—'}</strong>
         {en ? 'Services & enquiries' : 'सेवाएँ और पूछताछ'}
       </div>
-      <div><strong>{catalogReady ? categories.size : '—'}</strong>{en ? 'Categories' : 'श्रेणियाँ'}</div>
+      <div><strong>{catalogReady ? categories.size : '—'}</strong>{en ? 'Subcategories' : 'उपश्रेणियाँ'}</div>
       <div><strong>{freeToolCount}</strong>{en ? 'Free tools' : 'मुफ़्त टूल'}</div>
       {catalogReady && <p>{en
         ? `${services.length} order options · ${enquiries.length} enquiries`
         : `${services.length} ऑर्डर विकल्प · ${enquiries.length} पूछताछ`}</p>}
     </section>
     <section className="paper-section founder">
-      <img src={centre.ownerPhotoUrl} width="640" height="640" loading="lazy" alt={en ? centre.ownerNameEn : centre.ownerNameHi}/>
+      <img src={centre.ownerPhotoUrl} width="640" height="640" loading="lazy" alt={en ? centre.ownerNameEn + ", founder of Aditya Online Centre in Kateya, Bihar" : centre.ownerNameHi + ", आदित्य ऑनलाइन सेंटर, कटेया, बिहार के संस्थापक"}/>
       <div><p>{en ? 'Founder · Kateya, Bihar' : 'संस्थापक · कटेया, बिहार'}</p>
         <h2>{en ? centre.ownerNameEn : centre.ownerNameHi}</h2>
         <p>{en ? 'I help students, families and local businesses with online applications, documents and websites. Bring your paperwork to our Kateya centre or start online from your phone.' : 'मैं विद्यार्थियों, परिवारों और स्थानीय व्यवसायों की ऑनलाइन आवेदन, दस्तावेज़ और वेबसाइट बनाने में मदद करता हूँ। आप कटेया केंद्र पर आ सकते हैं या अपने फ़ोन से शुरुआत कर सकते हैं।'}</p>
@@ -119,19 +119,31 @@ export function CentreStory({ en, services, navigate, catalogReady }: Pick<HomeP
 }
 
 function Reviews({ en }: { en: boolean }) {
-  const published = CUSTOMER_TESTIMONIALS.filter(review => review.publishedOn);
+  const published = customerReviews.filter(review => review.publishedOn);
   const [publish, setPublish]=React.useState(false);
   const [stars, setStars] = React.useState(0);
   const message = en ? 'My experience at Aditya Online Centre' : 'आदित्य ऑनलाइन सेंटर में मेरा अनुभव';
   return <section className="paper-section">
     <h2>{en ? 'Customer reviews' : 'ग्राहकों के अनुभव'}</h2>
     {published.length > 0 && (
-      <div className="review-row">{published.map(review =>
-        <figure key={review.id}>
-          <div aria-label={review.rating+'/5'}>{Array.from({ length: review.rating }, (_,i) => <Star key={i} size={17} fill="currentColor"/>)}</div>
-          <blockquote>{en ? review.quoteEn : review.quoteHi}</blockquote>
-          <figcaption>{en ? review.nameEn : review.nameHi}<small>{en ? review.serviceTagEn : review.serviceTagHi}</small><time>{review.publishedOn}</time></figcaption>
-        </figure>)}</div>
+      <div className="review-row">
+        {published.map(review => (
+          <figure key={review.id}>
+            <div role="img" aria-label={en ? review.rating + ' out of 5 stars' : '5 में से ' + review.rating + ' स्टार'}>
+              {Array.from({ length: review.rating }, (_, i) => (
+                <Star key={i} size={17} fill="currentColor" aria-hidden="true"/>
+              ))}
+            </div>
+            <blockquote lang={!en && !review.quote.hi ? 'en' : undefined}>
+              {reviewText(review.quote, en)}
+            </blockquote>
+            <figcaption>
+              {reviewText(review.name, en)}
+              <small>{reviewText(review.location, en)} · {reviewText(review.serviceUsed, en)}</small>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
     )}
     <div className="review-invite">
       <div><h3>{en ? 'How was your experience?' : 'आपका अनुभव कैसा रहा?'}</h3>
@@ -162,7 +174,7 @@ export function VisitCentre({ en }: { en: boolean }) {
     <div><h2>{en ? 'Visit the centre' : 'केंद्र पर आएँ'}</h2>
       <p><MapPin size={18}/>{en ? centre.addressEn : centre.addressHi}</p>
       <p><Clock size={18}/>{en ? centre.workingDaysEn : centre.workingDaysHi}</p>
-      <strong>{open ? (en ? 'Open now' : 'अभी खुला है') : (en ? 'Closed now' : 'अभी बंद है')}</strong>
+      <strong data-open={open} role="status">{open ? (en ? 'Open now' : 'अभी खुला है') : (en ? 'Closed now' : 'अभी बंद है')}</strong>
       <div className="paper-actions">
         <a className="paper-btn primary" href={centre.googleMapsUrl} target="_blank" rel="noreferrer" data-testid="home-google-maps-btn">{en ? 'Directions' : 'रास्ता देखें'}</a>
         <a className="paper-btn" href={'tel:+91'+centre.phone}><Phone size={16}/>{en ? 'Call' : 'कॉल'}</a>

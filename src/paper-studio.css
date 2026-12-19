@@ -41,7 +41,7 @@
 .paper-section { margin-block: clamp(2rem,4vw,3.6rem); scroll-margin-top: 6rem; }
 .paper-section-heading { display: flex; align-items: center; gap: 1.15rem; margin-bottom: 1.15rem; }
 .paper-section h2, .paper-visit h2, .paper-sample-meta h2 { font: 800 clamp(1.6rem,2.4vw,2.25rem)/1.2 var(--studio-font); letter-spacing: -.06em; }
-.paper-section-heading span { flex: 1; height: 1px; background: var(--rule); }
+.paper-section-heading > span[aria-hidden="true"] { flex: 1; height: 1px; background: var(--rule); }
 .paper-tool { border-top: 1px solid var(--rule); }
 .paper-tool:last-child { border-bottom: 1px solid var(--rule); }
 .paper-tool > button { display: flex; width: 100%; min-height: 53px; padding: .8rem .15rem; align-items: center; justify-content: space-between; text-align: start; font-weight: 650; }
@@ -517,4 +517,11 @@
   .paper-orderable-card .paper-service-actions { gap: .6rem; }
   .paper-orderable-card .paper-service-actions button { font-size: .82rem; }
   .paper-orderable-card .paper-btn { padding-inline: 1rem; }
+}
+
+/* Reserve a separate lane for the fixed help button on catalogue pages. */
+@media (min-width: 1024px) {
+  .paper-shell[data-view="services"] main .paper-wrap {
+    max-width: calc(100% - 9.5rem);
+  }
 }

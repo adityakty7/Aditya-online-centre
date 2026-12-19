@@ -1,5 +1,5 @@
 import {rankMatch} from '../utils/serviceSearch';
-import { artworkForService } from '../utils/catalogArtwork';
+import { fallbackCover, artworkForService } from '../utils/catalogArtwork';
 import { buildServiceWhatsAppUrl } from '../utils/rules';
 
 type Pair = [string, string];
@@ -66,7 +66,7 @@ export function GovernmentForms({ items, en }: { items: Form[]; en: boolean }) {
             f.portal.includes('parivahan.gov.in') ? 'driving_licence_vehicle_rc' : 'bihar_certificates_ration';
           const art = artworkForService({ id: '', titleEn: f.name[0], category: artCategory });
           return <article key={f.name[0]} className="paper-service gov-form">
-            <div className="service-artwork"><img className="service-art-cover" src={art.cover} alt="" loading="lazy" width={720} height={480}/></div>
+            <div className="service-artwork"><img className="service-art-cover" src={art.cover} onError={fallbackCover} alt={en ? f.name[0] + " application assistance in Kateya" : f.name[1] + " के आवेदन में सहायता, कटेया"} loading="lazy" width={720} height={480}/></div>
             <div className="paper-service-body">
               <h4>{f.name[i]}</h4>
               {f.otp && <span className="gov-otp">{f.otp === 'required' ? (en ? 'OTP verification' : 'OTP सत्यापन') : (en ? 'OTP may be required' : 'OTP की ज़रूरत हो सकती है')}</span>}

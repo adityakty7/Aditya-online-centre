@@ -176,6 +176,10 @@
   color: #ffa36a;
 }
 .aoc-shortcuts {
+  position: sticky;
+  top: var(--header-height, 0px);
+  z-index: 30;
+  color: #fff6e8;
   background: #141f36;
   justify-content: space-evenly;
   border-block: 1px solid #ffffff0c;
@@ -194,7 +198,7 @@
 .aoc-shortcuts button:hover {
   color: #ffad76;
 }
-.cinematic + .home-bulletin {
+.aoc-shortcuts + .home-bulletin {
   background: #10192d;
   color: #e7e9f0;
 }
@@ -649,5 +653,12 @@
   }
   .cinematic .aoc-tagline {
     font-size: clamp(1.2rem, 2vw, max(1.25rem, 3.45svh));
+  }
+}
+
+@media (min-width: 1024px) {
+  .paper-home { --stack-offset: calc(var(--header-height, 5rem) + 5rem); }
+  .paper-home :is(section[id], .home-finder, .workbench) {
+    scroll-margin-top: var(--stack-offset);
   }
 }

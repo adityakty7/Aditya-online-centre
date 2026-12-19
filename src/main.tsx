@@ -41,6 +41,8 @@ function legacyCatalogueUrl() {
   url.hash = location.hash;
   return url;
 }
+// Both aliases use the existing bilingual tools section, including direct visits.
+const toolsPath = /^\/(hi\/)?tools\/?$/.exec(location.pathname);
 const legacy = legacyCatalogueUrl();
 if (verification) {
   document.head.querySelectorAll('[data-seo]').forEach((el) => el.remove());
@@ -52,6 +54,8 @@ if (verification) {
   import('./components/OrderBill').then(({ VerifyInvoice }) =>
     root.render(<VerifyInvoice token={verification[1]} />),
   );
+} else if (toolsPath) {
+  location.replace((toolsPath[1] ? '/hi' : '/') + '#free-tools');
 } else if (legacy) {
   location.replace(legacy.href);
 } else {

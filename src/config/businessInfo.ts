@@ -65,8 +65,8 @@ export const BUSINESS_INFO: BusinessInfoConfig = {
   whatsappNumber: '6206800799',
   whatsappDisplay: '+91 62068 00799',
   whatsappUrl: 'https://wa.me/916206800799',
-  email: 'Adityakty77@gmail.com',
-  mailtoUrl: 'mailto:Adityakty77@gmail.com',
+  email: 'adityakty77@gmail.com',
+  mailtoUrl: 'mailto:adityakty77@gmail.com',
   addressEn:
     'Ward No. 08, Near G.A. High School / Nagar Panchayat, Kateya, Gopalganj (PIN 841437)',
   addressHi:

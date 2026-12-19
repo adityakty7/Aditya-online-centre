@@ -1428,7 +1428,7 @@ const questions = [
 },
 {
   num: '04.',
-  qEn: 'What if the center needs an extra certificate or correction?',
+  qEn: 'What if the centre needs an extra certificate or correction?',
   qHi: 'यदि फॉर्म भरते समय किसी अतिरिक्त जानकारी की आवश्यकता हो तो क्या होगा?',
   aEn: 'The administrator will set your order status to "Needs Customer Information" with a specific note. You can reply directly inside the Track Order screen.',
   aHi: 'एडमिन आपके ऑर्डर की स्थिति को "अतिरिक्त जानकारी आवश्यक" पर अपडेट करेंगे और आप सीधे ऑर्डर ट्रैकिंग पेज से अपना उत्तर भेज सकेंगे।',

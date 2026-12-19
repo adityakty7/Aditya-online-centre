@@ -118,6 +118,7 @@ export function NoticeBoard({ notices, en, services, inspect, browse }: HomeProp
       {notices.map(item => {
         const match = services.find(s => normalizeServiceId(s.id) === normalizeServiceId(item.service || ''));
         return <article key={item.id}>
+          <img loading="lazy" width="100" height="100" alt="" src="/assets/services/exam-icon.webp"/>
           <small>{item.authority} · {item.badge}</small>
           <h3>{item.title}</h3>
           {item.date && <p>{en ? 'Deadline' : 'अंतिम तारीख'} · {item.date.split('-').reverse().join('/')}</p>}

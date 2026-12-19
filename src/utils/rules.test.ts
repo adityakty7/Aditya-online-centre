@@ -51,7 +51,6 @@ import {
   HERO_CINEMATIC_MEDIA,
   clampComparisonSlider,
   buildServiceWhatsAppUrl,
-  CUSTOMER_TESTIMONIALS,
   INITIAL_EXAM_RADAR_ITEMS,
   calculateExamDaysLeft,
   filterExamRadarItems,
@@ -110,8 +109,8 @@ test('BUSINESS_INFO centralized configuration matches verified owner details and
   assert.equal(BUSINESS_INFO.phone, '6206800799');
   assert.equal(BUSINESS_INFO.whatsappNumber, '6206800799');
   assert.equal(BUSINESS_INFO.whatsappUrl, 'https://wa.me/916206800799');
-  assert.equal(BUSINESS_INFO.email, 'Adityakty77@gmail.com');
-  assert.equal(BUSINESS_INFO.mailtoUrl, 'mailto:Adityakty77@gmail.com');
+  assert.equal(BUSINESS_INFO.email, 'adityakty77@gmail.com');
+  assert.equal(BUSINESS_INFO.mailtoUrl, 'mailto:adityakty77@gmail.com');
   assert.equal(BUSINESS_INFO.workingDaysEn, 'Monday to Saturday (8:00 AM – 8:00 PM)');
   assert.equal(BUSINESS_INFO.workingHoursEn, '8:00 AM – 8:00 PM');
   assert.equal(
@@ -132,13 +131,12 @@ test('BUSINESS_INFO centralized configuration matches verified owner details and
   );
 });
 
-test('buildServiceWhatsAppUrl and CUSTOMER_TESTIMONIALS provide valid WhatsApp deep links and 3 local reviews', () => {
+test('buildServiceWhatsAppUrl provides a valid WhatsApp deep link', () => {
   const resumeUrl = buildServiceWhatsAppUrl('Professional Job Resume / CV');
   assert.equal(
     resumeUrl,
     'https://wa.me/916206800799?text=Hello%20Aditya%2C%20I%20want%20to%20apply%20for%20Professional%20Job%20Resume%20%2F%20CV'
   );
-  assert.equal(CUSTOMER_TESTIMONIALS.length, 3);
   assert.equal(INITIAL_SERVICES.length, 8);
 });
 
@@ -1016,7 +1014,7 @@ test('6 Functional Upgrades: Exam Radar, Student Utility Lab, Live Draft Preview
 
 test('Google sign-in errors offer a retry or support without mobile or demo login', () => {
   const errors = [
-    [new Error('Firebase: Error (auth/unauthorized-domain).'), /contact the center/, /संपर्क/],
+    [new Error('Firebase: Error (auth/unauthorized-domain).'), /contact the centre/, /संपर्क/],
     [{ code: 'auth/popup-blocked' }, /Allow pop-ups/, /पॉप-अप/],
     [{ code: 'auth/popup-closed-by-user' }, /window closed/, /बंद/],
     [{ code: 'auth/cancelled-popup-request' }, /try again/, /फिर कोशिश/],

@@ -1066,7 +1066,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                   <p className="border border-[#DCD4C6] bg-[#F7F3EA] p-4 text-sm text-[#4A463E]">
                     {isDemoOrder
                       ? (lang === 'en' ? 'This is a demo order. No payment is needed.' : 'यह डेमो ऑर्डर है। कोई भुगतान नहीं करना है।')
-                      : (lang === 'en' ? 'Contact the center for payment instructions.' : 'भुगतान की जानकारी के लिए सेंटर से संपर्क करें।')}
+                      : (lang === 'en' ? 'Contact the centre for payment instructions.' : 'भुगतान की जानकारी के लिए सेंटर से संपर्क करें।')}
                   </p>
                 ) : !canCustomerSubmitUtr(
                     activeOrder.status,

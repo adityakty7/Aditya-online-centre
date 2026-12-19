@@ -36,6 +36,23 @@ for (const url of urls) {
     assert.equal(one(/property="og:image:width" content="(.*?)"/g), '1200');
     assert.equal(one(/property="og:image:height" content="(.*?)"/g), '630');
   }
+  for (const [tag] of html.matchAll(/<img\b[^>]*>/g)) {
+    assert.match(tag, /\balt="/, 'Missing alt on ' + p);
+    const src = /\bsrc="([^"]+)"/.exec(tag)?.[1];
+    if (src?.startsWith('/assets/')) assert(fs.existsSync('dist' + src), src);
+    if (src?.endsWith('-cover.webp') || src?.startsWith('/assets/paper-studio/')) {
+      assert.match(tag, /\balt="[^"]+"/, 'Missing description for ' + src);
+    }
+  }
+  for (const id of ['work-samples', 'free-tools']) {
+    const home = lang === 'hi' ? '/hi' : '/';
+    assert(html.includes('href="' + home + '#' + id + '"'), 'Missing section link on ' + p);
+    if (p === home) assert(html.includes('id="' + id + '"'));
+  }
+  if (p === '/' || p === '/hi') {
+    assert.match(html, /<img(?=[^>]*loading="lazy")[^>]*src="\/assets\/services\/resume-cover\.webp"/);
+    assert(!html.includes('Resume &amp; biodata'));
+  }
   titles.add(one(/<title>(.*?)<\/title>/g));
   descriptions.add(one(/name="description" content="(.*?)"/g));
   const graph = JSON.parse(one(/type="application\/ld\+json">(.*?)<\/script>/g))['@graph'];

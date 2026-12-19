@@ -81,3 +81,14 @@ export function orderCatalogServices(services: DigitalService[]) {
   const ranks=new Map(services.map(s=>[s.id,priority(s)]));
   return [...services].sort((a,b)=>ranks.get(a.id)!-ranks.get(b.id)!);
 }
+
+// Preserve the card layout if a lazy cover cannot be fetched.
+export function fallbackCover({ currentTarget: image }: { currentTarget: HTMLImageElement }) {
+  const fallback = '/assets/services/typing-icon.webp';
+  if (image.getAttribute('src') === fallback) {
+    image.style.display = 'none';
+    return;
+  }
+  image.src = fallback;
+  image.style.objectFit = 'contain';
+}

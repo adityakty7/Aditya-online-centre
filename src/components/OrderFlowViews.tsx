@@ -416,7 +416,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
 
             <p className="text-sm sm:text-base text-[#D8D3C8] max-w-2xl leading-relaxed">
               {lang === 'en'
-                ? 'Aditya Online Centre has received your order and documents. Use your order number to track its status or contact the center.'
+                ? 'Aditya Online Centre has received your order and documents. Use your order number to track its status or contact the centre.'
                 : 'आदित्य ऑनलाइन सेंटर को आपका ऑर्डर और दस्तावेज़ मिल गए हैं। स्थिति देखने या सेंटर से संपर्क करने के लिए ऑर्डर नंबर का उपयोग करें।'}
             </p>
 
@@ -498,7 +498,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
               </h2>
               <p className="text-xs sm:text-sm text-[#D8D3C8] leading-relaxed">
                 {lang === 'en'
-                  ? (showUpi ? 'Pay the exact fee with UPI and submit your transaction reference on the tracking page.' : 'Contact the center with your order number for payment instructions.')
+                  ? (showUpi ? 'Pay the exact fee with UPI and submit your transaction reference on the tracking page.' : 'Contact the centre with your order number for payment instructions.')
                   : (showUpi ? 'UPI से तय शुल्क दें और ट्रैकिंग पेज पर अपना ट्रांजेक्शन नंबर जमा करें।' : 'भुगतान की जानकारी के लिए अपना ऑर्डर नंबर लेकर सेंटर से संपर्क करें।')}
               </p>
               {showUpi && <p className="text-sm text-[#F7F3EA] break-all">
@@ -1497,7 +1497,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                     </h3>
                     <p className="text-xs text-[#4A463E] mt-0.5">
                       {lang === 'en'
-                        ? 'Attach another document only if the center needs it for this service. Use a masked ID where the official portal accepts it.'
+                        ? 'Attach another document only if the centre needs it for this service. Use a masked ID where the official portal accepts it.'
                         : 'केवल ज़रूरी दस्तावेज़ जोड़ें। निजी नंबर ढक दें।'}
                     </p>
                   </div>
@@ -1835,7 +1835,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
               </div>
               <p className="mt-2 text-sm text-[#D8D3C8]">
                 {lang === 'en'
-                  ? 'Submit your order first. Payment options appear after the center receives your order and gives you an Order ID.'
+                  ? 'Submit your order first. Payment options appear after the centre receives your order and gives you an Order ID.'
                   : 'पहले ऑर्डर भेजें। सेंटर को ऑर्डर मिलने और ऑर्डर आईडी बनने के बाद भुगतान विकल्प दिखेंगे।'}
               </p>
               <fieldset className="mt-4">
@@ -1846,7 +1846,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                   {[
                     ['UPI QR Instant Scan', 'UPI QR', 'UPI QR'],
                     ['UPI ID / Manual UTR', 'UPI app', 'UPI ऐप'],
-                    ['Pay at Shop Counter', 'Pay at the center', 'सेंटर पर भुगतान'],
+                    ['Pay at Shop Counter', 'Pay at the centre', 'सेंटर पर भुगतान'],
                   ].filter(([value]) => settings.isUpiConfigured || value === 'Pay at Shop Counter').map(([value, labelEn, labelHi]) => (
                     <label key={value} className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-white/25 px-3 py-2 text-sm">
                       <input type="radio" name="payment-mode" value={value} checked={settings.isUpiConfigured ? paymentMode === value : value === 'Pay at Shop Counter'} onChange={() => setPaymentMode(value)} className="accent-[#FF5C35]" />

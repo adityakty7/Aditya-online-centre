@@ -10,6 +10,8 @@
     { "source": "/", "has": [{ "type": "query", "key": "view", "value": "(admin|track-order|dashboard|order-form|order-confirmation)" }], "destination": "/app-shell", "permanent": false }
   ],
   "rewrites": [
+    { "source": "/tools", "destination": "/app-shell" },
+    { "source": "/hi/tools", "destination": "/app-shell" },
     { "source": "/downloads/paper-studio", "destination": "/app-shell" }
   ],
   "headers": [

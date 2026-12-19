@@ -285,12 +285,12 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
         {/* Section Header + Tab Switcher */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-white/15 pb-6">
           <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-400/15 border border-cyan-400/40 font-mono-tabular text-xs font-bold uppercase tracking-[0.16em] text-cyan-300">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-400/15 border border-cyan-400/40 text-sm font-bold text-cyan-200">
               <Sparkles className="w-3.5 h-3.5 text-[#FF5C35]" />
               <span>
                 {lang === 'en'
-                  ? '01.F · SELF-SERVICE STUDENT UTILITY LAB'
-                  : '01.F · निःशुल्क छात्र फोटो रिसाइज़र एवं आयु कैलकुलेटर'}
+                  ? 'Free student tools'
+                  : 'विद्यार्थियों के लिए मुफ़्त टूल'}
               </span>
             </div>
             <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-white tracking-tight leading-[1.06]">
@@ -308,6 +308,14 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
           {/* 2-Tab Pill Switcher */}
           <div
             role="tablist"
+            onKeyDown={event => {
+              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+              event.preventDefault();
+              const photo = event.key === 'Home' || (event.key !== 'End' && activeTab === 'age');
+              const next = photo ? 'resizer' : 'age';
+              setActiveTab(next);
+              event.currentTarget.querySelector<HTMLButtonElement>('#utility-tab-' + next)?.focus();
+            }}
             aria-label={
               lang === 'en' ? 'Student Utility Lab Tools' : 'छात्र उपयोगिता टूल्स'
             }
@@ -317,6 +325,9 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
               type="button"
               role="tab"
               aria-selected={activeTab === 'resizer'}
+              id="utility-tab-resizer"
+              tabIndex={activeTab === 'resizer' ? 0 : -1}
+              aria-controls={activeTab === 'resizer' ? 'photo-resizer-panel' : undefined}
               data-testid="utility-tab-resizer"
               onClick={() => setActiveTab('resizer')}
               className={`min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 ${
@@ -337,6 +348,9 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
               type="button"
               role="tab"
               aria-selected={activeTab === 'age'}
+              id="utility-tab-age"
+              tabIndex={activeTab === 'age' ? 0 : -1}
+              aria-controls={activeTab === 'age' ? 'age-calculator-panel' : undefined}
               data-testid="utility-tab-age"
               onClick={() => setActiveTab('age')}
               className={`min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 ${
@@ -360,6 +374,7 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
         {/* =================================================================== */}
         {activeTab === 'resizer' ? (
           <div
+            id="photo-resizer-panel" role="tabpanel" aria-labelledby="utility-tab-resizer"
             data-testid="photo-resizer-panel"
             className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
           >
@@ -685,6 +700,7 @@ export const StudentUtilityLab: React.FC<StudentUtilityLabProps> = ({
           /* TAB 2 CONTENT: GOVERNMENT EXAM AGE ELIGIBILITY CALCULATOR           */
           /* =================================================================== */
           <div
+            id="age-calculator-panel" role="tabpanel" aria-labelledby="utility-tab-age"
             data-testid="age-calculator-panel"
             className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
           >

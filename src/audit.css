@@ -38,3 +38,19 @@
   .print-order h1,.print-order h2 {font-size:16pt;font-weight:700;margin:1.5rem 0 .6rem}
   .print-order hr {margin-top:2rem}
 }
+
+#root:empty, .route-state.route-loading { min-height: 55vh; }
+#root:empty { display: grid; place-content: center; }
+#root:empty::before, .route-loading::before {
+  content: "";
+  width: 2.4rem;
+  aspect-ratio: 1;
+  border: 4px solid #8490aa66;
+  border-top-color: #f47137;
+  border-right-color: #f47137;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #root:empty::before, .route-loading::before { animation: route-spin .8s linear infinite; }
+}
+@keyframes route-spin { to { transform: rotate(1turn); } }

@@ -39,6 +39,16 @@ export function PaperStudioHome({ openAccount, find, catalogReady, lang, service
   const searchField = React.useRef<HTMLInputElement>(null);
   const home = React.useRef<HTMLDivElement>(null);
   useSectionColour(home,motionOff);
+  React.useEffect(() => {
+    const section = location.hash.slice(1);
+    if (section !== 'work-samples' && section !== 'free-tools') return;
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById(section);
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   function openDesk() {
     const desk=home.current?.querySelector<HTMLElement>('.workbench');
     desk?.focus({preventScroll:true});
@@ -85,13 +95,13 @@ export function PaperStudioHome({ openAccount, find, catalogReady, lang, service
           </div>
           <CinematicMark en={en} openDesk={openDesk}/>
         </div>
-        <nav className="aoc-shortcuts" aria-label={en?'Quick access':'त्वरित सेवाएँ'}>
+      </section>
+      <nav className="aoc-shortcuts" aria-label={en?'Quick access':'त्वरित सेवाएँ'}>
           <button onClick={openDesk}><Box/>{en?'3D desk':'3D डेस्क'}</button>
           <button onClick={()=>browse('all')}><Layers/>{en?'Services':'सेवाएँ'}</button>
           <button onClick={()=>navigate('track-order')}><PackageSearch/>{en?'Track order':'ऑर्डर ट्रैक करें'}</button>
           <button onClick={openAccount}><UserRound/>{en?'Account':'खाता'}</button>
-        </nav>
-      </section>
+      </nav>
       <UpdateStrip en={en} notices={notices} motionOff={motionOff}/>
       <div className="paper-wrap">
         <PopularServices en={en} services={services} browse={browse}/>
@@ -121,7 +131,7 @@ export function PaperStudioHome({ openAccount, find, catalogReady, lang, service
             {sample.image === 'resume' || sample.image === 'biodata'
               ? <DocumentSample biodata={sample.image === 'biodata'} lang={lang}/>
               : sample.image === 'certificate' ? <CertificateSample en={en}/>
-              : <img src={artwork + sample.image + '.webp'} alt={en ? sample.en : sample.hi}/>}
+              : <img src={artwork + sample.image + '.webp'} alt={en ? sample.en + " sample, enlarged view" : sample.hi + " का बड़ा नमूना"}/>}
           </div>
         </div>
         <div className="paper-sample-meta"><button className="paper-btn primary" onClick={() => { const match = services.find(s => normalizeServiceId(s.id) === sample.id); dialog.current?.close(); if (match) inspect(match); else browse(sample.category); }}>{en ? 'View service' : 'सेवा देखें'}</button></div></div>

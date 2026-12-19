@@ -1,5 +1,6 @@
+import { fallbackCover } from '../utils/catalogArtwork';
 import React from 'react';
-import { ArrowUpRight, X } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { HomeProps } from './HomeDiscovery';
 
 const guides = [
@@ -53,15 +54,42 @@ const guides = [
 export function HomeGuides({ en, browse }: Pick<HomeProps, 'en' | 'browse'>) {
   const [guide, setGuide] = React.useState<typeof guides[number]>();
   const dialog = React.useRef<HTMLDialogElement>(null);
+  const row = React.useRef<HTMLDivElement>(null);
+  const [progress, setProgress] = React.useState(0);
+  const [visible, setVisible] = React.useState(0);
+  React.useEffect(() => {
+    const el = row.current!;
+    function update() {
+      const extent = el.scrollWidth - el.clientWidth;
+      setVisible(el.clientWidth / Math.max(1, el.scrollWidth));
+      setProgress(extent > 0 ? Math.min(1, Math.max(0, el.scrollLeft / extent)) : 1);
+    }
+    const resize = new ResizeObserver(update);
+    resize.observe(el);
+    el.addEventListener('scroll', update);
+    return () => { resize.disconnect(); el.removeEventListener('scroll', update); };
+  }, []);
+  function slide(direction: number) {
+    const el = row.current!;
+    if (el.children.length < 2) return;
+    const step = el.children[1].getBoundingClientRect().left - el.children[0].getBoundingClientRect().left;
+    el.scrollBy({ left: step * direction });
+  }
   React.useEffect(() => { if (guide) dialog.current?.showModal(); }, [guide]);
   const i = en ? 0 : 1;
   return <section className="paper-section">
     <h2>{en ? 'Practical guides' : 'आसान गाइड'}</h2>
-    <div className="guide-row">{guides.map(item =>
+    <div className="guide-row" ref={row}>{guides.map(item =>
       <button key={item.key} onClick={() => setGuide(item)} aria-haspopup="dialog">
-        <img loading="lazy" src={'/assets/services/' + item.image + '-cover.webp'} alt=""/>
+        <img loading="lazy" src={'/assets/services/' + item.image + '-cover.webp'} alt={en ? 'Guide illustration — ' + item.title[i] : 'गाइड का चित्र — ' + item.title[i]}
+          width="720" height="480" onError={fallbackCover}/>
         <span>{item.title[i]}<ArrowUpRight/></span>
       </button>)}</div>
+    {visible > 0 && visible < 1 && <div className="guide-controls">
+      <button type="button" aria-label={en ? 'Previous guide' : 'पिछली गाइड'} disabled={progress <= 0.001} onClick={() => slide(-1)}><ChevronLeft/></button>
+      <div aria-hidden="true"><span style={{ width: 100 * (visible + (1 - visible) * progress) + '%' }}/></div>
+      <button type="button" aria-label={en ? 'Next guide' : 'अगली गाइड'} disabled={progress >= 0.999} onClick={() => slide(1)}><ChevronRight/></button>
+    </div>}
     {guide && <dialog ref={dialog} className="tool-dialog guide-dialog" aria-labelledby="guide-name" onClose={() => setGuide(undefined)}>
       <header><h3 id="guide-name">{guide.title[i]}</h3><button aria-label={en ? 'Close' : 'बंद करें'} onClick={() => dialog.current?.close()}><X/></button></header>
       <ol>{guide.steps.map(step => <li key={step[0]}>{step[i]}</li>)}</ol>
