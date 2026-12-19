@@ -1,20 +1,18 @@
-import { serviceObject } from './StudioLooks';
+import { popularServices as items, type PopularService } from '../data/popularServices';
+import { routeUrl } from '../utils/routes';
 import { Words } from './Motion';
 import React from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Expand, Layers, Columns, LayoutGrid, Clapperboard, X, Award } from 'lucide-react';
-import type { DigitalService } from '../types';
-import { browseCategory, browseLabels, certificateKey, enquiries, startingFee } from '../data/studioServices';
+import { certificateKey, startingFee } from '../data/studioServices';
 
-const covers = [
-  { key: 'aadhaar', position: '0 0', color: '#9c0804', newArt: true },
-  { key: 'pan', en: 'PAN Card', hi: 'पैन कार्ड', position: '100% 0', color: '#06277e', newArt: true },
-  { key: 'scholarship_admission', en: 'Scholarships', hi: 'छात्रवृत्ति', position: '50% 100%', color: '#51123f' },
-  { key: certificateKey, position: '0 100%', color: '#84450b' },
-  { key: 'resume_biodata', en: 'Resume & Biodata', hi: 'रिज़्यूमे और बायोडाटा', position: '100% 0', color: '#68071a' },
-  { key: 'voter_id', en: 'Voter ID', hi: 'वोटर आईडी', position: '100% 100%', color: '#00585a' },
-  { key: 'website_development', color: '#30125b', newArt: true },
-  { key: 'app_development', color: '#014352', newArt: true },
-];
+function PopularArt({ item, locale }: { item: PopularService; locale: 0 | 1 }) {
+  return <img className="popular-art" alt={item.alt[locale]} draggable={false}
+    src={'/assets/services/' + item.image} width={627} height={627} loading="eager" fetchPriority="low" decoding="async"
+    onError={event => {
+      const img = event.currentTarget;
+      if (!img.src.endsWith('/centre.webp')) img.src = '/centre.webp';
+    }}/>;
+}
 
 interface ControlsProps {
   en: boolean;
@@ -40,31 +38,49 @@ function Controls({ en, index, count, select, loop }: ControlsProps) {
 
 interface PopularProps {
   en: boolean;
-  services: DigitalService[];
+  catalogReady: boolean;
   browse: (key: string) => void;
 }
 
-export function PopularServices({ en, services, browse }: PopularProps) {
+export function PopularServices({ en, catalogReady, browse }: PopularProps) {
   const [layout,setLayout]=React.useState<'grid'|'swipe'|'stack'>('stack');
   const tour=React.useRef<HTMLDialogElement>(null);
   const [playing,setPlaying]=React.useState(false);
   const rail = React.useRef<HTMLDivElement>(null);
   const [index, setIndex] = React.useState(0);
   const [stops, setStops] = React.useState<number[]>([]);
-  const items = covers.flatMap(cover => {
-    const prices = services.filter(s => browseCategory(s) === cover.key).map(s => s.priceInr);
-    const quote = enquiries.find(item => item.category === cover.key);
-    if (quote?.startingPrice) prices.push(quote.startingPrice);
-    // Keep all eight category positions stable while live fees arrive.
-    const minimum = Math.min(...prices);
-    const label = browseLabels.find(entry => entry.key === cover.key);
-    const fee = quote || new Set(prices).size > 1 ? startingFee(minimum, en) : '₹' + minimum;
-    return [{
-      ...cover, position: cover.position ?? quote?.artworkPosition,
-      title: en ? label?.labelEn ?? cover.en : label?.labelHi ?? cover.hi,
-      fee: prices.length ? fee : (en ? 'Ask for fee' : 'शुल्क पूछें'),
-    }];
-  });
+  const locale = en ? 0 : 1;
+
+  // Direct links also work before the live catalogue connects and in a new tab.
+  function link(key: string) {
+    return {
+      href: routeUrl('services', '', key, en ? 'en' : 'hi'),
+      draggable: false,
+      onClick(event: React.MouseEvent<HTMLAnchorElement>) {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+        tour.current?.close();
+        if (!catalogReady) return;
+        event.preventDefault();
+        browse(key);
+      },
+    };
+  }
+
+  function copy(item: PopularService, n: number) {
+    const title = item.title[locale];
+    const detail = title.indexOf(' (');
+    return <span className="popular-copy">
+      <span className="popular-index">
+        <span aria-hidden="true">0{n + 1} · {item.label[locale]}</span>
+        {item.badge && <span className="popular-badge">{item.badge[locale]}</span>}
+      </span>
+      <strong>{detail === -1 ? title : <>
+        {title.slice(0, detail)}<span className="popular-detail">{title.slice(detail)}</span>
+      </>}</strong>
+      <span className="popular-fee"><b>{startingFee(item.price, en)}</b> · {item.meta[locale]}</span>
+      {item.timing && <span className="popular-time">{item.timing[locale]}</span>}
+    </span>;
+  }
 
   React.useLayoutEffect(() => {
     const row = rail.current;
@@ -119,11 +135,10 @@ export function PopularServices({ en, services, browse }: PopularProps) {
     delete event.currentTarget.dataset.dragging;
   }
 
-  if (!items.length) return null;
   return <section className="paper-section studio-popular" aria-labelledby="popular-title">
     <div className="paper-section-heading">
       <h2 id="popular-title"><Words text={en ? 'Popular services' : 'लोकप्रिय सेवाएँ'}/></h2>
-      <button onClick={() => browse('all')}>{en ? 'View all' : 'सभी देखें'} <ArrowRight size={18}/></button>
+      <a {...link('all')}>{en ? 'View all' : 'सभी देखें'} <ArrowRight size={18}/></a>
     </div>
     <div className="popular-modes">
       <div className="layout-pick">
@@ -138,42 +153,39 @@ export function PopularServices({ en, services, browse }: PopularProps) {
     <dialog className="service-tour" ref={tour} aria-label={en?'Popular service tour':'लोकप्रिय सेवाएँ'} onClose={()=>setPlaying(false)}>
       <button autoFocus className="close-tour" onClick={()=>tour.current?.close()} aria-label={en?'Close tour':'बंद करें'}><X/></button>
       {playing && <div className="tour-scroll" tabIndex={0}>
-        {items.map((item,i)=><section key={item.key} data-category={item.key}>
-          <div><small>0{i+1} / 0{items.length}</small>{serviceObject(item.key)}
-            <h3>{item.title}</h3><p>{item.fee}</p>
-            <button onClick={()=>{tour.current?.close();browse(item.key);}}>{en?'Explore services':'सेवाएँ देखें'}<ArrowUpRight size={19}/></button>
+        {items.map((item,i)=><section key={item.key} style={{ backgroundColor: item.color }}>
+          <div>
+            <a {...link(item.key)}>
+              <PopularArt item={item} locale={locale}/>
+              {copy(item, i)}
+              <span className="tour-action">{en?'Explore services':'सेवाएँ देखें'}<ArrowUpRight size={19}/></span>
+            </a>
             {i<items.length-1&&<button className="next-scene" onClick={e=>e.currentTarget.closest('section')?.nextElementSibling?.scrollIntoView()}>{en?'Next':'आगे'} ↓</button>}
           </div>
         </section>)}
       </div>}
     </dialog>
     {layout==='grid'?<div className="popular-grid">
-      {items.map(item=><button key={item.key} data-category={item.key} onClick={()=>browse(item.key)}>
-        {serviceObject(item.key)}
-        <span><strong>{item.title}</strong><small>{item.fee}</small></span><ArrowUpRight size={20}/>
-      </button>)}
+      {items.map((item, i)=><a key={item.key} {...link(item.key)} style={{ backgroundColor: item.color }}>
+        <PopularArt item={item} locale={locale}/>
+        {copy(item, i)}<ArrowUpRight size={20}/>
+      </a>)}
     </div>:layout==='stack'? <div className="stack-deck">
-      {items.map((item,i)=><button className="stack-card" key={item.key}
-        style={{backgroundColor:item.color,top: 'calc(var(--stack-offset, 6rem) + '+ i +' * min(4vh,2.25rem))'}}
-        onClick={()=>browse(item.key)}>
-        <span aria-hidden="true">0{i+1} · {item.title}</span>
-        <div><strong>{item.title}</strong><small>{item.fee}</small></div>
-        <span className="studio-cover" data-identity-art={item.newArt} style={{backgroundPosition:item.position}}/>
+      {items.map((item,i)=><a className="stack-card" key={item.key} {...link(item.key)}
+        style={{backgroundColor: item.color, top: 'calc(var(--stack-offset, 6rem) + '+ i +' * var(--stack-step))'}}>
+        {copy(item, i)}
+        <PopularArt item={item} locale={locale}/>
         <ArrowUpRight/>
-      </button>)}
+      </a>)}
     </div> : <>
     <div className="studio-rail" ref={rail} role="group" aria-labelledby="popular-title"
       onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag}
       onPointerCancel={stopDrag} onLostPointerCapture={stopDrag}>
-      {items.map(item => (
-        <button key={item.key} onClick={() => browse(item.key)} style={{ backgroundColor: item.color }}>
-          <span className="studio-cover" data-identity-art={item.newArt} aria-hidden="true" style={{ backgroundPosition: item.position }}/>
-          <strong>{item.title}</strong>
-          <span className="studio-price">
-            {item.fee}
-            <ArrowUpRight size={20}/>
-          </span>
-        </button>
+      {items.map((item, i) => (
+        <a key={item.key} {...link(item.key)} style={{ backgroundColor: item.color }}>
+          <PopularArt item={item} locale={locale}/>
+          {copy(item, i)}<ArrowUpRight size={20}/>
+        </a>
       ))}
     </div>
     <Controls en={en} index={index} count={stops.length} select={n => rail.current?.scrollTo({ left: stops[n] })}/>

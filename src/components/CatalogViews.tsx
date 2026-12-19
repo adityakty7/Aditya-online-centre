@@ -1,3 +1,4 @@
+import { popularGroups } from '../data/popularServices';
 import { FinderButton, SmartFinder } from './SmartFinder';
 import { conversational } from '../utils/serviceFinder';
 import {ProjectPreview, CategoryHint} from './ProjectPreview';
@@ -745,10 +746,11 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
       ? '' : [label?.labelEn, label?.labelHi].join(' ');
     return rankMatch(searchQuery,s.id,[s.titleEn,s.titleHi],[s.descEn,s.descHi],group);
   };
+  const selectedGroup = popularGroups.get(selectedCategory);
   const filteredServices = React.useMemo(() => orderCatalogServices(activeServices).filter(srv=>
-    (selectedCategory==='all'||browseCategory(srv)===selectedCategory||
+    (selectedCategory==='all'||browseCategory(srv)===selectedCategory||selectedGroup?.categories.includes(browseCategory(srv))||
       (selectedCategory==='online_forms'&&isOnlineForm(srv))) && score(srv)>0
-  ).sort((a,b)=>score(b)-score(a)), [activeServices,selectedCategory,searchQuery,categoriesToDisplay]);
+  ).sort((a,b)=>score(b)-score(a)), [activeServices,selectedCategory,selectedGroup,searchQuery,categoriesToDisplay]);
   const en = lang === 'en';
   const [copied,setCopied]=React.useState(false);
 
@@ -1170,10 +1172,10 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
     c.key === 'all' || activeServices.some(s => browseCategory(s) === c.key) || enquiries.some(item => item.category === c.key)
   );
   const query = searchQuery.trim().toLowerCase();
-  const epfo=['all','worker_welfare','online_forms'].includes(selectedCategory) && ['epfo','pf','ईपीएफओ','पीएफ'].includes(query);
+  const epfo=(['all','worker_welfare','online_forms'].includes(selectedCategory) || selectedGroup?.categories.includes('worker_welfare')) && ['epfo','pf','ईपीएफओ','पीएफ'].includes(query);
   const enquiryScore=(item:Enquiry)=>rankMatch(query,item.id,item.title,[...item.description,item.keywords],item.category);
   const visibleEnquiries = enquiries.filter(item => {
-    const matches = selectedCategory === 'all' || selectedCategory === item.category ||
+    const matches = selectedCategory === 'all' || selectedCategory === item.category || selectedGroup?.categories.includes(item.category) ||
       (selectedCategory === 'online_forms' && item.category === certificateKey);
     return matches && enquiryScore(item)>0;
   });
@@ -1220,6 +1222,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
       }} value={searchQuery} onChange={e => onChangeSearch(e.target.value)} placeholder={en ? 'Search Aadhaar, PAN, income…' : 'आधार, पैन, आय प्रमाणपत्र…'}/></label>
       <label><span className="sr-only">{en ? 'Category' : 'श्रेणी'}</span><select value={selectedCategory} onChange={e => onSelectCategory(e.target.value)}>
         {!visibleCategories.some(c => c.key === 'all') && <option value="all">{en ? 'All services' : 'सभी सेवाएँ'}</option>}
+        {selectedGroup && <option value={selectedGroup.key}>{selectedGroup.title[en ? 0 : 1]}</option>}
         {visibleCategories.map(c => <option key={c.key} value={c.key}>{en ? c.labelEn : c.labelHi}</option>)}
         <option value="government_forms">{en ? 'Government forms & scholarships' : 'सरकारी फ़ॉर्म और छात्रवृत्तियाँ'}</option>
         <option value="online_forms">{en ? 'All online forms' : 'सभी ऑनलाइन फ़ॉर्म'}</option>

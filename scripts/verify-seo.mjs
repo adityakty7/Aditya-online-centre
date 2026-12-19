@@ -25,6 +25,37 @@ function verifyIcons(html, expectedCount, path) {
   assert.equal(seen.size, expectedCount, 'Missing service artwork on ' + path);
 }
 
+const popularTargets = new Map();
+function verifyPopular(html, home) {
+  const cards = [...html.matchAll(/<a class="stack-card" href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)];
+  assert.equal(cards.length, 8, 'Popular services on ' + home);
+  const prices = [60, 80, 60, 60, 50, 80, 40, 499];
+  const files = new Set();
+  const colors = new Set();
+  for (const [i, [, href, card]] of cards.entries()) {
+    const target = new URL(href, 'https://example.org');
+    assert.equal(target.pathname, home === '/' ? '/services' : '/hi/services');
+    const category = target.searchParams.get('category');
+    assert.ok(category);
+    const image = /<img class="popular-art" alt="([^"]+)"[^>]+src="([^"]+)"/.exec(card);
+    assert.ok(image && image[1].length > 20, 'Missing artwork description on ' + href);
+    assert.match(image[2], /^\/assets\/services\/popular-[a-z-]+\.webp$/);
+    assert.ok(fs.existsSync('dist' + image[2]));
+    files.add(image[2]);
+    assert.equal(card.includes('class="popular-badge"'), [0, 1, 2, 6, 7].includes(i));
+    assert.ok(card.includes('₹' + prices[i] + '</b>') || card.includes('₹' + prices[i] + ' से</b>'));
+    const color = /background-color:(#[a-f0-9]{6})/.exec(cards[i][0])?.[1];
+    assert.ok(color, 'Missing card color on ' + href);
+    colors.add(color);
+    const key = [i, category, image[2], color];
+    if (popularTargets.has(i)) assert.deepEqual(popularTargets.get(i), key);
+    popularTargets.set(i, key);
+  }
+  assert.equal(files.size, cards.length);
+  assert.equal(colors.size, cards.length);
+  assert.equal(new Set(cards.map(card => card[1])).size, cards.length);
+}
+
 const unique = new Set(urls);
 const titles = new Set(),
   descriptions = new Set();
@@ -72,6 +103,7 @@ for (const url of urls) {
   if (p === '/' || p === '/hi') {
     assert.match(html, /<img(?=[^>]*loading="lazy")[^>]*src="\/assets\/services\/resume-cover\.webp"/);
     assert(!html.includes('Resume &amp; biodata'));
+    verifyPopular(html, p);
   }
   titles.add(one(/<title>(.*?)<\/title>/g));
   descriptions.add(one(/name="description" content="(.*?)"/g));
@@ -114,5 +146,6 @@ console.log({
   service,
   urls: unique.size,
   uniqueServiceIcons: icons.size,
+  popularServices: popularTargets.size,
   privateShell: 'noindex',
 });

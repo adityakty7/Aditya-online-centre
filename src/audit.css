@@ -22,7 +22,6 @@
 .service-policy {background:#fcf3e3;border-left:4px solid #de5b2b}
 .service-policy strong {color:#152338!important;font-size:.94rem!important;line-height:1.45}
 .doc-policy button {margin:.4rem .35rem .4rem 0}
-.stack-card > span:first-child {top:.38rem;font-size:.74rem;line-height:1.25}
 :where(button,a,summary,input,select,textarea):focus-visible {outline:3px solid #1664ba;outline-offset:3px;box-shadow:0 0 0 3px #fff}
 @media(max-width:720px){.paper-service-actions>* {min-height:44px}.sheet-actions {padding-bottom:max(1rem,env(safe-area-inset-bottom))}.order-options label{min-height:48px}}
 .sample-counter {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.45rem}

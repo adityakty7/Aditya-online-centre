@@ -99,7 +99,7 @@ export function PaperStudioHome({ openAccount, find, catalogReady, lang, service
       </nav>
       <UpdateStrip en={en} notices={notices} motionOff={motionOff}/>
       <div className="paper-wrap">
-        <PopularServices en={en} services={services} browse={browse}/>
+        <PopularServices en={en} catalogReady={catalogReady} browse={browse}/>
         <button className="studio-forms" onClick={() => browse('online_forms')}>
           {en ? 'All online forms' : 'सभी ऑनलाइन फ़ॉर्म'} <ArrowRight size={17}/>
         </button>
