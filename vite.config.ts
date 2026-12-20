@@ -69,7 +69,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff2}'],
-          globIgnores: ['**/popular-*.webp','**/pdf.worker*','**/pdf-*.js','**/AdminDashboardView-*.js','**/ProjectBackupModal-*.js','**/downloads/**','**/*.png','**/*-vietnamese-*.woff2','**/*-latin-ext-*.woff2'],
+          globIgnores: ['**/vosk*.js','**/popular-*.webp','**/pdf.worker*','**/pdf-*.js','**/AdminDashboardView-*.js','**/ProjectBackupModal-*.js','**/downloads/**','**/*.png','**/*-vietnamese-*.woff2','**/*-latin-ext-*.woff2'],
           // Keep the offline document under a separate cache key. All public
           // homepage URLs then request the current Vercel release when online.
           navigateFallback: null,

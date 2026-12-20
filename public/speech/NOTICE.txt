@@ -1,0 +1,9 @@
+Offline speech recognition uses Vosk Browser 0.0.8 by Ciaran O'Reilly
+(https://github.com/ccoreilly/vosk-browser), Vosk by Alpha Cephei
+(https://github.com/alphacep/vosk-api) and the following Apache 2.0 models.
+The original ZIP files have been repacked as tar.gz with no model changes.
+
+https://alphacephei.com/vosk/models/vosk-model-small-hi-0.22.zip
+https://alphacephei.com/vosk/models/vosk-model-small-en-in-0.4.zip
+
+See LICENSE.txt in this directory for the Apache License, Version 2.0.

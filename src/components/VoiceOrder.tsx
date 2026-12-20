@@ -115,7 +115,7 @@ export default function VoiceOrder({ services, library, catalogReady, lang, moti
     setFields(final ? parseVoiceOrder(value, rows).fields : null);
   }
   const mic = useVoiceRecognition(speech, receive);
-  const listening = mic.state === 'listening';
+  const listening = mic.state === 'listening' || mic.state === 'finishing';
   const unsupported = mic.state === 'unsupported';
   const ready = !!fields;
   useEffect(() => {
@@ -144,7 +144,13 @@ export default function VoiceOrder({ services, library, catalogReady, lang, moti
       {titles(m)[en ? 0 : 1]}
     </option>
   );
-  const micLabel = listening ? t.stop : unsupported ? t.type : mic.state === 'download' ? t.download : t.idle;
+  const needsPack = ['download', 'pack', 'packFailed'].includes(mic.state);
+  const loading = ['checking', 'installing', 'preparing', 'requesting', 'finishing'].includes(mic.state);
+  const micLabel = listening ? t.stop : unsupported ? t.type : needsPack ? t.download : t.idle;
+  const status =
+    ready && !listening && ['idle', 'unsupported'].includes(mic.state)
+      ? t.ready
+      : t[mic.state].replace('{size}', speech === 'hi-IN' ? '47' : '40');
 
   return createPortal(
     <dialog
@@ -182,13 +188,15 @@ export default function VoiceOrder({ services, library, catalogReady, lang, moti
       </div>
       <div className="vo-scroll">
         <div className="vo-layout" data-ready={ready && !listening}>
-          <section className="vo-console" data-live={listening}>
+          <section className="vo-console" data-live={mic.state === 'listening'}>
             <div className="vo-orbit">
               <button
                 className="vo-mic"
                 aria-label={micLabel}
                 title={micLabel}
-                disabled={mic.state === 'checking' || mic.state === 'installing'}
+                disabled={loading}
+                aria-busy={loading}
+                aria-describedby="vo-status"
                 onClick={() => {
                   if (unsupported) return edit();
                   void mic.toggle();
@@ -210,8 +218,8 @@ export default function VoiceOrder({ services, library, catalogReady, lang, moti
               <i />
               <i />
             </div>
-            <p className="vo-status" role="status">
-              {ready && !listening && ['idle', 'unsupported'].includes(mic.state) ? t.ready : t[mic.state]}
+            <p className="vo-status" id="vo-status" role="status">
+              {status}
             </p>
             <small>
               <LockKeyhole size={13} />
