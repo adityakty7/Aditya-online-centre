@@ -14,6 +14,11 @@ export function browseCategory(service: DigitalService) {
 }
 
 export const browseLabels = [
+  { key: 'voter_id', labelEn: 'Voter ID Services', labelHi: 'वोटर आईडी सेवाएँ' },
+  { key: 'pan', labelEn: 'PAN Card Services', labelHi: 'पैन कार्ड सेवाएँ' },
+  { key: 'driving_licence_vehicle_rc', labelEn: 'Driving Licence & Vehicle RC', labelHi: 'ड्राइविंग लाइसेंस और वाहन RC' },
+  { key: 'passport_pcc', labelEn: 'Passport & PCC', labelHi: 'पासपोर्ट और PCC' },
+  { key: 'pension_health_benefits', labelEn: 'Pension & Health Benefits', labelHi: 'पेंशन और स्वास्थ्य लाभ' },
   { key: 'bihar_land_records', labelEn: 'Bihar Land Records', labelHi: 'बिहार भूमि अभिलेख' },
   { key:'business_registration',labelEn:'Food business registration',labelHi:'खाद्य व्यवसाय पंजीकरण' },
   { key:'small_business_public_requests',labelEn:'RTI & public grievances',labelHi:'सूचना अधिकार और शिकायत' },

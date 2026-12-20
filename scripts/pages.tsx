@@ -4,7 +4,7 @@ import { advice, renderGuide, guideStyle } from './guidePage';
 // Private views never enter this generator. Checkout still waits for live data.
 import React from 'react';
 import { renderToReadableStream } from 'react-dom/server';
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { withBiharServices } from '../src/data/biharServices';
 import App from '../src/App';
@@ -14,7 +14,24 @@ import { INITIAL_SERVICES } from '../src/data/initialCatalog';
 const escape = (s: string) =>
   s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const json = (value: unknown) => JSON.stringify(value).replaceAll('<', '\\u003c');
+// Critical fonts + the lazy info-pages chunk are preloaded per page type so
+// first paint matches the pre-rendered HTML (CLS/LCP). The 591 KB Firebase
+// chunk is not modulepreloaded on SEO pages; it still loads with the app
+// bundle, just without competing with CSS/fonts/LCP image for bandwidth.
+const assetFiles = readdirSync('dist/assets');
+const asset = (pattern: RegExp) => assetFiles.find((f) => pattern.test(f));
+const fontPreloads = (lang: string) => [
+  lang === 'hi'
+    ? asset(/^noto-sans-devanagari-devanagari-400-normal-.*\.woff2$/)
+    : asset(/^plus-jakarta-sans-latin-400-normal-.*\.woff2$/),
+  lang === 'hi'
+    ? asset(/^noto-sans-devanagari-devanagari-700-normal-.*\.woff2$/)
+    : asset(/^plus-jakarta-sans-latin-800-normal-.*\.woff2$/),
+].filter(Boolean).map((f) =>
+  '<link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/' + f + '">');
+const infoChunk = asset(/^InfoPagesView-.*\.js$/);
 const template = readFileSync('dist/index.html', 'utf8')
+  .replace(/<link rel="modulepreload"[^>]*href="\/assets\/firebase-[^"]*"[^>]*>/, '')
   .replace(/<title>.*?<\/title>/, '<!--page-head-->')
   .replace(/<meta data-seo[^>]*>/g, '');
 if (!template.includes('<!--page-head-->') || !template.includes('<div id="root"></div>'))
@@ -60,6 +77,9 @@ for (const url of urls) {
     throw Error('Missing canonical or image ' + path);
   const head = [
     '<title>' + escape(title) + '</title>',
+    ...(guide ? [] : fontPreloads(lang)),
+    ...(!guide && infoChunk && ['contact', 'privacy', 'terms'].includes(view)
+      ? ['<link rel="modulepreload" crossorigin href="/assets/' + infoChunk + '">'] : []),
     ...Object.entries(tags).map(
       ([k, v]) =>
         '<meta data-seo ' +

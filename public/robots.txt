@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /app-shell
+Disallow: /api/
 
 Sitemap: https://aditya-online-centre-jk87.vercel.app/sitemap.xml

@@ -29,7 +29,7 @@ export function CompareWork({ en, browse }: Pick<HomeProps, 'en' | 'browse'>) {
     <div className="comparison" data-sample={current[0]}>
       <img width="560" height="560" loading="lazy" src={'/assets/paper-studio/' + current[0] + '.webp'} alt={en ? current[1] + " after formatting at Aditya Online Centre, Kateya" : "कटेया केंद्र पर तैयार नमूना — " + current[2]}/>
       <div className="rough" style={{clipPath:'inset(0 ' + (100-percent) + '% 0 0)'}}>
-        {index === 2 ? <img loading="lazy" src="/assets/paper-studio/photos.webp" alt={en ? "Passport photo before editing" : "संपादन से पहले की पासपोर्ट फ़ोटो"}/> :
+        {index === 2 ? <img loading="lazy" width="560" height="560" src="/assets/paper-studio/photos.webp" alt={en ? "Passport photo before editing" : "संपादन से पहले की पासपोर्ट फ़ोटो"}/> :
           <div>{[
             'RESUME\n\nName __________\nEducation ______________\nSkills ____________\nExperience ______________',
             'BIODATA\n\nName ___________\nEducation ___________\nOccupation ___________\nFamily ________________',

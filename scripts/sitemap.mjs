@@ -7,7 +7,7 @@ const config = JSON.parse(readFileSync('firebase-applet-config.json'));
 const origin =
   process.env.VITE_SITE_ORIGIN?.replace(/\/+$/, '') || 'https://aditya-online-centre-jk87.vercel.app';
 const fields =
-  'id titleEn titleHi descEn descHi category instructionsEn instructionsHi requiredDocs estimatedTimeEn estimatedTimeHi priceInr isActive documentRequirementsJson customFieldsJson'.split(
+  'id titleEn titleHi descEn descHi category instructionsEn instructionsHi requiredDocs estimatedTimeEn estimatedTimeHi priceInr isActive updatedAt documentRequirementsJson customFieldsJson'.split(
     ' ',
   );
 const snapshot = 'scripts/public-catalogue.json';
@@ -100,6 +100,8 @@ const routes = active.map((s) => {
 });
 if (new Set(routes.map((r) => r[1])).size !== routes.length) throw Error('Duplicate service slug');
 writeFileSync('src/data/indexedIds.json', JSON.stringify(routes, null, 2) + '\n');
+// lastmod only where a real content date exists (service updatedAt); never fake-fresh.
+const lastmod = (s) => /^\d{4}-\d{2}-\d{2}/.test(s.updatedAt || '') ? s.updatedAt.slice(0, 10) : undefined;
 const pages = [
   ['/', 'Home', 'होम'],
   ['/services', 'Services', 'सेवाएँ'],
@@ -107,12 +109,13 @@ const pages = [
   ['/terms', 'Terms and cancellations', 'नियम और रद्दीकरण'],
   ['/privacy', 'Privacy', 'गोपनीयता'],
   ...guides.map(g => [guidePath(g, true), ...g.title]),
-  ...active.map((s, i) => ['/services/' + routes[i][1], s.titleEn, s.titleHi]),
+  ...active.map((s, i) => ['/services/' + routes[i][1], s.titleEn, s.titleHi, lastmod(s)]),
 ];
 const hi = (p) => (p === '/' ? '/hi' : '/hi' + p);
 const urls = pages
-  .flatMap(([p]) => [p, hi(p)])
-  .map((p) => '  <url><loc>' + encode(origin + p) + '</loc></url>');
+  .flatMap(([p, , , modified]) => [[p, modified], [hi(p), modified]])
+  .map(([p, modified]) => '  <url><loc>' + encode(origin + p) + '</loc>' +
+    (modified ? '<lastmod>' + modified + '</lastmod>' : '') + '</url>');
 writeFileSync(
   'public/sitemap.xml',
   '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
@@ -139,5 +142,5 @@ writeFileSync(
 <meta name="robots" content="noindex,follow"><style>body{margin:2rem auto;max-width:65rem;padding:0 1rem;font:1rem/1.5 system-ui;color:#13243c;background:#fbf6ed}ul{padding:0;list-style:none}li{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #ccc;gap:1rem}a{padding:1rem 0;color:#963319}</style></head>
 <body><main><h1>Aditya Online Centre</h1><p>Pages and services / <span lang="hi">पेज और सेवाएँ</span></p><ul>${list}</ul></main></body></html>\n`,
 );
-writeFileSync('public/robots.txt', 'User-agent: *\nAllow: /\n\nSitemap: ' + origin + '/sitemap.xml\n');
+writeFileSync('public/robots.txt', 'User-agent: *\nAllow: /\nDisallow: /app-shell\nDisallow: /api/\n\nSitemap: ' + origin + '/sitemap.xml\n');
 console.log(active.length, 'active services and', urls.length, 'public URLs');

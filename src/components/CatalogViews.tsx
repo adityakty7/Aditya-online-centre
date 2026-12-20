@@ -728,7 +728,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
     }
     for (const service of activeServices) {
       if (!entries.has(service.category)) {
-        const label = service.category.replaceAll('_', ' ');
+        const label = service.category.replaceAll('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase());
         entries.set(service.category, { key: service.category, labelEn: label, labelHi: label, summaryEn: '', summaryHi: '' });
       }
     }

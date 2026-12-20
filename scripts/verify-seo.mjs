@@ -116,6 +116,15 @@ for (const url of urls) {
   const graph = JSON.parse(one(/type="application\/ld\+json">(.*?)<\/script>/g))['@graph'];
   const business = graph.find(o => o['@type'] === 'LocalBusiness');
   assert.equal(business.address.addressLocality, 'Kateya');
+  assert.ok(business.priceRange, 'Missing priceRange on ' + p);
+  assert.ok(Array.isArray(business.sameAs) && business.sameAs.length > 0, 'Missing sameAs on ' + p);
+  if (!p.includes('/guides/')) {
+    assert(!html.includes('rel="modulepreload" crossorigin href="/assets/firebase-'), 'Firebase preloaded on ' + p);
+    assert(html.includes('rel="preload" as="font"'), 'Font preload missing on ' + p);
+  }
+  if (/\/(contact|privacy|terms)$/.test(p)) {
+    assert.match(html, /rel="modulepreload" crossorigin href="\/assets\/InfoPagesView-[^"]+"/, 'Info chunk preload missing on ' + p);
+  }
   assert.equal(business.openingHoursSpecification.dayOfWeek.length, 6);
   assert.equal(business.url, origin + '/');
   if (p.includes('/guides/')) {
@@ -150,6 +159,9 @@ for (const url of urls) {
   });
   for (const [, , t] of alternates) assert(unique.has(t));
   if (p.endsWith('/services')) {
+    for (const raw of ['>voter id<', '>pan<', '>driving licence vehicle rc<']) {
+      assert(!html.includes(raw), 'Raw category label ' + raw + ' on ' + p);
+    }
     verifyIcons(html, count, p);
     const links = new Set(
       Array.from(html.matchAll(/<a [^>]*?href="(\/(?:hi\/)?services\/[^"]+)"/g), (m) => m[1]),
@@ -163,6 +175,11 @@ assert.equal(titles.size, urls.length);
 assert.equal(descriptions.size, urls.length);
 assert.equal(service, count * 2);
 assert(read('app-shell.html').includes('noindex,nofollow'));
+const robots = read('robots.txt');
+assert(robots.includes('Disallow: /app-shell') && robots.includes('Disallow: /api/'));
+for (const [, modified] of read('sitemap.xml').matchAll(/<lastmod>([^<]+)<\/lastmod>/g)) {
+  assert.match(modified, /^\d{4}-\d{2}-\d{2}$/, 'Bad lastmod ' + modified);
+}
 assert(!read('app-shell.html').includes('application/ld+json'));
 console.log({
   titles: titles.size,

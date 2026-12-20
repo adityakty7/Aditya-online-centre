@@ -15,7 +15,7 @@ const views: Record<AppView, [string, string]> = {
   terms: ['Terms and cancellations', 'नियम और रद्दीकरण'],
 };
 import ids from '../data/indexedIds.json';
-import { BUSINESS_INFO as centre, centreLocation as place } from '../config/businessInfo';
+import { BUSINESS_INFO as centre, centreLocation as place, getActiveSocialLinks } from '../config/businessInfo';
 import { artworkForService } from './catalogArtwork';
 
 const paths = new Map<string, string>(ids.map(([id, slug]) => [id, slug]));
@@ -146,6 +146,9 @@ export function metadata(view: AppView, lang: Language, service: DigitalService 
         telephone: '+91' + centre.phone,
         email: centre.email,
         currenciesAccepted: 'INR',
+        // Real visible range: catalogue fees from ₹40, custom app enquiry from ₹29,999.
+        priceRange: '₹40–₹29,999',
+        sameAs: getActiveSocialLinks().map((link) => link.url.split('?')[0]),
         areaServed: { '@type': 'City', name: place.town, containedInPlace: {
           '@type': 'AdministrativeArea', name: place.district + ', ' + place.region,
         } },
