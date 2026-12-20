@@ -1,3 +1,5 @@
+import { guides, guidePath } from '../src/data/guides';
+import { advice, renderGuide, guideStyle } from './guidePage';
 // Pre-render the same public React views for visitors, crawlers and link previews.
 // Private views never enter this generator. Checkout still waits for live data.
 import React from 'react';
@@ -30,21 +32,26 @@ const urls = Array.from(
   readFileSync('public/sitemap.xml', 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g),
   (m) => new URL(m[1]),
 );
-if (urls.length !== 2 * (services.length + 5)) throw Error('Public page count mismatch');
+if (urls.length !== 2 * (services.length + guides.length + 5)) throw Error('Public page count mismatch');
 const seen = new Set<string>();
 for (const url of urls) {
   const path = url.pathname;
   const { view, serviceId, lang } = readRoute('', path);
+  const guide = guides.find(g => guidePath(g, lang === 'en') === path);
   if (
     url.origin !== origin ||
     url.search ||
-    path !== routeUrl(view, serviceId, 'all', lang) ||
+    (!guide && path !== routeUrl(view, serviceId, 'all', lang)) ||
     seen.has(path)
   )
     throw Error('Incorrect public route ' + path);
   seen.add(path);
   const service = services.find((s) => s.id === serviceId) ?? null;
-  const { title, links, tags, graph } = metadata(view, lang, service);
+  const { title, links, tags, graph } = metadata(view, lang, service, guide ? {
+    slug: guide.slug, title: guide.title[lang === 'en' ? 0 : 1],
+    summary: advice[guide.slug].intro[lang === 'en' ? 0 : 1],
+    cover: '/assets/services/' + guide.image + '-cover.webp',
+  } : undefined);
   if (
     !links.canonical ||
     links.canonical !== url.href ||
@@ -75,6 +82,16 @@ for (const url of urls) {
       json({ '@context': 'https://schema.org', '@graph': graph }) +
       '</script>',
   ].join('\n');
+  // Guides work without the app bundle, Firebase or JavaScript.
+  if (guide) {
+    const dest = 'dist' + path + '.html';
+    mkdirSync(dirname(dest), { recursive: true });
+    const guideHtml = '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/favicon.svg">' +
+      head + '<style>' + guideStyle + '</style></head><body>' + renderGuide(guide, lang, services) + '</body></html>';
+    writeFileSync(dest, guideHtml);
+    continue;
+  }
   let failed = false;
   const stream = await renderToReadableStream(<App path={path} seed={services} />, {
     onError(err) {

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
-    "build": "node --import tsx scripts/sitemap.mjs && node scripts/archive.mjs && vite build && node --import tsx scripts/pages.tsx",
+    "build": "node --import tsx scripts/sitemap.mjs && tsc --noEmit && npm test && node scripts/archive.mjs && vite build && node --import tsx scripts/pages.tsx && node scripts/verify-seo.mjs",
     "test:seo": "node scripts/verify-seo.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",

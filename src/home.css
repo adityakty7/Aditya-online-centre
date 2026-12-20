@@ -115,13 +115,13 @@
 .founder img { width: 100%; max-width: 25rem; justify-self: center; border-radius: 50% 50% .85rem .85rem; }
 .founder p:first-child { font-weight: 700; color: var(--clay-dark); }
 .guide-row { grid-auto-flow: column; grid-auto-columns: calc((100% - 2.2rem)/3); overflow-x: auto; scroll-snap-type: x mandatory; padding: .3rem .2rem 1.2rem; scrollbar-color: var(--clay) #ecdfcf; scrollbar-width: thin; }
-.review-row figure, .guide-row button { border-radius: .9rem; background: var(--sheet); border: 1px solid var(--rule); scroll-snap-align: start; overflow: hidden; }
+.review-row figure, .guide-row a { border-radius: .9rem; background: var(--sheet); border: 1px solid var(--rule); scroll-snap-align: start; overflow: hidden; }
 .review-row figure { padding: clamp(1.2rem,2.3vw,2rem); display: flex; flex-direction: column; gap: 1.2rem; }
 .review-row figure > div { display: flex; color: #a9501d; gap: .2rem; }
 .review-row blockquote { line-height: 1.66; }
 .review-row figcaption { margin-top: auto; font-weight: 750; }
 .review-row small { display: block; color: var(--pencil); font-weight: 500; margin-top: .25rem; }
-.guide-row button { text-align: start; font-weight: 750; display: flex; flex-direction: column; }
+.guide-row a { text-decoration:none; color:inherit; text-align: start; font-weight: 750; display: flex; flex-direction: column; }
 .guide-row img { width: 100%; height: auto; aspect-ratio: 1.85; object-fit: cover; }
 .guide-row span { display: flex; width: 100%; justify-content: space-between; padding: 1rem; gap: 1rem; }
 .guide-dialog { width: min(94%,38rem); }
@@ -134,7 +134,7 @@
 @media (prefers-reduced-motion: no-preference) {
   [data-motion="on"] :is(.home-bulletin a,.finder-results) { animation: studio-show .35s ease-out; }
   [data-motion="on"] :is(.explore-grid i, .free-grid button, .guide-row img) { transition: transform .35s ease; }
-  [data-motion="on"] .explore-grid button:hover i, [data-motion="on"] .guide-row button:hover img { transform: scale(1.05); }
+  [data-motion="on"] .explore-grid button:hover i, [data-motion="on"] .guide-row a:hover img { transform: scale(1.05); }
   [data-motion="on"] .free-grid button:hover { transform: translateY(-4px); }
   [data-motion="on"] .web-showcase img { animation: showcase-float 6s ease-in-out infinite alternate; }
 }

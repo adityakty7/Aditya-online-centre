@@ -5,7 +5,9 @@ const urls = [...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => 
 const indexed = new Map(JSON.parse(fs.readFileSync('src/data/indexedIds.json', 'utf8')));
 const count = indexed.size;
 assert.ok(count > 0);
-assert.equal(urls.length, 2 * (count + 5));
+const guides = urls.filter(url => new URL(url).pathname.startsWith('/guides/'));
+assert.ok(guides.length >= 8);
+assert.equal(urls.length, 2 * (count + guides.length + 5));
 // Check the actual rendered artwork, including service pages opened from search.
 const icons = new Map();
 function verifyIcons(html, expectedCount, path) {
@@ -104,13 +106,36 @@ for (const url of urls) {
     assert.match(html, /<img(?=[^>]*loading="lazy")[^>]*src="\/assets\/services\/resume-cover\.webp"/);
     assert(!html.includes('Resume &amp; biodata'));
     verifyPopular(html, p);
+    for (const guide of guides) {
+      const href = (lang === 'hi' ? '/hi' : '') + new URL(guide).pathname;
+      assert(html.includes('href="' + href + '"'), 'Missing guide link ' + href);
+    }
   }
   titles.add(one(/<title>(.*?)<\/title>/g));
   descriptions.add(one(/name="description" content="(.*?)"/g));
   const graph = JSON.parse(one(/type="application\/ld\+json">(.*?)<\/script>/g))['@graph'];
-  assert(graph.some((o) => o['@type'] === 'LocalBusiness'));
+  const business = graph.find(o => o['@type'] === 'LocalBusiness');
+  assert.equal(business.address.addressLocality, 'Kateya');
+  assert.equal(business.openingHoursSpecification.dayOfWeek.length, 6);
+  assert.equal(business.url, origin + '/');
+  if (p.includes('/guides/')) {
+    const article = graph.find(o => o['@type'] === 'Article');
+    assert.equal(article.url, url);
+    assert.equal(article.inLanguage, lang + '-IN');
+    assert(graph.some(o => o['@type'] === 'BreadcrumbList'));
+    assert(!html.includes('type="module"'));
+    for (const [,href] of html.matchAll(/<a [^>]*href="(\/[^"#]+)"/g)) {
+      assert(unique.has(origin + href), 'Missing guide destination ' + href);
+    }
+  }
   if (p.includes('/services/')) {
     for (const type of ['Service', 'BreadcrumbList']) assert(graph.some((o) => o['@type'] === type));
+    const serviceData = graph.find(o => o['@type'] === 'Service');
+    assert.equal(serviceData.url, url);
+    if (serviceData.offers) {
+      assert.equal(serviceData.offers.priceCurrency, 'INR');
+      assert(serviceData.offers.price > 0 && serviceData.offers.url === url);
+    }
     verifyIcons(html, 1, p);
     service++;
   }
@@ -145,6 +170,7 @@ console.log({
   hi,
   service,
   urls: unique.size,
+  guidePages: guides.length * 2,
   uniqueServiceIcons: icons.size,
   popularServices: popularTargets.size,
   privateShell: 'noindex',

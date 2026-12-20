@@ -1,3 +1,4 @@
+import { guides, guidePath } from '../data/guides';
 import { popularGroups } from '../data/popularServices';
 import { FinderButton, SmartFinder } from './SmartFinder';
 import { conversational } from '../utils/serviceFinder';
@@ -1107,6 +1108,13 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
             </aside>
           </div>
         </section>
+        {guides.filter(g => g.services.includes(selectedService.id)).map(g =>
+          <aside className="paper-wrap py-4" key={g.slug}>
+            <a className="underline underline-offset-4" href={guidePath(g, en)}>
+              {en ? 'Practical guide · ' : 'आसान गाइड · '}{g.title[en ? 0 : 1]} →
+            </a>
+          </aside>
+        )}
         {activeServices.some(s=>s.id!==selectedService.id && s.category===selectedService.category) && (
           <nav className="paper-wrap py-8" aria-label={en?'Related services':'संबंधित सेवाएँ'}>
             <h2 className="text-xl font-bold">{en?'Related services':'संबंधित सेवाएँ'}</h2>

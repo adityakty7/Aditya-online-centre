@@ -85,7 +85,7 @@
 .paper-home .paper-visit { background:linear-gradient(113deg,#ffe7cf,#ffefdf); border:0; border-radius:1.35rem; }
 .paper-home .centre-counts { background:var(--ink); }
 .centre-counts strong { color:#ffb38d; }
-.free-grid button,.notice-list article,.guide-row button,.paper-service,.review-row figure { box-shadow:var(--desk-shadow); }
+.free-grid button,.notice-list article,.guide-row a,.paper-service,.review-row figure { box-shadow:var(--desk-shadow); }
 .web-showcase { background:radial-gradient(ellipse at 73% 52%,#333567,transparent 59%),#111929; }
 .web-showcase h2 { letter-spacing:-.065em; }
 .web-showcase figure { position:relative; }
@@ -141,12 +141,12 @@
   [data-motion="on"] .folder-scene:hover .leaf-right { transform:translate(15px,-10px) rotate(7deg); }
   [data-motion="on"] :is(.studio-cover,.studio-rail .popular-art,.studio-rail a>svg,.explore-grid i,.free-grid button,.guide-row img,.catalog-icon,.paper-orderable-card,.notice-list article,.desk-search button svg,.paper-actions svg) { transition:transform .35s ease,box-shadow .35s ease; }
   @media (hover:hover) {
-    [data-motion="on"] :is(.studio-rail a:hover .popular-art,.guide-row button:hover img,.explore-grid button:hover i,.paper-orderable-card:hover .catalog-icon) { transform:scale(1.05); }
+    [data-motion="on"] :is(.studio-rail a:hover .popular-art,.guide-row a:hover img,.explore-grid button:hover i,.paper-orderable-card:hover .catalog-icon) { transform:scale(1.05); }
     [data-motion="on"] :is(.studio-rail a:hover svg,.desk-search button:hover svg) { transform:translate(2px,-2px); }
     [data-motion="on"] :is(.free-grid button,.paper-orderable-card,.notice-list article):hover { transform:translateY(-4px); box-shadow:0 14px 38px -18px #17203b40; }
   }
   @supports (animation-timeline:view()) {
-    [data-motion="on"] :is(.explore-grid button,.free-grid button,.guide-row button,.web-showcase figure,.founder img,.studio-order li,.notice-list article) {
+    [data-motion="on"] :is(.explore-grid button,.free-grid button,.guide-row a,.web-showcase figure,.founder img,.studio-order li,.notice-list article) {
       animation:desk-rise linear both; animation-timeline:view(); animation-range:entry 0% entry 92%;
     }
   }
