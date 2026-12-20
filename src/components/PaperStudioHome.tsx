@@ -1,4 +1,3 @@
-import { VoiceOrderButton } from './VoiceOrderButton';
 import { FinderButton } from './SmartFinder';
 import { conversational } from '../utils/serviceFinder';
 import { CinematicMark } from './CinematicMark';
@@ -18,7 +17,6 @@ const artwork = '/assets/paper-studio/';
 interface Props {
   openAccount: () => void;
   catalogReady: boolean;
-  voice: () => void;
   find: (query:string)=>void;
   lang: Language;
   services: DigitalService[];
@@ -31,7 +29,7 @@ interface Props {
   tools: React.ReactNode;
   children: React.ReactNode;
 }
-export function PaperStudioHome({ openAccount, voice, find, catalogReady, lang, services, browse, navigate, inspect, motionOff, radar, start, tools, children }: Props) {
+export function PaperStudioHome({ openAccount, find, catalogReady, lang, services, browse, navigate, inspect, motionOff, radar, start, tools, children }: Props) {
   const en = lang === 'en';
   const searchField = React.useRef<HTMLInputElement>(null);
   const home = React.useRef<HTMLDivElement>(null);
@@ -89,7 +87,6 @@ export function PaperStudioHome({ openAccount, voice, find, catalogReady, lang, 
               }}/>
               <button className="aoc-browse" onClick={() => browse('all')}>{en ? 'Browse services' : 'सेवाएँ देखें'} <ArrowRight size={16}/></button>
             </div>
-            <VoiceOrderButton open={voice}/>
           </div>
           <CinematicMark en={en} openDesk={openDesk}/>
         </div>
