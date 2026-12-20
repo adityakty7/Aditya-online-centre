@@ -1,3 +1,4 @@
+import { VoiceOrderButton } from './VoiceOrderButton';
 import { guides, guidePath } from '../data/guides';
 import { popularGroups } from '../data/popularServices';
 import { FinderButton, SmartFinder } from './SmartFinder';
@@ -708,6 +709,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
   documentLibrary = [],
   examRadarItems = INITIAL_EXAM_RADAR_ITEMS,
 }) => {
+  const [voiceOpen, setVoiceOpen] = React.useState(false);
   const [finderQuery, setFinderQuery] = React.useState<string | null>(null);
   const [previewId, setPreviewId] = React.useState('');
   React.useEffect(() => { setPreviewId(''); },[mode]);
@@ -1141,6 +1143,10 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
     onChangeSearch(query);
     onNavigate('services');
   };
+  const voice = voiceOpen && <React.Suspense fallback={null}>
+    <VoiceOrder key={mode} services={activeServices} catalogReady={catalogReady} library={documentLibrary}
+      lang={lang} motionOff={globalDisable3D} close={()=>setVoiceOpen(false)}/>
+  </React.Suspense>;
   const finder = finderQuery !== null && (
     <SmartFinder quickOrders={quickOrders} initial={finderQuery} lang={lang} services={activeServices} catalogReady={catalogReady}
       checkoutReady={checkoutReady} library={documentLibrary} close={()=>setFinderQuery(null)}
@@ -1152,7 +1158,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
       ['compare', en ? 'Compare document layouts' : 'दस्तावेज़ के डिज़ाइन की तुलना करें'],
       ['radar', en ? 'Exam & scholarship notices' : 'परीक्षा और छात्रवृत्ति सूचनाएँ'],
     ];
-    return <>{finder}<PaperStudioHome openAccount={openAccount} find={setFinderQuery} catalogReady={catalogReady} lang={lang} services={activeServices} browse={browse} navigate={onNavigate} inspect={onInspectService} motionOff={globalDisable3D}
+    return <>{voice}{finder}<PaperStudioHome voice={()=>setVoiceOpen(true)} openAccount={openAccount} find={setFinderQuery} catalogReady={catalogReady} lang={lang} services={activeServices} browse={browse} navigate={onNavigate} inspect={onInspectService} motionOff={globalDisable3D}
       start={onStartOrder} radar={examRadarItems} tools={
       <section className="paper-section paper-tools">
         <div className="paper-section-heading"><h2>{en ? 'Tools & help' : 'टूल और सहायता'}</h2><span aria-hidden="true"/></div>
@@ -1219,7 +1225,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
     groupedServices.set(category, group);
   }
   return <section id="service-catalog-section" className="paper-catalog paper-wrap" data-motion={globalDisable3D ? 'off' : 'on'}>
-    {finder}
+    {voice}{finder}
     <div className="catalog-top">
     <div className="directory-illustration"><PaperPal happy/></div>
     <h1>{en ? 'Find a service' : 'सेवा खोजें'}</h1>
@@ -1242,6 +1248,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
       <button className="paper-btn" title={en ? '3D motion' : '3D एनीमेशन'} aria-pressed={!globalDisable3D} disabled={motion.reduce} onClick={handleToggleGlobal3D}><Settings2 size={17}/>{en ? '3D motion' : '3D एनीमेशन'} · {globalDisable3D ? (en ? 'Off' : 'बंद') : (en ? 'On' : 'चालू')}</button>
     </div>
     <FinderButton en={en} open={()=>setFinderQuery(searchQuery)}/>
+    <VoiceOrderButton open={()=>setVoiceOpen(true)}/>
     </div>
     <div className="paper-quick-filters" role="group" aria-label={en ? 'Quick category filters' : 'त्वरित श्रेणी फ़िल्टर'}>
       {quickCategories.map(category => (
@@ -1477,3 +1484,5 @@ const questions = [
   aHi: 'एडमिन आपके ऑर्डर की स्थिति को "अतिरिक्त जानकारी आवश्यक" पर अपडेट करेंगे और आप सीधे ऑर्डर ट्रैकिंग पेज से अपना उत्तर भेज सकेंगे।',
 },
 ];
+
+const VoiceOrder = React.lazy(() => import('./VoiceOrder'));
