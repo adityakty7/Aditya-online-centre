@@ -9,7 +9,7 @@ function PopularArt({ item, locale }: { item: PopularService; locale: 0 | 1 }) {
   return <>
     <span className="popular-backdrop" aria-hidden="true"/>
     <img className="popular-art" alt={item.alt[locale]} draggable={false}
-    src={'/assets/services/' + item.image} width={627} height={627} loading="eager" fetchPriority="low" decoding="async"
+    src={'/assets/services/' + item.image} width={627} height={627} loading="lazy" fetchPriority="low" decoding="async"
     onError={event => {
       const img = event.currentTarget;
       if (!img.src.endsWith('/centre.webp')) img.src = '/centre.webp';

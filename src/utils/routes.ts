@@ -2,20 +2,20 @@ import type { AppView, DigitalService, Language } from '../types';
 import { normalizeServiceId } from './rules';
 
 const views: Record<AppView, [string, string]> = {
-  home: ['Digital services in Kateya, Bihar', 'कटेया, बिहार में डिजिटल सेवाएँ'],
-  services: ['Services, fees and documents', 'सेवाएँ, शुल्क और दस्तावेज़'],
+  home: ['Cyber Cafe in Kateya, Gopalganj', 'कटेया, गोपालगंज में साइबर कैफे'],
+  services: ['Online Services & Fees in Kateya', 'कटेया में ऑनलाइन सेवाएँ और शुल्क'],
   'service-detail': ['Service details', 'सेवा विवरण'],
   'order-form': ['Start order', 'ऑर्डर शुरू करें'],
   'order-confirmation': ['Order submitted', 'ऑर्डर भेजा गया'],
   'track-order': ['Track order', 'ऑर्डर ट्रैक करें'],
   dashboard: ['My account', 'मेरा खाता'],
   admin: ['Admin', 'प्रबंधन'],
-  contact: ['Visit or contact us', 'संपर्क करें'],
+  contact: ['Kateya Centre Address & Hours', 'कटेया सेंटर का पता और समय'],
   privacy: ['Privacy policy', 'गोपनीयता नीति'],
   terms: ['Terms and cancellations', 'नियम और रद्दीकरण'],
 };
 import ids from '../data/indexedIds.json';
-import { BUSINESS_INFO as centre } from '../config/businessInfo';
+import { BUSINESS_INFO as centre, centreLocation as place } from '../config/businessInfo';
 import { artworkForService } from './catalogArtwork';
 
 const paths = new Map<string, string>(ids.map(([id, slug]) => [id, slug]));
@@ -83,21 +83,26 @@ const copy: Partial<Record<AppView, [string, string]>> = {
     'आदित्य ऑनलाइन सेंटर की फ़ॉर्म भरने की सेवा, शुल्क, ऑर्डर रद्द करने और रिफंड की शर्तें पढ़ें।',
   ],
 };
-export function metadata(view: AppView, lang: Language, service: DigitalService | null) {
+type Article = { slug: string; title: string; summary: string; cover: string };
+
+export function metadata(view: AppView, lang: Language, service: DigitalService | null, article?: Article) {
   const en = lang === 'en',
     detail = view === 'service-detail' ? service : null;
   const publicPage = base.has(view) || !!(detail?.isActive && paths.has(detail.id));
-  const name = detail ? (en ? detail.titleEn : detail.titleHi) || detail.titleEn : views[view][en ? 0 : 1];
+  const name = article ? article.title : detail ? (en ? detail.titleEn : detail.titleHi) || detail.titleEn : views[view][en ? 0 : 1];
   const site = en ? centre.businessName : centre.businessNameHi;
-  const title = (detail && name.length < 41 ? name + (en ? ' in Kateya' : ' | कटेया') : name) + ' | ' + site;
-  const summary = detail ? (en ? detail.descEn : detail.descHi) || detail.descEn : copy[view]?.[en ? 0 : 1];
-  const text = (summary || name).replace(/\s+/g, ' ').trim();
+  const localizedName = detail && name.length <= 32 ? name + (en ? ' in Kateya' : ' | कटेया') : name;
+  const title = localizedName.length > 52 ? localizedName : localizedName + ' | ' + site;
+  const summary = article ? article.summary : detail ? (en ? detail.descEn : detail.descHi) || detail.descEn : copy[view]?.[en ? 0 : 1];
+  const fee = detail && Number.isFinite(detail.priceInr) && detail.priceInr > 0 ? detail.priceInr : null;
+  const prefix = fee === null ? '' : en ? 'Centre fee ₹' + fee + ' in Kateya, Gopalganj. ' : 'कटेया, गोपालगंज में सेवा शुल्क ₹' + fee + '। ';
+  const text = prefix + (summary || name).replace(/\s+/g, ' ').trim();
   const description = text.length > 162 ? text.slice(0, 159).replace(/\s+\S*$/, '') + '…' : text;
-  const url = (l: Language) => origin + routeUrl(view, detail?.id, 'all', l);
+  const url = (l: Language) => origin + (article ? (l === 'hi' ? '/hi' : '') + '/guides/' + article.slug : routeUrl(view, detail?.id, 'all', l));
   const canonical = url(lang);
-  const image = origin + (detail ? artworkForService(detail).cover : '/aditya-share-03.jpg');
-  const imageAlt = detail ? name : site + (en ? ' — Kateya, Gopalganj, Bihar' : ' — कटेया, गोपालगंज, बिहार');
-  const shareTitle = view === 'home' ? site + ' | ' + name : title;
+  const image = origin + (article ? article.cover : detail ? artworkForService(detail).cover : '/aditya-share-03.jpg');
+  const imageAlt = article || detail ? name : site + (en ? ' — Kateya, Gopalganj, Bihar' : ' — कटेया, गोपालगंज, बिहार');
+  const shareTitle = !article && view === 'home' ? site + ' | ' + name : title;
   const tags: Record<string, string> = {
     description,
     robots: publicPage ? 'index,follow,max-image-preview:large' : 'noindex,nofollow',
@@ -110,11 +115,12 @@ export function metadata(view: AppView, lang: Language, service: DigitalService 
       'og:description': description,
       'og:url': canonical,
       'og:locale': en ? 'en_IN' : 'hi_IN',
-      'og:type': 'website',
+      'og:locale:alternate': en ? 'hi_IN' : 'en_IN',
+      'og:type': article ? 'article' : 'website',
       'og:site_name': site,
       'og:image': image,
       'og:image:alt': imageAlt,
-      ...(!detail && {
+      ...(!detail && !article && {
         'og:image:type': 'image/jpeg',
         'og:image:width': '1200',
         'og:image:height': '630',
@@ -136,16 +142,29 @@ export function metadata(view: AppView, lang: Language, service: DigitalService 
         alternateName: centre.businessNameHi,
         url: origin + '/',
         image: origin + centre.logoUrl,
+        logo: origin + centre.logoUrl,
         telephone: '+91' + centre.phone,
+        email: centre.email,
+        currenciesAccepted: 'INR',
+        areaServed: { '@type': 'City', name: place.town, containedInPlace: {
+          '@type': 'AdministrativeArea', name: place.district + ', ' + place.region,
+        } },
+        contactPoint: { '@type': 'ContactPoint', contactType: 'customer service',
+          telephone: '+91' + centre.phone, availableLanguage: ['Hindi', 'English'],
+          url: origin + routeUrl('contact', '', 'all', lang) },
         address: {
           '@type': 'PostalAddress',
           streetAddress: centre.addressEn.split(', Kateya')[0],
-          addressLocality: 'Kateya',
-          addressRegion: 'Bihar',
-          addressCountry: 'IN',
-          postalCode: '841437',
+          addressLocality: place.town,
+          addressRegion: place.region,
+          addressCountry: place.country,
+          postalCode: place.postalCode,
         },
-        openingHours: 'Mo-Sa 08:00-20:00',
+        openingHoursSpecification: {
+          '@type': 'OpeningHoursSpecification',
+          dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+          opens: '08:00', closes: '20:00',
+        },
         hasMap: centre.googleMapsUrl,
       },
       {
@@ -164,9 +183,20 @@ export function metadata(view: AppView, lang: Language, service: DigitalService 
         description,
         inLanguage: lang + '-IN',
         isPartOf: website,
+        ...(detail || article ? {
+          mainEntity: { '@id': canonical + (article ? '#article' : '#service') },
+          breadcrumb: { '@id': canonical + '#breadcrumb' },
+        } : {}),
         about: detail ? { '@id': canonical + '#service' } : business,
       },
     );
+    if (article) {
+      graph.push({
+        '@type': 'Article', '@id': canonical + '#article', headline: name, description,
+        url: canonical, image, inLanguage: lang + '-IN', author: business, publisher: business,
+        mainEntityOfPage: { '@id': canonical + '#page' },
+      });
+    }
     if (detail)
       graph.push(
         {
@@ -176,14 +206,22 @@ export function metadata(view: AppView, lang: Language, service: DigitalService 
           url: canonical,
           description,
           image,
+          serviceType: name,
           provider: business,
+          ...(fee !== null && { offers: {
+            '@type': 'Offer', price: fee, priceCurrency: 'INR', url: canonical, seller: business,
+            name: en ? 'Centre assistance fee' : 'सेंटर का सेवा शुल्क',
+          } }),
           areaServed: 'Kateya, Gopalganj, Bihar',
         },
+      );
+    if (detail || article)
+      graph.push(
         {
-          '@type': 'BreadcrumbList',
+          '@type': 'BreadcrumbList', '@id': canonical + '#breadcrumb',
           itemListElement: [
             [site, origin + routeUrl('home', '', 'all', lang)],
-            [en ? 'Services' : 'सेवाएँ', origin + routeUrl('services', '', 'all', lang)],
+            ...(detail ? [[en ? 'Services' : 'सेवाएँ', origin + routeUrl('services', '', 'all', lang)]] : []),
             [name, canonical],
           ].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })),
         },

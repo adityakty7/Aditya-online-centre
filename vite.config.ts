@@ -69,7 +69,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff2}'],
-          globIgnores: ['**/pdf.worker*','**/pdf-*.js','**/AdminDashboardView-*.js','**/ProjectBackupModal-*.js','**/downloads/**','**/*.png','**/*-vietnamese-*.woff2','**/*-latin-ext-*.woff2'],
+          globIgnores: ['**/popular-*.webp','**/pdf.worker*','**/pdf-*.js','**/AdminDashboardView-*.js','**/ProjectBackupModal-*.js','**/downloads/**','**/*.png','**/*-vietnamese-*.woff2','**/*-latin-ext-*.woff2'],
           // Keep the offline document under a separate cache key. All public
           // homepage URLs then request the current Vercel release when online.
           navigateFallback: null,
@@ -81,6 +81,17 @@ export default defineConfig(() => {
           })],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           runtimeCaching: [
+            // Fetch below-fold illustrations only when the visitor approaches the cards.
+            {
+              urlPattern: ({ url, sameOrigin }) => sameOrigin &&
+                /^\/assets\/services\/popular-[a-z-]+\.webp$/.test(url.pathname),
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'popular-illustrations',
+                expiration: { maxEntries: 12, maxAgeSeconds: 30 * 24 * 60 * 60 },
+                cacheableResponse: { statuses: [200] },
+              },
+            },
             {
               urlPattern: ({ request, url, sameOrigin }) =>
                 sameOrigin && request.mode === 'navigate' &&

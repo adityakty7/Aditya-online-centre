@@ -1,3 +1,4 @@
+import { guides, guidePath } from '../src/data/guides.ts';
 // Build from the same public, active catalogue as the storefront. Never query customer records.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { withBiharServices } from '../src/data/biharServices.ts';
@@ -105,6 +106,7 @@ const pages = [
   ['/contact', 'Contact', 'संपर्क'],
   ['/terms', 'Terms and cancellations', 'नियम और रद्दीकरण'],
   ['/privacy', 'Privacy', 'गोपनीयता'],
+  ...guides.map(g => [guidePath(g, true), ...g.title]),
   ...active.map((s, i) => ['/services/' + routes[i][1], s.titleEn, s.titleHi]),
 ];
 const hi = (p) => (p === '/' ? '/hi' : '/hi' + p);

@@ -123,3 +123,9 @@ export const BUSINESS_INFO: BusinessInfoConfig = {
 export function getActiveSocialLinks(): SocialLinkItem[] {
   return BUSINESS_INFO.socialLinks.filter((item) => item.url.trim().length > 0);
 }
+
+// Shared by the service pages and the local business listing.
+export const centreLocation = {
+  town: 'Kateya', district: 'Gopalganj', region: 'Bihar', postalCode: '841437',
+  country: 'IN',
+} as const;
