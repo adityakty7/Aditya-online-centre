@@ -7,7 +7,7 @@
 //   WHATSAPP_PHONE_NUMBER_ID  e.g. the Meta test number id
 //   WHATSAPP_VERIFY_TOKEN     any secret string; must match the Meta webhook config
 //   FIREBASE_SERVICE_ACCOUNT  service-account JSON (single line) for Admin SDK
-// Optional:
+// Required for bot activation:
 //   WHATSAPP_APP_SECRET       required for X-Hub-Signature-256 verification
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
@@ -80,7 +80,7 @@ async function sendWhatsApp(to, message) {
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
-    console.error('WhatsApp send failed', res.status, await res.text().catch(() => ''));
+    console.error('WhatsApp send failed', res.status);
   }
 }
 
@@ -157,7 +157,7 @@ async function loadCatalog(database) {
     catalogCache = { at: now, catalog };
     return catalog;
   } catch (err) {
-    console.error('catalog load failed, using fallback', err);
+    console.error('catalog load failed, using fallback');
     return catalogCache.catalog || CATALOG;
   }
 }
@@ -222,14 +222,19 @@ function makeStore(database) {
 
 async function readRawBody(req) {
   const chunks = [];
-  for await (const chunk of req) chunks.push(chunk);
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 3 * 1024 * 1024) return null;
+    chunks.push(chunk);
+  }
   return Buffer.concat(chunks);
 }
 
 function signatureValid(rawBody, header) {
   const secret = process.env.WHATSAPP_APP_SECRET;
   if (!secret) return false;
-  if (!header || !header.startsWith('sha256=')) return false;
+  if (typeof header !== 'string' || !/^sha256=[a-f0-9]{64}$/.test(header)) return false;
   const expected = createHmac('sha256', secret).update(rawBody).digest('hex');
   const given = header.slice('sha256='.length);
   try {
@@ -240,7 +245,9 @@ function signatureValid(rawBody, header) {
 }
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'GET') {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     const mode = req.query['hub.mode'];
     const token = req.query['hub.verify_token'];
     const challenge = req.query['hub.challenge'];
@@ -262,6 +269,7 @@ export default async function handler(req, res) {
   }
 
   const raw = await readRawBody(req);
+  if (!raw) return res.status(413).end();
   if (!signatureValid(raw, req.headers['x-hub-signature-256'])) {
     res.status(401).send('bad signature');
     return;
@@ -333,7 +341,7 @@ export default async function handler(req, res) {
       }
     }
   } catch (err) {
-    console.error('webhook error', err);
+    console.error('webhook error');
   }
   res.status(200).json({ ok: true });
 }

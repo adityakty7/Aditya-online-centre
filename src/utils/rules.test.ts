@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { initializeApp, deleteApp } from 'firebase/app';
 import {
+  connectFirestoreEmulator,
   getFirestore,
   doc,
   getDocFromServer,
@@ -445,34 +446,20 @@ test('Static Security Rules Audit: firestore.rules enforces all 8 pillars, custo
   assert.match(rulesText, /instructionsEn/);
 });
 
-test('Live Deployed Firestore Rules Audit: unauthorized reads/writes are rejected and contact_messages is write-only for non-admins', { skip: 'Use a configured local emulator for write assertions.' }, async () => {
-  const configText = fs.readFileSync(
-    new URL('../../firebase-applet-config.json', import.meta.url),
-    'utf8'
-  );
-  const firebaseConfig = JSON.parse(configText);
-  const app = initializeApp(firebaseConfig, 'security-audit-runner');
-  const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-
+test('Local Firestore emulator: guest restrictions and write-only contact form', {
+  skip: !process.env.FIRESTORE_EMULATOR_HOST && 'Run npm run test:security with the pinned emulator',
+}, async () => {
+  assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:8787');
+  const app = initializeApp({ projectId: 'demo-centre' }, 'security-audit-runner');
+  const db = getFirestore(app);
+  connectFirestoreEmulator(db, '127.0.0.1', 8787);
   try {
-    // Check if live Firestore backend is reachable in the current test runner environment
-    try {
-      await getDocFromServer(doc(db, 'settings', 'payment_config'));
-    } catch (connErr: unknown) {
-      const msg = connErr instanceof Error ? connErr.message : String(connErr);
-      if (/unavailable|offline|Cloud Firestore API has not been used/i.test(msg)) {
-        // Offline / API disabled in sandbox test runner; static rules audit above already verified all rules
-        return;
-      }
-      throw connErr;
-    }
-
     // 1. Direct unauthorized read of a customer profile (PII)
     await assert.rejects(
       async () => {
         await getDocFromServer(doc(db, 'users', 'dummy-victim-001'));
       },
-      (err: Error) => /permission-denied|Missing or insufficient permissions/i.test(err.message)
+      { code: "permission-denied" }
     );
 
     // 2. Direct unauthorized list scraping of all orders
@@ -480,7 +467,7 @@ test('Live Deployed Firestore Rules Audit: unauthorized reads/writes are rejecte
       async () => {
         await getDocsFromServer(collection(db, 'orders'));
       },
-      (err: Error) => /permission-denied|Missing or insufficient permissions/i.test(err.message)
+      { code: "permission-denied" }
     );
 
     // 3. Direct unauthorized read of a private order document
@@ -488,7 +475,7 @@ test('Live Deployed Firestore Rules Audit: unauthorized reads/writes are rejecte
       async () => {
         await getDocFromServer(doc(db, 'orders', 'AOC-20261018-D101'));
       },
-      (err: Error) => /permission-denied|Missing or insufficient permissions/i.test(err.message)
+      { code: "permission-denied" }
     );
 
     // 4. Direct unauthorized read of a private customer uploaded file
@@ -496,7 +483,7 @@ test('Live Deployed Firestore Rules Audit: unauthorized reads/writes are rejecte
       async () => {
         await getDocFromServer(doc(db, 'orders', 'AOC-20261018-D101', 'files', 'file-demo-1'));
       },
-      (err: Error) => /permission-denied|Missing or insufficient permissions/i.test(err.message)
+      { code: "permission-denied" }
     );
 
     // 5. Direct unauthorized privilege escalation attempt to /admins
@@ -508,7 +495,7 @@ test('Live Deployed Firestore Rules Audit: unauthorized reads/writes are rejecte
           grantedAt: new Date(),
         });
       },
-      (err: Error) => /permission-denied|Missing or insufficient permissions/i.test(err.message)
+      { code: "permission-denied" }
     );
 
     // 6. Direct unauthorized write to /settings/payment_config
@@ -518,7 +505,7 @@ test('Live Deployed Firestore Rules Audit: unauthorized reads/writes are rejecte
           upiId: 'attacker@upi',
         });
       },
-      (err: Error) => /permission-denied|Missing or insufficient permissions/i.test(err.message)
+      { code: "permission-denied" }
     );
 
     // 6b. Direct unauthorized write to /services/{serviceId}
@@ -541,7 +528,7 @@ test('Live Deployed Firestore Rules Audit: unauthorized reads/writes are rejecte
           updatedAt: serverTimestamp(),
         });
       },
-      (err: Error) => /permission-denied|Missing or insufficient permissions/i.test(err.message)
+      { code: "permission-denied" }
     );
 
     // 7. Direct read of non-allowlisted settings document (/settings/other_secret)
@@ -549,14 +536,14 @@ test('Live Deployed Firestore Rules Audit: unauthorized reads/writes are rejecte
       async () => {
         await getDocFromServer(doc(db, 'settings', 'other_secret'));
       },
-      (err: Error) => /permission-denied|Missing or insufficient permissions/i.test(err.message)
+      { code: "permission-denied" }
     );
 
     // 8. Public read of /settings/payment_config is permitted
     const publicSettingsSnap = await getDocFromServer(doc(db, 'settings', 'payment_config'));
     assert.equal(typeof publicSettingsSnap.exists(), 'boolean');
 
-    // 9. Valid Contact Message creation succeeds on live Firestore
+    // 9. Valid Contact Message creation succeeds on the local emulator
     const testMsgId = generateContactMessageId(new Date(), 'AUDIT1');
     await setDoc(doc(db, 'contact_messages', testMsgId), {
       id: testMsgId,
@@ -564,7 +551,7 @@ test('Live Deployed Firestore Rules Audit: unauthorized reads/writes are rejecte
       phone: '9876543210',
       email: 'visitor@example.com',
       subject: 'Audit Test Inquiry',
-      message: 'Testing live Firestore ContactMessage rule validation.',
+      message: 'Testing local Firestore ContactMessage rule validation.',
       orderId: 'AOC-20261018-D101',
       preferredLanguage: 'en',
       status: 'New',
@@ -576,7 +563,7 @@ test('Live Deployed Firestore Rules Audit: unauthorized reads/writes are rejecte
       async () => {
         await getDocFromServer(doc(db, 'contact_messages', testMsgId));
       },
-      (err: Error) => /permission-denied|Missing or insufficient permissions/i.test(err.message)
+      { code: "permission-denied" }
     );
 
     // 11. Unauthorized list scraping of /contact_messages is strictly denied
@@ -584,7 +571,7 @@ test('Live Deployed Firestore Rules Audit: unauthorized reads/writes are rejecte
       async () => {
         await getDocsFromServer(collection(db, 'contact_messages'));
       },
-      (err: Error) => /permission-denied|Missing or insufficient permissions/i.test(err.message)
+      { code: "permission-denied" }
     );
 
     // 12. Spoofed / invalid contact message creation (e.g. status: 'Replied' or shadow key) is denied
@@ -604,7 +591,7 @@ test('Live Deployed Firestore Rules Audit: unauthorized reads/writes are rejecte
           createdAt: serverTimestamp(),
         });
       },
-      (err: Error) => /permission-denied|Missing or insufficient permissions/i.test(err.message)
+      { code: "permission-denied" }
     );
   } finally {
     await deleteApp(app);

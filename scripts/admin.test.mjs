@@ -25,7 +25,7 @@ for (const method of ['GET', 'POST']) {
     },
     end() {},
   };
-  await cleanup({ method, headers: {} }, res);
+  await cleanup({ method, headers: { 'content-type': 'application/json' } }, res);
   assert.equal(res.s, method === 'GET' ? 405 : 401);
 }
 const blocked = {
@@ -36,7 +36,7 @@ const blocked = {
   },
   end() {},
 };
-await archive({ method: 'POST', headers: {} }, blocked);
+await archive({ method: 'POST', headers: { 'content-type': 'application/json' } }, blocked);
 assert.equal(blocked.s, 401);
 const previous = globalThis.fetch;
 const schedules = [];

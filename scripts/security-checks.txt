@@ -1,0 +1,32 @@
+Release checks for Aditya Online Centre
+
+Use Node 24, the frozen bun.lock dependencies and Java 21 or newer on Linux.
+Run npm run build. The CSP check inspects built HTML. When React changes,
+review any changed inline scripts before updating the hashes in vercel.json.
+Never enable unsafe-inline for JS to get a build through.
+
+Run these commands from the project directory with port 8787 free.
+  export FIRESTORE_JAR="$(mktemp)"
+  curl -fsSL https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.22.0.jar -o "$FIRESTORE_JAR"
+  npm run test:security
+The runner checks the pinned digest, starts a local demo database and stops
+it on exit. Expect permission-denied logs for rejected synthetic operations.
+The normal build skips emulator-only tests. Neither command certifies live rules.
+
+Release checklist
+- Compare the named Firestore database's published rules with firestore.rules.
+  Separately verify the actual Storage bucket, if enabled. Never infer a
+  match from an inaccessible console. Keep the previous rules for rollback.
+- Check owner MFA and recovery access for Google, GitHub and Vercel.
+- Smoke test Google sign-in, file upload, customer tracking, owner access,
+  receipt verification and sign-out with a dedicated test account in staging.
+- For App Check, first review cost and domain settings, register each client,
+  set VITE_FIREBASE_APP_CHECK_SITE_KEY to the public reCAPTCHA Enterprise
+  site key for the web build and redeploy. Monitor valid traffic for all
+  clients before enabling enforcement separately for each service. Verify
+  sign-in and checkout after each step. Roll back enforcement first if needed.
+- API throttling is per warm instance. Verify platform address headers and
+  configure global limits separately. Direct Firebase calls use their own rules.
+- Verify latest successful backup and test restore into a separate isolated
+  database. Check private order files as well as order metadata. A source
+  archive does not contain customer data. Do not post sensitive evidence.

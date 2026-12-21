@@ -1,3 +1,4 @@
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
@@ -25,6 +26,15 @@ const resolvedFirebaseConfig = {
 export const ACTIVE_FIREBASE_PROJECT_ID = resolvedFirebaseConfig.projectId;
 
 const app = initializeApp(resolvedFirebaseConfig);
+// Configure only after registering the site in Firebase App Check.
+// Initialize before the first Firestore or Storage request. Skip SSR.
+const siteKey = env.VITE_FIREBASE_APP_CHECK_SITE_KEY?.trim();
+if (siteKey && typeof window !== 'undefined') {
+  initializeAppCheck(app, {
+    provider: new ReCaptchaEnterpriseProvider(siteKey),
+    isTokenAutoRefreshEnabled: true,
+  });
+}
 export const db = getFirestore(
   app,
   env.VITE_FIREBASE_DATABASE_ID ||
@@ -46,47 +56,19 @@ export enum OperationType {
   WRITE = 'write',
 }
 
-export interface FirestoreErrorInfo {
-  error: string;
-  operationType: OperationType;
-  path: string | null;
-  authInfo: {
-    userId?: string | null;
-    email?: string | null;
-    emailVerified?: boolean | null;
-    isAnonymous?: boolean | null;
-    tenantId?: string | null;
-    providerInfo?: {
-      providerId?: string | null;
-      email?: string | null;
-    }[];
-  };
-}
-
+// Keep account details, private document paths and raw SDK messages out of logs and UI.
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
-  path: string | null
+  _path: string | null
 ): never {
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
-    },
-    operationType,
-    path,
-  };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  const code = (error as {code?: unknown} | null)?.code;
+  const reason = typeof code === 'string' && [
+    'unauthenticated', 'permission-denied', 'unavailable', 'resource-exhausted',
+    'failed-precondition', 'deadline-exceeded', 'cancelled', 'not-found',
+  ].includes(code) ? code : 'unknown';
+  console.error('Firestore request failed', operationType, reason);
+  throw new Error('Request failed (' + reason + '). Please refresh or contact the centre.');
 }
 
 /**

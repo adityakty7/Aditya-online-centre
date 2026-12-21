@@ -27,7 +27,7 @@ for (const dir of ['src', 'api', 'public', 'scripts']) {
   for (const name of readdirSync(dir, { recursive: true, withFileTypes: true })) {
     if (
       !name.isFile() ||
-      !/\.(tsx?|css|m?js|webp|woff2|jpg|png|ico|svg|mp4|webm|html|xml|txt)$/.test(name.name)
+      !/\.(tsx?|css|m?js|webp|woff2|jpg|png|ico|svg|mp4|webm|html|xml|txt|sh)$/.test(name.name)
     )
       continue;
     const path = name.parentPath + '/' + name.name;

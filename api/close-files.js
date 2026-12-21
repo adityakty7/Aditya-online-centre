@@ -1,8 +1,10 @@
+import { allowPost } from './_guard.js';
 import { account, service, database } from './_firebase.js';
 import { removalPlan } from './_retention.js';
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).end();
+  if (!allowPost(req, res, 'close-files', 30)) return;
   const token = /^Bearer (\S+)$/.exec(req.headers.authorization || '')?.[1];
   if (!token) return res.status(401).end();
   const { orderId, confirmedId, applicationComplete, keepSupportingFiles } = req.body || {};

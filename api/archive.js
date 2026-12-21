@@ -1,9 +1,11 @@
+import { allowPost } from './_guard.js';
 import { readFile } from 'node:fs/promises';
 import { account } from './_firebase.js';
 import { createHash } from 'node:crypto';
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   if (req.method !== 'POST') return res.status(405).end();
+  if (!allowPost(req, res, 'archive', 60)) return;
   const token = /^Bearer (\S+)$/.exec(req.headers.authorization || '')?.[1];
   if (!token) return res.status(401).end();
   let user;

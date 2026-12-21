@@ -1,7 +1,9 @@
+import { allowPost, withinLimit, rejectBurst } from './_guard.js';
 import { account, service, database } from './_firebase.js';
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   if (req.method !== 'POST') return res.status(405).end();
+  if (!allowPost(req, res, 'business', 150)) return;
   const b = req.body;
   if (
     !b ||
@@ -12,6 +14,8 @@ export default async function handler(req, res) {
   const token = /^Bearer (\S+)$/.exec(req.headers.authorization || '')?.[1];
   const verify = b.action === 'verify';
   if (!verify && !token) return res.status(401).end();
+  if (verify && (typeof b.token !== 'string' || !/^[a-f0-9]{48}$/.test(b.token)))
+    return res.status(400).end();
   let app, actor, db, logic;
   try {
     const { getFirestore } = await import('firebase-admin/firestore');
@@ -39,6 +43,10 @@ export default async function handler(req, res) {
     } catch {
       return res.status(401).end();
     }
+  }
+  if (actor && !actor.owner && !withinLimit('customer', actor.uid, 50)) {
+    rejectBurst(res);
+    return;
   }
   if (b.action === 'backups') {
     if (!actor?.owner || (b.enable === true && Date.now() / 1000 - actor.authTime > 300))
