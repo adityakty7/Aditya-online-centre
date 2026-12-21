@@ -42,10 +42,10 @@ export const enquiries: Enquiry[] = [
     id: 'ecommerce', category: 'ecommerce',
     title: ['Online store', 'ऑनलाइन स्टोर'],
     description: [
-      'A product catalogue, shopping cart and checkout. Tell us how many products you sell and where you ship. Hosting and payment provider fees are separate.',
-      'प्रोडक्ट कैटलॉग, कार्ट और चेकआउट। उत्पादों की संख्या और डिलीवरी क्षेत्र बताएँ। होस्टिंग और भुगतान प्रदाता का शुल्क अलग है।',
+      'A product catalogue, shopping cart and checkout. Tell us how many products you sell and where you ship. Confirm the full project total before work begins.',
+      'प्रोडक्ट कैटलॉग, कार्ट और चेकआउट। उत्पादों की संख्या और डिलीवरी क्षेत्र बताएँ। काम से पहले प्रोजेक्ट का कुल खर्च तय करें।',
     ],
-    startingPrice: 19999, artworkPosition: '0 100%', keywords: 'ecommerce e-commerce shop website दुकान वेबसाइट',
+    startingPrice: 5000, artworkPosition: '0 100%', keywords: 'ecommerce e-commerce shop website दुकान वेबसाइट',
   },
   {
     id: 'software', category: 'software',
@@ -54,7 +54,7 @@ export const enquiries: Enquiry[] = [
       'Discuss billing, stock management or a custom workflow. Tell us about your team, devices and the task you want to simplify.',
       'बिलिंग, स्टॉक या अपनी ज़रूरत के सॉफ़्टवेयर के लिए टीम, डिवाइस और काम की जानकारी दें।',
     ],
-    artworkPosition: '100% 100%', keywords: 'business billing inventory software development बिलिंग',
+    startingPrice: 60000, artworkPosition: '100% 100%', keywords: 'business billing inventory software development बिलिंग',
   },
   {
     id: 'birth-certificate', category: certificateKey,
@@ -78,8 +78,8 @@ export const enquiries: Enquiry[] = [
     id: 'website', category: 'website_development',
     title: ['Business website', 'बिज़नेस वेबसाइट'],
     description: [
-      'A mobile-friendly website with up to five pages, a contact form and WhatsApp. Share your business type, pages and launch date. Domain, hosting and online stores are quoted separately.',
-      'पाँच पेज तक की मोबाइल फ़्रेंडली वेबसाइट, संपर्क फ़ॉर्म और WhatsApp। अपना व्यवसाय, पेज और लॉन्च की तारीख बताएँ। डोमेन, होस्टिंग और ऑनलाइन स्टोर का शुल्क अलग है।',
+      'A mobile-friendly website with up to five pages, a contact form and WhatsApp. Share your business type, pages and launch date. Specify domain, hosting and store needs for a complete quote.',
+      'पाँच पेज तक की मोबाइल फ़्रेंडली वेबसाइट, संपर्क फ़ॉर्म और WhatsApp। अपना व्यवसाय, पेज और लॉन्च की तारीख बताएँ। कुल खर्च तय करने के लिए डोमेन, होस्टिंग और स्टोर की ज़रूरत बताएँ।',
     ],
     startingPrice: 9999, artworkPosition: '0 100%', keywords: 'web design development portfolio site वेबसाइट डेवलपमेंट',
   },
@@ -87,10 +87,10 @@ export const enquiries: Enquiry[] = [
     id: 'app', category: 'app_development',
     title: ['Custom mobile app', 'कस्टम मोबाइल ऐप'],
     description: [
-      'A starter app for one mobile platform with up to five screens. Share the platform, main features and deadline. Backend, payments and store publishing are quoted separately.',
-      'एक मोबाइल प्लेटफ़ॉर्म के लिए पाँच स्क्रीन तक का ऐप। प्लेटफ़ॉर्म, मुख्य फीचर और समय सीमा बताएँ। बैकएंड, पेमेंट और स्टोर पर प्रकाशन का शुल्क अलग है।',
+      'A starter app for one mobile platform with up to five screens. Share the platform, main features and deadline. Include your backend, payment and publishing needs in the quote request.',
+      'एक मोबाइल प्लेटफ़ॉर्म के लिए पाँच स्क्रीन तक का ऐप। प्लेटफ़ॉर्म, मुख्य फीचर और समय सीमा बताएँ। कुल खर्च के लिए बैकएंड, पेमेंट और स्टोर पर प्रकाशन की ज़रूरत बताएँ।',
     ],
-    startingPrice: 29999, artworkPosition: '100% 100%', keywords: 'app development android ios ऐप डेवलपमेंट',
+    startingPrice: 10000, artworkPosition: '100% 100%', keywords: 'app development android ios ऐप डेवलपमेंट',
   },
 ];
 

@@ -96,7 +96,7 @@ async function receipt(b: Bill, en: boolean, width: string, upi: string) {
       if (!b.paid && b.total) line(en ? 'Payment not verified.' : 'भुगतान की पुष्टि बाकी है।');
     } else line(en ? 'Void · do not pay' : 'रद्द · भुगतान न करें');
     if (b.online)
-      line(en ? 'Government and third-party charges are separate.' : 'सरकारी व अन्य शुल्क अलग हैं।');
+      line(en ? 'Use the balance due for this order.' : 'इस ऑर्डर की बकाया राशि ही दें।');
     const codes = [
       { url: verifyLink(b), caption: en ? 'Check invoice' : 'बिल जाँचें' },
       { url: upi, caption: en ? 'Pay by UPI' : 'UPI भुगतान' },

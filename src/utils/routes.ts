@@ -1,3 +1,4 @@
+import { needsQuote } from '../../api/_pricing.js';
 import type { AppView, DigitalService, Language } from '../types';
 import { normalizeServiceId } from './rules';
 
@@ -94,8 +95,8 @@ export function metadata(view: AppView, lang: Language, service: DigitalService 
   const localizedName = detail && name.length <= 32 ? name + (en ? ' in Kateya' : ' | कटेया') : name;
   const title = localizedName.length > 52 ? localizedName : localizedName + ' | ' + site;
   const summary = article ? article.summary : detail ? (en ? detail.descEn : detail.descHi) || detail.descEn : copy[view]?.[en ? 0 : 1];
-  const fee = detail && Number.isFinite(detail.priceInr) && detail.priceInr > 0 ? detail.priceInr : null;
-  const prefix = fee === null ? '' : en ? 'Centre fee ₹' + fee + ' in Kateya, Gopalganj. ' : 'कटेया, गोपालगंज में सेवा शुल्क ₹' + fee + '। ';
+  const fee = detail && !needsQuote(detail.id) && Number.isFinite(detail.priceInr) && detail.priceInr > 0 ? detail.priceInr : null;
+  const prefix = fee === null ? '' : en ? 'Total ₹' + fee + ' in Kateya, Gopalganj. ' : 'कटेया, गोपालगंज में कुल शुल्क ₹' + fee + '। ';
   const text = prefix + (summary || name).replace(/\s+/g, ' ').trim();
   const description = text.length > 162 ? text.slice(0, 159).replace(/\s+\S*$/, '') + '…' : text;
   const url = (l: Language) => origin + (article ? (l === 'hi' ? '/hi' : '') + '/guides/' + article.slug : routeUrl(view, detail?.id, 'all', l));
@@ -210,7 +211,7 @@ export function metadata(view: AppView, lang: Language, service: DigitalService 
           provider: business,
           ...(fee !== null && { offers: {
             '@type': 'Offer', price: fee, priceCurrency: 'INR', url: canonical, seller: business,
-            name: en ? 'Centre assistance fee' : 'सेंटर का सेवा शुल्क',
+            name: en ? 'Total price' : 'कुल शुल्क',
           } }),
           areaServed: 'Kateya, Gopalganj, Bihar',
         },

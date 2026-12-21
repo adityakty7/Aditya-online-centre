@@ -41,7 +41,7 @@ export function GovernmentForms({ items, en }: { items: Form[]; en: boolean }) {
   const i = en ? 0 : 1;
   return <section className="gov-directory" aria-labelledby="gov-forms-heading">
     <h2 id="gov-forms-heading">{en ? 'Government forms & scholarships' : 'सरकारी फ़ॉर्म और छात्रवृत्तियाँ'}</h2>
-    <p>{en ? 'Check eligibility and current dates on the official portal. The centre quotes any assistance charge separately from the official fee.' : 'पात्रता और वर्तमान तिथि आधिकारिक पोर्टल पर जाँचें। केंद्र का सहायता शुल्क सरकारी शुल्क से अलग बताया जाता है।'}</p>
+    <p>{en ? 'Check eligibility and dates on the official portal. Confirm your total before paying.' : 'आधिकारिक पोर्टल पर पात्रता और तारीख जाँचें। भुगतान से पहले कुल शुल्क तय करें।'}</p>
     <p>{en ? 'Enter any OTP yourself on the official portal or app. Keep the code private, including on calls and WhatsApp.' : 'OTP आधिकारिक पोर्टल या ऐप पर स्वयं दर्ज करें। कॉल या WhatsApp पर भी कोड साझा न करें।'}</p>
     {([
       ['certificate', 'Certificates', 'प्रमाणपत्र'],

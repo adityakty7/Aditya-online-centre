@@ -5,12 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
-    "build": "node --import tsx scripts/sitemap.mjs && tsc --noEmit && npm test && node scripts/archive.mjs && vite build && node --import tsx scripts/pages.tsx && node scripts/verify-seo.mjs",
+    "build": "node --import tsx scripts/sitemap.mjs && tsc --noEmit && npm test && node scripts/archive.mjs && vite build && node --import tsx scripts/pages.tsx && node scripts/verify-seo.mjs && node scripts/release-prices.mjs",
     "test:seo": "node scripts/verify-seo.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "node --import tsx src/utils/rules.test.ts && node --import tsx src/utils/serviceFinder.test.ts && node scripts/business.test.mjs && node scripts/admin.test.mjs"
+    "test": "node --import tsx src/utils/rules.test.ts && node --import tsx src/utils/serviceFinder.test.ts && node scripts/business.test.mjs && node scripts/admin.test.mjs && node --import tsx scripts/pricing.test.mjs"
   },
   "dependencies": {
     "@fontsource/noto-sans-devanagari": "^5.3.0",

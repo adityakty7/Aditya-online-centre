@@ -875,7 +875,7 @@ test('Visual Enhancements: Cyber Obsidian 3D default theme with Royal Blue toggl
     INITIAL_SERVICES
   );
   assert.equal(bundleEstimate.serviceCount, 3);
-  assert.equal(bundleEstimate.totalFeeInr, 80 + 70 + 50);
+  assert.equal(bundleEstimate.totalFeeInr, 99 + 99 + 49);
   assert.equal(bundleEstimate.uniqueRequiredDocsEn.length, 1);
   assert.equal(bundleEstimate.estimatedTurnaroundEn, 'Same Day (2 to 6 Hours)');
 

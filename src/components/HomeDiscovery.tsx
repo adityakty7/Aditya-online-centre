@@ -1,3 +1,4 @@
+import { label as totalLabel } from '../../api/_pricing.js';
 import { routeUrl } from '../utils/routes';
 import { Words } from './Motion';
 import React from 'react';
@@ -97,7 +98,7 @@ export function Explore({ en, services, browse, inspect }: HomeProps) {
       <div className="finder-results" key={selected} aria-live="polite">
         {matches.map(service => <a key={service.id} href={routeUrl('service-detail',service.id,'all',en?'en':'hi')}
           onClick={e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();inspect(service)}}}>
-          {en ? service.titleEn : service.titleHi}<strong>₹{service.priceInr} <ArrowRight size={16}/></strong>
+          {en ? service.titleEn : service.titleHi}<strong>{totalLabel(service,en)} <ArrowRight size={16}/></strong>
         </a>)}
         {quotes.map(q => <button key={q.id} onClick={() => browse(q.category)}>{q.title[i]}<ArrowRight size={18}/></button>)}
         {!matches.length && !quotes.length && <button onClick={() => browse('all')}>{en ? 'Browse all services' : 'सभी सेवाएँ देखें'} <ArrowRight/></button>}

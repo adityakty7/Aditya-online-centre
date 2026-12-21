@@ -1,3 +1,4 @@
+import { label as totalLabel, rates } from '../../api/_pricing.js';
 import React from 'react';
 import { withBiharServices } from '../data/biharServices';
 import {
@@ -326,10 +327,7 @@ export function SmartFinder({
                 </label>
               )}
               <div className="sf-terms">
-                <strong>
-                  ₹{service.priceInr.toLocaleString('en-IN')}{' '}
-                  <small>{en ? 'centre fee' : 'केंद्र शुल्क'}</small>
-                </strong>
+                <strong>{totalLabel(service,en)}</strong>
                 <span>
                   <Clock3 size={16} />
                   {en ? service.estimatedTimeEn : service.estimatedTimeHi}
@@ -337,8 +335,8 @@ export function SmartFinder({
               </div>
               <p>
                 {en
-                  ? 'Government or provider fees may be extra.'
-                  : 'सरकारी या प्रदाता का शुल्क अलग हो सकता है।'}
+                  ? 'Confirm the total for your application before paying.'
+                  : 'भुगतान से पहले अपने आवेदन का कुल शुल्क तय करें।'}
               </p>
               <h4>{en ? 'Who this is for' : 'किसके लिए है'}</h4>
               <p>{en ? service.descEn : service.descHi}</p>
@@ -416,7 +414,7 @@ export function SmartFinder({
             </a>
             {catalogReady && (
               <button className="sf-cta" onClick={() => leave(() => start(service, currentTask))}>
-                {quickOrders.has(service.id) ? 'WhatsApp' : checkoutReady ? (en ? 'Apply now' : 'आवेदन करें') : en ? 'Request service' : 'संपर्क करें'}
+                {rates[service.id]?.portal ? (en?'Official portal':'आधिकारिक पोर्टल') : quickOrders.has(service.id) ? 'WhatsApp' : checkoutReady ? (en ? 'Apply now' : 'आवेदन करें') : en ? 'Request service' : 'संपर्क करें'}
                 <ArrowRight size={17} />
               </button>
             )}

@@ -1,3 +1,4 @@
+import { label as totalLabel, needsQuote, rates } from '../../api/_pricing.js';
 import { guides, guidePath } from '../data/guides';
 import { popularGroups } from '../data/popularServices';
 import { FinderButton, SmartFinder } from './SmartFinder';
@@ -452,7 +453,7 @@ const BeforeAfterTransformationStudio: React.FC<{
                     {lang === 'en' ? 'STANDARD STUDIO FEE' : 'निर्धारित शुल्क'}
                   </div>
                   <div className="font-mono-tabular text-3xl font-extrabold text-[#FFB547]">
-                    ₹{matchedService.priceInr}
+                    {totalLabel(matchedService,lang==='en')}
                   </div>
                 </div>
                 <div className="text-right">
@@ -476,8 +477,8 @@ const BeforeAfterTransformationStudio: React.FC<{
               >
                 <span>
                   {lang === 'en'
-                    ? `Order ${tabMeta.labelEn} (₹${matchedService.priceInr})`
-                    : `${tabMeta.labelHi} ऑर्डर करें (₹${matchedService.priceInr})`}
+                    ? `Order ${tabMeta.labelEn} (${totalLabel(matchedService,true)})`
+                    : `${tabMeta.labelHi} ऑर्डर करें (${totalLabel(matchedService,false)})`}
                 </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
@@ -585,7 +586,7 @@ const InteractiveBundleEstimator: React.FC<{
                         isChecked ? 'text-[#FFB547]' : 'text-[#101014]'
                       }`}
                     >
-                      ₹{srv.priceInr}
+                      {totalLabel(srv,lang==='en')}
                     </div>
                     <span
                       className={`inline-block font-mono-tabular text-[11px] uppercase px-2 py-0.5 rounded mt-1 ${
@@ -755,7 +756,13 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
   const en = lang === 'en';
   const [copied,setCopied]=React.useState(false);
 
+  const [selection, setSelection] = React.useState({ id: '', index: 0 });
   if (mode === 'service-detail' && selectedService) {
+    const rule = rates[selectedService.id];
+    const index = selection.id === selectedService.id ? selection.index : 0;
+    const option = rule?.choices?.[index];
+    const contact = serviceOrderUrl(selectedService, en, index);
+    const portal = rule?.portal;
     const quickOrder = quickOrders.has(selectedService.id);
     const customFields: ServiceCustomField[] = (() => {
       try {
@@ -837,13 +844,13 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                   isDarkCard
                 />
                 </div>
-                <div className="flex items-baseline justify-between border-b border-white/15 pb-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-white/15 pb-4">
                   <div>
                     <div className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#D8D3C8]">
-                      {lang === 'en' ? 'STANDARD FEE' : 'निर्धारित शुल्क'}
+                      {lang === 'en' ? 'TOTAL' : 'कुल शुल्क'}
                     </div>
                     <div className="font-mono-tabular text-3xl sm:text-4xl font-extrabold text-[#FFB547] mt-1">
-                      ₹{selectedService.priceInr}
+                      {option ? '₹' + option[2] : totalLabel(selectedService, en)}
                     </div>
                   </div>
                   <div className="text-right">
@@ -862,6 +869,15 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                 </div>
 
                 <div className="space-y-2.5 w-full">
+                  {option && <label className="block text-sm text-white">
+                    {en ? 'Application type' : 'आवेदन का प्रकार'}
+                    <select className="mt-2 block w-full rounded-lg border border-white/25 bg-slate-900 p-3 text-base text-white"
+                      value={index} onChange={e=>setSelection({id:selectedService.id,index:Number(e.target.value)})}>
+                      {rule.choices?.map((entry, i)=><option key={i} value={i}>{entry[en ? 0 : 1]}</option>)}
+                    </select>
+                    <span className="mt-2 block">{en ? 'For a different category or exemption, confirm your total before payment.' : 'दूसरी श्रेणी या छूट होने पर भुगतान से पहले कुल राशि पूछें।'}</span>
+                  </label>}
+                  {rule?.standard && <p className="text-sm">{en ? 'Standard application total. If your case needs a different process, confirm the total before ordering.' : 'सामान्य आवेदन की कुल राशि। अलग प्रक्रिया होने पर ऑर्डर से पहले कुल शुल्क पूछें।'}</p>}
                   {!quickOrder && <button
                     type="button"
                     onClick={() => onStartOrder(selectedService)}
@@ -875,16 +891,16 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                     <ArrowRight className="w-4 h-4" />
                   </button>}
                   <CategoryHint id={browseCategory(selectedService)} en={en}/>
-                  <ServicePolicy en={en}/>
+                  {!portal && <ServicePolicy en={en}/>}
                   <a
-                    href={serviceOrderUrl(selectedService, en)}
+                    href={contact}
                     rel="noopener noreferrer"
                     data-testid={`detail-whatsapp-order-${selectedService.id}`}
                     className="w-full min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-400/50 text-emerald-200 hover:text-white font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2"
                   >
                     <MessageCircle className="w-4 h-4 text-emerald-400" />
                     <span>
-                      {lang === 'en'
+                      {portal ? (en ? 'Official portal' : 'आधिकारिक पोर्टल') : lang === 'en'
                         ? 'Order on WhatsApp (6206800799)'
                         : 'WhatsApp पर ऑर्डर करें (6206800799)'}
                     </span>
@@ -1043,10 +1059,10 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                   </h3>
                 </div>
 
-                {quickOrder ? <>
+                {portal ? <a className="paper-btn primary" href={portal}>{en?'Open official portal':'आधिकारिक पोर्टल खोलें'}</a> : quickOrder ? <>
                   <p>{en ? 'Message the centre on WhatsApp to confirm the fee, time and next steps.' : 'शुल्क, समय और आगे की प्रक्रिया की पुष्टि के लिए केंद्र को WhatsApp पर संदेश भेजें।'}</p>
                   <p>{en ? selectedService.instructionsEn : selectedService.instructionsHi}</p>
-                  <a className="paper-btn primary" href={serviceOrderUrl(selectedService, en)}>
+                  <a className="paper-btn primary" href={contact}>
                     {en ? 'Order on WhatsApp' : 'WhatsApp पर ऑर्डर करें'}
                   </a>
                 </> : <>
@@ -1159,7 +1175,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
         {tools.map(([key, title]) => <div key={key} className="paper-tool">
           <button aria-expanded={tool === key} aria-controls={'panel-' + key} onClick={() => setTool(tool === key ? '' : key)}>{title}<ChevronDown size={19}/></button>
           <div id={'panel-' + key} hidden={tool !== key}>{tool === key && <>
-            {key === 'fees' && <InteractiveBundleEstimator lang={lang} services={activeServices} onStartOrder={onStartOrder}/>}
+            {key === 'fees' && <InteractiveBundleEstimator lang={lang} services={activeServices.filter(s=>!needsQuote(s.id))} onStartOrder={onStartOrder}/>}
             {key === 'compare' && <BeforeAfterTransformationStudio lang={lang} services={activeServices} onStartOrder={onStartOrder} onInspectService={onInspectService}/>}
             {key === 'radar' && <ExamRadarSection lang={lang} items={examRadarItems} services={activeServices} onBookSlot={onStartOrder}/>}
           </>}</div>
@@ -1301,13 +1317,13 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
               <h3><button className="preview-trigger" aria-haspopup="dialog" onClick={()=>setPreviewId(srv.id)}>
                 {shortTitle || title}
               </button></h3>
-              <div className="paper-service-meta"><strong>₹{srv.priceInr}</strong>{estimate && <span><Clock size={14} aria-hidden/>{srv.estimatedTimeEn?.toLowerCase().includes('review') ? (en?'First reply in 30–60 min during opening hours':'काम के समय जवाब 30–60 मिनट में') : estimate}</span>}</div>
+              <div className="paper-service-meta"><strong>{totalLabel(srv,lang==='en')}</strong>{estimate && <span><Clock size={14} aria-hidden/>{srv.estimatedTimeEn?.toLowerCase().includes('review') ? (en?'First reply in 30–60 min during opening hours':'काम के समय जवाब 30–60 मिनट में') : estimate}</span>}</div>
               {requiredCount > 0 && <p className="paper-required-count">
                 {en ? `${requiredCount} ${requiredCount === 1 ? 'document' : 'documents'} required` : `${requiredCount} आवश्यक दस्तावेज़`}
               </p>}
               <p className="paper-card-description">{en ? srv.descEn : srv.descHi}</p>
-              <div className="paper-service-actions"><button className="paper-btn primary" onClick={() => onStartOrder(srv)}>{quickOrders.has(srv.id) ? 'WhatsApp' : checkoutReady ? (en ? 'Apply' : 'आवेदन करें') : (en ? 'Request service' : 'सेवा के लिए संपर्क') }</button><a className="paper-details-link" href={routeUrl('service-detail',srv.id,'all',lang)} aria-label={(en?'Service details for ':'सेवा विवरण ')+title} onClick={e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();onInspectService(srv)}}}>{en ? 'Service details' : 'सेवा विवरण'}</a></div>
-            <div className="paper-service-links"><a href={serviceOrderUrl(srv, en)} data-testid={'whatsapp-order-' + srv.id} title="WhatsApp" aria-label={'WhatsApp · ' + title}><MessageCircle size={19}/></a>
+              <div className="paper-service-actions"><button className="paper-btn primary" onClick={() => rates[srv.id]?.choices ? onInspectService(srv) : onStartOrder(srv)}>{rates[srv.id]?.portal ? (en?'Official portal':'आधिकारिक पोर्टल') : rates[srv.id]?.choices ? (en?'Choose option':'विकल्प चुनें') : quickOrders.has(srv.id) ? 'WhatsApp' : checkoutReady ? (en ? 'Apply' : 'आवेदन करें') : (en ? 'Request service' : 'सेवा के लिए संपर्क') }</button><a className="paper-details-link" href={routeUrl('service-detail',srv.id,'all',lang)} aria-label={(en?'Service details for ':'सेवा विवरण ')+title} onClick={e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();onInspectService(srv)}}}>{en ? 'Service details' : 'सेवा विवरण'}</a></div>
+            <div className="paper-service-links"><a href={serviceOrderUrl(srv, en)} data-testid={'whatsapp-order-' + srv.id} title={rates[srv.id]?.portal ? 'Official portal' : 'WhatsApp'} aria-label={(rates[srv.id]?.portal ? 'Official portal · ' : 'WhatsApp · ') + title}>{rates[srv.id]?.portal ? <ArrowRight size={19}/> : <MessageCircle size={19}/>}</a>
             {draft && <button onClick={() => { setLivePreviewTemplateId(id === 'srv-marriage-biodata' ? 'marriage-biodata' : 'bank-unfreeze'); setLivePreviewOpen(true); }}>{en ? 'Preview a draft' : 'ड्राफ़्ट देखें'}</button>}</div>
             </div></article>;
         })}
@@ -1367,12 +1383,12 @@ function ServiceSheet({service,lang,library,motionOff,checkoutReady,quickOrder,c
           <Service3DVisualStage service={service} lang={lang} globalDisableAnimation={motionOff} variant="detail"/>
           <div>
             <h2 id="sheet-title">{en?service.titleEn:service.titleHi}</h2>
-            <strong>₹{service.priceInr}</strong>
+            <strong>{totalLabel(service,en)}</strong>
             <span><Clock size={15}/>{en?service.estimatedTimeEn:service.estimatedTimeHi}</span>
           </div>
         </div>
         <p>{en?service.descEn:service.descHi}</p>
-        <ServicePolicy en={en}/>
+        {!rates[service.id]?.portal && <ServicePolicy en={en}/>}
         <h3>{en?'Documents':'दस्तावेज़'}</h3>
         {docs.length ? <ul>{docs.map(item=><li key={item.docId}>
           <b>{formatCatalogDocLabel(en?item.labelEn:item.labelHi||item.labelEn)}
@@ -1387,7 +1403,7 @@ function ServiceSheet({service,lang,library,motionOff,checkoutReady,quickOrder,c
       </div>
       <div className="sheet-actions">
         <button className="paper-btn" onClick={details}>{en?'Full details':'पूरा विवरण'}</button>
-        <button className="paper-btn primary" onClick={apply}>{quickOrder ? 'WhatsApp' : checkoutReady?(en?'Apply':'आवेदन करें'):(en?'Request service':'संपर्क करें')} <ArrowRight size={16}/></button>
+        <button className="paper-btn primary" onClick={rates[service.id]?.choices ? details : apply}>{rates[service.id]?.portal ? (en?'Official portal':'आधिकारिक पोर्टल') : rates[service.id]?.choices ? (en?'Choose option':'विकल्प चुनें') : quickOrder ? 'WhatsApp' : checkoutReady?(en?'Apply':'आवेदन करें'):(en?'Request service':'संपर्क करें')} <ArrowRight size={16}/></button>
       </div>
     </div>
   </dialog>;

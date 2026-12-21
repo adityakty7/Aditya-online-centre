@@ -408,9 +408,7 @@ export const INITIAL_SERVICES: DigitalService[] = [
       'Clean, well-structured English or Hindi job resume tailored for private sector jobs, fresher placements, Gulf/abroad interviews, and technical roles. Delivered as print-ready PDF and editable Word file.',
     descHi:
       'प्राइवेट जॉब, फ्रेशर प्लेसमेंट और तकनीकी नौकरियों के लिए साफ और आकर्षक अंग्रेजी या हिंदी रिज्यूमे। प्रिंट-रेडी PDF और Word फ़ाइल में उपलब्ध।',
-    priceInr: 80,
-    minPriceInr: 60,
-    maxPriceInr: 120,
+    priceInr: 99,
     instructionsEn:
       'Enter your education, preferred language, and target role. Attach a certificate or photo only if you want us to use it for your resume.',
     instructionsHi:
@@ -495,9 +493,7 @@ export const INITIAL_SERVICES: DigitalService[] = [
       'Formatted marriage biodata in Hindi or English with clean border layout, family details, education, and horoscope/personal details ready for WhatsApp sharing and high-resolution printing.',
     descHi:
       'पारिवारिक विवरण, शिक्षा और व्यक्तिगत जानकारी के साथ हिंदी या अंग्रेजी में सुंदर विवाह बायोडाटा (PDF फॉर्मेट में)।',
-    priceInr: 70,
-    minPriceInr: 50,
-    maxPriceInr: 100,
+    priceInr: 99,
     instructionsEn:
       'Provide accurate spelling of parents and family members, height, date of birth, education, and native village/post details. You may also attach a handwritten sheet photo.',
     instructionsHi:
@@ -561,9 +557,7 @@ export const INITIAL_SERVICES: DigitalService[] = [
       'Accurate Hindi (Unicode/KrutiDev) and English typing for bank applications, block/circle office petitions, school letters, affidavits draft text, and project reports.',
     descHi:
       'बैंक आवेदन, प्रखंड/अंचल कार्यालय आवेदन, स्कूल प्रार्थना पत्र और प्रोजेक्ट रिपोर्ट के लिए सटीक हिंदी और अंग्रेजी टाइपिंग।',
-    priceInr: 50,
-    minPriceInr: 40,
-    maxPriceInr: 150,
+    priceInr: 49,
     instructionsEn:
       'Base fee covers 1 page of standard Hindi or English typing. Multi-page project reports are priced per page after review.',
     instructionsHi:
@@ -629,8 +623,6 @@ export const INITIAL_SERVICES: DigitalService[] = [
     descHi:
       'मार्कशीट/प्रमाणपत्र के फोटो को साफ PDF में बदलें, पोर्टल के अनुसार साइज (KB) कम करें और फोटो/सिग्नेचर को सही माप में सेट करें।',
     priceInr: 40,
-    minPriceInr: 30,
-    maxPriceInr: 60,
     instructionsEn:
       'Upload straight, well-lit photos of your documents or signature on white paper. Mention exact KB size and pixel dimensions if required by an exam portal.',
     instructionsHi:
@@ -697,13 +689,11 @@ export const INITIAL_SERVICES: DigitalService[] = [
       'Step-by-step online form-filling assistance for SSC, Railway, Bihar Police, BPSC, BSSC, Banking, and defense recruitment portals with document resizing and draft verification before final submission.',
     descHi:
       'SSC, रेलवे, बिहार पुलिस, BPSC, BSSC और बैंकिंग भर्ती के ऑनलाइन फॉर्म भरने में सहायता (दस्तावेज़ रीसाइज और ड्राफ्ट जांच सहित)।',
-    priceInr: 100,
-    minPriceInr: 80,
-    maxPriceInr: 150,
+    priceInr: 149,
     instructionsEn:
-      'Service fee covers form-filling & document formatting assistance only. Official government portal examination fees are separate. Never share bank PINs; we coordinate OTP verification live over call/WhatsApp.',
+      'Confirm the total for your exam and category first. Enter OTPs and PINs yourself on the official portal.',
     instructionsHi:
-      'यह शुल्क केवल फॉर्म भरने और दस्तावेज़ सेटिंग सहायता के लिए है। सरकारी परीक्षा शुल्क अलग होता है। कभी भी बैंक पिन साझा न करें।',
+      'पहले अपनी परीक्षा और श्रेणी के अनुसार कुल शुल्क तय करें। OTP और पिन खुद आधिकारिक पोर्टल पर भरें।',
     estimatedTimeEn: '3 to 6 Hours',
     estimatedTimeHi: '3 से 6 घंटे',
     requiredDocs:
@@ -820,8 +810,6 @@ export const INITIAL_SERVICES: DigitalService[] = [
     descHi:
       'बिहार पोस्ट-मैट्रिक छात्रवृत्ति (PMS), NSP, इंटर (OFSS) और स्नातक नामांकन फॉर्म भरने और दस्तावेज़ अपलोड में सहायता।',
     priceInr: 90,
-    minPriceInr: 70,
-    maxPriceInr: 120,
     instructionsEn:
       'Ensure your Income, Residence, and Caste certificates are current and valid before applying for Bihar PMS.',
     instructionsHi:
@@ -954,8 +942,6 @@ export const INITIAL_SERVICES: DigitalService[] = [
     descHi:
       'बिहार आरटीपीएस (जाति, आय, निवास आवेदन तैयारी), पैन सुधार और राशन/बिजली ऑनलाइन आवेदन भरने में सहायता। (नोट: प्रमाणपत्र जारी करना संबंधित सरकारी विभाग के अधीन है)।',
     priceInr: 60,
-    minPriceInr: 50,
-    maxPriceInr: 100,
     instructionsEn:
       'Attach both sides of Aadhaar card and signed self-declaration form. Application acknowledgment receipt PDF will be delivered to your portal.',
     instructionsHi:
@@ -1046,9 +1032,7 @@ export const INITIAL_SERVICES: DigitalService[] = [
       'Online document preparation and form-filling assistance for myAadhaar address update, PAN card name/DOB correction (CSF form), and Aadhaar-PAN linking status check with exact PDF/JPEG size formatting.',
     descHi:
       'आधार कार्ड में पता सुधार, पैन कार्ड में नाम/जन्मतिथि सुधार फॉर्म और दस्तावेज़ PDF साइज सेट करने में ऑनलाइन सहायता।',
-    priceInr: 70,
-    minPriceInr: 50,
-    maxPriceInr: 100,
+    priceInr: 49,
     instructionsEn:
       'Upload clear scans of your existing Aadhaar card, PAN card, and valid proof of address/DOB (10th Marksheet, Voter ID, or Residence Certificate). We never ask for banking PINs.',
     instructionsHi:

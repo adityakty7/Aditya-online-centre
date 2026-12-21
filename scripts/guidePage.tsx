@@ -1,3 +1,4 @@
+import { label as totalLabel } from '../api/_pricing.js';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BUSINESS_INFO as centre } from '../src/config/businessInfo';
@@ -82,8 +83,8 @@ export function renderGuide(g: Guide, lang: Language, services: DigitalService[]
       <section>
         <h2>{en ? 'Help in Kateya, Gopalganj' : 'कटेया, गोपालगंज में सहायता'}</h2>
         <p>{en ? centre.addressEn : centre.addressHi}<br/>{en ? centre.workingDaysEn : centre.workingDaysHi}</p>
-        <p>{en ? 'Our fees cover assistance. Government charges, if applicable, are separate.' : 'हमारा शुल्क सहायता के लिए है। लागू सरकारी शुल्क अलग है।'}</p>
-        {related.map(s => <p key={s.id}><a href={routeUrl('service-detail',s.id,'all',lang)}>{en?s.titleEn:s.titleHi} · ₹{s.priceInr}</a></p>)}
+        <p>{en ? 'Confirm the total for your application before paying.' : 'भुगतान से पहले अपने आवेदन का कुल शुल्क तय करें।'}</p>
+        {related.map(s => <p key={s.id}><a href={routeUrl('service-detail',s.id,'all',lang)}>{en?s.titleEn:s.titleHi} · {totalLabel(s,en)}</a></p>)}
         <a className="cta" href={routeUrl('contact','','all',lang)}>{en ? 'Contact the centre' : 'सेंटर से संपर्क करें'} →</a>
       </section>
       <section><h2>{en ? 'More guides' : 'अन्य गाइड'}</h2>

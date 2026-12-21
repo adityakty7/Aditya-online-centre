@@ -1,3 +1,4 @@
+import { rates, label, needsQuote, publicService } from './_pricing.js';
 // Aditya Online Center — WhatsApp bot core for the Vercel webhook function.
 // Customer-facing language: English. The live service catalog comes from the
 // website's Firestore 'services' collection (loaded by the webhook); the
@@ -14,7 +15,7 @@ const CATALOG = {
    "category": "resume_biodata",
    "titleEn": "Professional Job Resume / CV (ATS-Ready)",
    "titleHi": "प्रोफेशनल जॉब रिज्यूमे / सीवी (ATS-रेडी)",
-   "priceInr": 80,
+   "priceInr": 99,
    "estimatedTimeEn": "2 to 4 Hours",
    "estimatedTimeHi": "2 से 4 घंटे",
    "docs": [
@@ -43,7 +44,7 @@ const CATALOG = {
    "category": "resume_biodata",
    "titleEn": "Traditional & Modern Marriage Biodata",
    "titleHi": "पारंपरिक और आधुनिक विवाह बायोडाटा",
-   "priceInr": 70,
+   "priceInr": 99,
    "estimatedTimeEn": "2 to 3 Hours",
    "estimatedTimeHi": "2 से 3 घंटे",
    "docs": [
@@ -66,7 +67,7 @@ const CATALOG = {
    "category": "letters_formatting",
    "titleEn": "Official Application Letter & Bilingual Typing",
    "titleHi": "आधिकारिक आवेदन पत्र और हिंदी/अंग्रेजी टाइपिंग",
-   "priceInr": 50,
+   "priceInr": 49,
    "estimatedTimeEn": "1 to 3 Hours",
    "estimatedTimeHi": "1 से 3 घंटे",
    "docs": [
@@ -118,7 +119,7 @@ const CATALOG = {
    "category": "govt_job_assistance",
    "titleEn": "Recruitment & Competitive Exam Online Form Assistance",
    "titleHi": "सरकारी नौकरी और प्रतियोगी परीक्षा ऑनलाइन फॉर्म सहायता",
-   "priceInr": 100,
+   "priceInr": 149,
    "estimatedTimeEn": "3 to 6 Hours",
    "estimatedTimeHi": "3 से 6 घंटे",
    "docs": [
@@ -265,7 +266,7 @@ const CATALOG = {
    "category": "other_online_forms",
    "titleEn": "Aadhaar Demographic & PAN Correction Form Assistance",
    "titleHi": "आधार पता एवं पैन कार्ड सुधार फॉर्म सहायता",
-   "priceInr": 70,
+   "priceInr": 49,
    "estimatedTimeEn": "2 to 4 Hours",
    "estimatedTimeHi": "2 से 4 घंटे",
    "docs": [
@@ -307,6 +308,7 @@ const SHORT_NAMES = {
 };
 
 function priceLabel(s) {
+  if (rates[s.id]) return label(publicService(s), true);
   if (s.minPriceInr && s.maxPriceInr && s.minPriceInr !== s.maxPriceInr) {
     return `₹${s.minPriceInr}–₹${s.maxPriceInr}`;
   }
@@ -423,6 +425,11 @@ function statusText(ref, order) {
 }
 
 function pickService(session, service) {
+  if (needsQuote(service.id) || publicService(service).priceInr !== service.priceInr) {
+    session.stage = 'menu';
+    session.serviceId = null;
+    return { kind: 'text', text: rates[service.id]?.portal || ('Please confirm the full total for ' + service.titleEn + ' with Aditya before payment. Do not send personal documents here.') };
+  }
   session.stage = 'collecting';
   session.serviceId = service.id;
   session.docsReceived = 0;
@@ -481,6 +488,10 @@ async function handleCustomer(store, session, input, customerWa, profileName, ca
   if (session.stage === 'collecting') {
     const service = catalog.services.find(s => s.id === session.serviceId);
     if (!service) { session.stage = 'menu'; replies.push(menuListMessage(catalog)); return { replies, operatorNotices }; }
+    if (needsQuote(service.id) || publicService(service).priceInr !== service.priceInr) {
+      replies.push(pickService(session, service));
+      return {replies, operatorNotices};
+    }
     if (input.document) {
       session.docsReceived += 1;
       const need = requiredCount(service);

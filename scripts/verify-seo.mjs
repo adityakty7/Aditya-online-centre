@@ -31,7 +31,7 @@ const popularTargets = new Map();
 function verifyPopular(html, home) {
   const cards = [...html.matchAll(/<a class="stack-card" href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)];
   assert.equal(cards.length, 8, 'Popular services on ' + home);
-  const prices = [60, 80, 60, 60, 50, 80, 40, 499];
+  const prices = [49, 80, 60, 49, 49, 149, 40, 499];
   const files = new Set();
   const colors = new Set();
   for (const [i, [, href, card]] of cards.entries()) {

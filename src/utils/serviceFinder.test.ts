@@ -1,3 +1,4 @@
+import {rates, needsQuote} from '../../api/_pricing.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -92,11 +93,11 @@ test('Bihar listings preserve the existing catalogue, including live overrides',
   const groups = new Set([...catalogue.map(browseCategory), ...enquiries.map(q => q.category)]);
   assert.equal(catalogueCounts(catalogue).categories, groups.size);
   assert.deepEqual(biharServices.map(s => s.priceInr), [
-    80, 100, 80, 50, 50, 60, 100, 100, 90, 50, 70, 60, 60, 180, 60, 50, 120, 60, 60, 200, 499, 250,
+    99, 99, 99, 49, 49, 60, 99, 149, 49, 49, 149, 60, 149, 180, 60, 49, 149, 49, 0, 0, 499, 250,
   ]);
 });
 
-test('Each new listing has bilingual requirements, time, copy and a priced WhatsApp message', () => {
+test('Each new listing has bilingual requirements, time, copy and a correct contact or official route', () => {
   for (const s of biharServices) {
     const docs = getServiceDocumentRequirements(s);
     const fields = JSON.parse(s.customFieldsJson);
@@ -107,6 +108,12 @@ test('Each new listing has bilingual requirements, time, copy and a priced Whats
     for (const value of [s.titleHi, s.estimatedTimeHi, s.descHi]) assert.match(value, /[अ-ह]/);
     for (const en of [true, false]) {
       const link = new URL(serviceOrderUrl(s, en));
+      if (rates[s.id]?.portal) { assert.equal(link.href, rates[s.id].portal); continue; }
+      if (needsQuote(s.id)) {
+        assert.match(link.searchParams.get('text')!, /total|कुल/);
+        assert.doesNotMatch(link.searchParams.get('text')!, /₹/);
+        continue;
+      }
       assert.equal(link.origin + link.pathname, 'https://wa.me/916206800799');
       assert.ok(link.searchParams.get('text')?.includes(`${en ? s.titleEn : s.titleHi} (₹${s.priceInr})`));
     }

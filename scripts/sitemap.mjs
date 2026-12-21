@@ -1,3 +1,4 @@
+import { publicService } from '../api/_pricing.js';
 import { guides, guidePath } from '../src/data/guides.ts';
 // Build from the same public, active catalogue as the storefront. Never query customer records.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -86,12 +87,13 @@ const records = await fetchRecords().catch((err) => {
 const remote = records
   ? records.filter((r) => r.document).map(readPublic)
   : JSON.parse(readFileSync(snapshot));
+for (const [i, row] of remote.entries()) remote[i] = publicService(row);
 remote.sort((a, b) => a.id.localeCompare(b.id, 'en'));
 const active = withBiharServices(remote);
 if (!remote.length || new Set(active.map((s) => s.id)).size !== active.length)
   throw Error('Empty or duplicate service list');
 active.sort((a, b) => a.id.localeCompare(b.id, 'en'));
-if (records) writeFileSync(snapshot, JSON.stringify(remote, null, 2) + '\n');
+writeFileSync(snapshot, JSON.stringify(remote, null, 2) + '\n');
 const routes = active.map((s) => {
   const slug = /^srv-[a-z0-9]+(-[a-z0-9]+)*$/.test(s.id)
     ? s.id.slice(4)

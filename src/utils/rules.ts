@@ -1,3 +1,5 @@
+import { BUSINESS_INFO } from '../config/businessInfo';
+import { needsQuote, rates } from '../../api/_pricing.js';
 import qrcode from 'qrcode-generator';
 import type { ExamRadarCategory, ExamRadarItem } from '../types';
 
@@ -1553,8 +1555,17 @@ export function clampComparisonSlider(value: unknown, fallback = 62): number {
   return Math.min(95, Math.max(5, Math.round(num)));
 }
 
-export function serviceOrderUrl(service: {titleEn: string; titleHi: string; priceInr: number}, en: boolean) {
+export function serviceOrderUrl(service: {id?: string; titleEn: string; titleHi: string; priceInr: number}, en: boolean, choice?: number) {
   const name = en ? service.titleEn : service.titleHi;
+  const rule = rates[service.id || ""];
+  if (rule?.portal) return rule.portal;
+  const option = choice === undefined ? undefined : rule?.choices?.[choice];
+  if (option) return buildServiceWhatsAppUrl(name + ' · ' + option[en ? 0 : 1], undefined, option[2], en);
+  if (needsQuote(service.id)) {
+    const request = en ? 'Hello Aditya, please confirm the full total for ' + name + ' before payment.'
+      : 'नमस्ते आदित्य, भुगतान से पहले ' + name + ' का कुल शुल्क बताइए।';
+    return BUSINESS_INFO.whatsappUrl + '?text=' + encodeURIComponent(request);
+  }
   return buildServiceWhatsAppUrl(name, undefined, service.priceInr, en);
 }
 
@@ -1647,7 +1658,7 @@ export const INITIAL_EXAM_RADAR_ITEMS: ExamRadarItemConfig[] = [
       'जाति, आय और निवास (RTPS)',
       'मार्कशीट और आधार कार्ड',
     ],
-    feeInr: 100,
+    feeInr: 90,
     linkedServiceId: 'srv-scholarship-admission',
     isHot: true,
   },
@@ -1672,7 +1683,7 @@ export const INITIAL_EXAM_RADAR_ITEMS: ExamRadarItemConfig[] = [
       'हिंदी और अंग्रेजी हस्ताक्षर',
       'जाति / NCL / EWS प्रमाणपत्र',
     ],
-    feeInr: 100,
+    feeInr: 149,
     linkedServiceId: 'srv-govt-job-form',
     isHot: true,
   },
@@ -1697,7 +1708,7 @@ export const INITIAL_EXAM_RADAR_ITEMS: ExamRadarItemConfig[] = [
       'पासपोर्ट साइज फोटो',
       'आधार और बैंक पासबुक',
     ],
-    feeInr: 100,
+    feeInr: 90,
     linkedServiceId: 'srv-scholarship-admission',
   },
   {
@@ -2175,11 +2186,11 @@ export const LIVE_DRAFT_TEMPLATES: LiveDraftTemplateMeta[] = [
   {
     id: 'bank-unfreeze',
     linkedServiceId: 'srv-application-typing',
-    priceInr: 50,
+    priceInr: 49,
     titleEn: 'Bank Manager Account Unfreeze / KYC Application',
     titleHi: 'शाखा प्रबंधक — बैंक खाता चालू (KYC/Unfreeze) करने हेतु आवेदन',
-    badgeEn: 'OFFICIAL LETTER · ₹50',
-    badgeHi: 'बैंक आवेदन पत्र · ₹50',
+    badgeEn: 'OFFICIAL LETTER · ₹49',
+    badgeHi: 'बैंक आवेदन पत्र · ₹49',
     defaultFields: {
       applicantName: 'Ramesh Kumar',
       guardianOrTo: 'State Bank of India, Kateya Branch (Gopalganj)',
@@ -2191,11 +2202,11 @@ export const LIVE_DRAFT_TEMPLATES: LiveDraftTemplateMeta[] = [
   {
     id: 'co-rtps-land',
     linkedServiceId: 'srv-application-typing',
-    priceInr: 50,
+    priceInr: 49,
     titleEn: 'Circle Officer (CO) Land / RTPS Certificate Request',
     titleHi: 'अंचलाधिकारी (CO) कटेया — भूमि / RTPS प्रमाणपत्र निवेदन पत्र',
-    badgeEn: 'REVENUE / BLOCK · ₹50',
-    badgeHi: 'अंचल कार्यालय पत्र · ₹50',
+    badgeEn: 'REVENUE / BLOCK · ₹49',
+    badgeHi: 'अंचल कार्यालय पत्र · ₹49',
     defaultFields: {
       applicantName: 'Suresh Prasad',
       guardianOrTo: 'The Circle Officer (अंचलाधिकारी), Kateya Block, Gopalganj',
@@ -2207,11 +2218,11 @@ export const LIVE_DRAFT_TEMPLATES: LiveDraftTemplateMeta[] = [
   {
     id: 'principal-clc-tc',
     linkedServiceId: 'srv-application-typing',
-    priceInr: 50,
+    priceInr: 49,
     titleEn: 'School / College Principal Leave, TC or Bonafide Request',
     titleHi: 'प्रधानाचार्य — बोनाफाइड / TC / अवकाश हेतु प्रार्थना पत्र',
-    badgeEn: 'ACADEMIC LETTER · ₹50',
-    badgeHi: 'स्कूल/कॉलेज आवेदन · ₹50',
+    badgeEn: 'ACADEMIC LETTER · ₹49',
+    badgeHi: 'स्कूल/कॉलेज आवेदन · ₹49',
     defaultFields: {
       applicantName: 'Ankit Kumar Verma',
       guardianOrTo: 'The Principal, G.A. High School / Degree College, Kateya',
@@ -2223,11 +2234,11 @@ export const LIVE_DRAFT_TEMPLATES: LiveDraftTemplateMeta[] = [
   {
     id: 'marriage-biodata',
     linkedServiceId: 'srv-marriage-biodata',
-    priceInr: 70,
+    priceInr: 99,
     titleEn: 'Traditional & Modern Marriage Biodata (A4 Frame)',
     titleHi: 'पारंपरिक एवं आधुनिक विवाह बायोडाटा (प्रिंट-रेडी A4)',
-    badgeEn: 'MARRIAGE BIODATA · ₹70',
-    badgeHi: 'विवाह बायोडाटा · ₹70',
+    badgeEn: 'MARRIAGE BIODATA · ₹99',
+    badgeHi: 'विवाह बायोडाटा · ₹99',
     defaultFields: {
       applicantName: 'Vikash Kumar Sharma (DOB: 14-08-1999 · Height: 5 ft 9 in)',
       guardianOrTo: 'Father: Shri Rajendra Sharma · Mother: Smt. Meena Devi',

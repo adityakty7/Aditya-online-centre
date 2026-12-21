@@ -1,3 +1,4 @@
+import { label as totalLabel } from '../../api/_pricing.js';
 import React from 'react';
 import { DigitalService, Language } from '../types';
 import {
@@ -18,7 +19,6 @@ import {
   Sparkles,
   FileCheck2,
   ExternalLink,
-  IndianRupee,
 } from 'lucide-react';
 
 interface ExamRadarSectionProps {
@@ -208,11 +208,10 @@ export const ExamRadarSection: React.FC<ExamRadarSectionProps> = ({
 
                     <div>
                       <div className="text-[10px] uppercase text-[#A09D96]">
-                        {lang === 'en' ? 'CENTER FEE' : 'सहायता शुल्क'}
+                        {lang === 'en' ? 'TOTAL' : 'कुल शुल्क'}
                       </div>
                       <div className="text-emerald-400 font-extrabold mt-0.5 flex items-center">
-                        <IndianRupee className="w-3 h-3" />
-                        <span>{service?.priceInr ?? item.feeInr}</span>
+                        <span>{service ? totalLabel(service, lang === 'en') : lang==='en' ? 'Get total' : 'कुल पूछें'}</span>
                       </div>
                     </div>
                   </div>
@@ -271,7 +270,7 @@ export const ExamRadarSection: React.FC<ExamRadarSectionProps> = ({
                       }}
                       className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#BB3A20] px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#A3311A] sm:text-sm"
                     >
-                      {lang === 'en' ? `Request form assistance (₹${service.priceInr})` : `फॉर्म सहायता लें (₹${service.priceInr})`}
+                      {lang === 'en' ? `Request form assistance` : `फॉर्म सहायता लें`}
                       <ArrowRight className="size-4" />
                     </button>
                   )}

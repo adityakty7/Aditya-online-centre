@@ -32,7 +32,7 @@ const guide:Record<string,[string,string]>={
   letters_formatting:['Example — To the Principal, please issue my enrolment certificate for the current session. Confirm pages and edits before paying.','नमूना — प्रधानाचार्य महोदय, कृपया वर्तमान सत्र का नामांकन प्रमाणपत्र जारी करें। भुगतान से पहले पृष्ठ और संशोधन तय करें।'],
   resume_biodata:['Choose English or Hindi, share your preferred layout and confirm revisions before payment.','हिंदी या अंग्रेज़ी, पसंद का डिज़ाइन और संशोधन भुगतान से पहले तय करें।'],
   govt_job_assistance:['Have the exam name, notification link and closing date ready. Check eligibility on the official notice.','परीक्षा का नाम, विज्ञापन का लिंक और अंतिम तारीख तैयार रखें। पात्रता आधिकारिक विज्ञापन में देखें।'],
-  pan:['The listed amount covers preparation. Authorised provider charges are separate.','यह शुल्क फॉर्म तैयार करने का है। अधिकृत प्रदाता का शुल्क अलग है।'],
+  pan:['Choose the card format and confirm the total before payment.','कार्ड का प्रकार चुनकर भुगतान से पहले कुल शुल्क तय करें।'],
 };
 export function CategoryHint({id,en}:{id:string;en:boolean}){
   return guide[id]?<p className="category-hint">{guide[id][en?0:1]}</p>:null;

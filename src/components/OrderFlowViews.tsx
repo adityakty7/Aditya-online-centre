@@ -950,7 +950,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
 
             <div className="order-price shrink-0 bg-[#14141C] border border-[#272732] px-5 py-3.5 sm:text-right">
               <div className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#A09D96]">
-                {lang === 'en' ? 'SERVICE FEE' : 'सेवा शुल्क'}
+                {lang === 'en' ? 'TOTAL' : 'कुल शुल्क'}
               </div>
               <div className="font-mono-tabular text-2xl sm:text-3xl font-extrabold text-[#FFB547]">
                 ₹{service.priceInr}
@@ -1829,7 +1829,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
             <div data-testid="upi-payment-summary-card" className="rounded-2xl border border-[#272732] bg-[#101014] p-5 text-white sm:p-7">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
                 <h3 className="font-display text-xl font-extrabold">
-                  {lang === 'en' ? 'Centre fee' : 'केंद्र शुल्क'}
+                  {lang === 'en' ? 'Total' : 'कुल शुल्क'}
                 </h3>
                 <span className="font-mono-tabular text-2xl font-extrabold">₹{service.priceInr-(offer?.off||0)}</span>
               </div>

@@ -1,3 +1,4 @@
+import { publicService, needsQuote, rates } from '../api/_pricing.js';
 import { biharServices, withBiharServices } from './data/biharServices';
 import {business,referralCode,type Offer} from './utils/business';
 import { allowReuse, needsVerification } from './utils/orderOptions';
@@ -262,12 +263,17 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
   const useSnapshot = !!seed?.length && catalogState !== 'ready' && currentView === entry.view &&
     (currentView === 'services' || (currentView === 'service-detail' && serviceId === entry.serviceId));
   // Public additions stay out of admin data and checkout until an active record exists.
-  const catalogue = React.useMemo(() => withBiharServices(services), [services]);
+  const catalogue = React.useMemo(() => withBiharServices(services).map(publicService), [services]);
   const quickOrders = React.useMemo(() => {
     const live = new Set(catalogState === 'ready' ? services.map(s => s.id) : []);
-    return new Set(biharServices.filter(s => !live.has(s.id)).map(s => s.id));
+    const quick = new Set(biharServices.filter(s => !live.has(s.id)).map(s => s.id));
+    for (const id of Object.keys(rates)) if (needsQuote(id)) quick.add(id);
+    for (const s of services) {
+      if (publicService(s).priceInr !== s.priceInr) quick.add(s.id);
+    }
+    return quick;
   }, [services, catalogState]);
-  const displayedServices = useSnapshot ? seed : currentView === 'order-form' ? services : catalogue;
+  const displayedServices = useSnapshot ? seed : catalogue;
   const localDetail = currentView === 'service-detail' && quickOrders.has(serviceId);
   const selectedService=displayedServices.find(item=>item.isActive&&item.id===serviceId)??null;
   const historyKey=React.useRef('');
@@ -926,7 +932,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
       });
 
       const catalogService = (await getDocFromServer(doc(db, 'services', payload.service.id))).data();
-      if (!catalogService?.isActive || catalogService.priceInr !== payload.service.priceInr) {
+      if (needsQuote(payload.service.id) || !catalogService?.isActive || catalogService.priceInr !== payload.service.priceInr) {
         throw new Error('Service or price changed before submission');
       }
 
@@ -1785,7 +1791,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
               window.scrollTo({ top: 0, behavior: 'instant' });
             }}
             onStartOrder={(srv, task='') => {
-              if (quickOrders.has(srv.id)) {
+              if (quickOrders.has(srv.id) || needsQuote(srv.id)) {
                 window.location.assign(serviceOrderUrl(srv, lang === 'en'));
                 return;
               }
@@ -1814,20 +1820,20 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
           />
         )}
 
-        {currentView === 'order-form' && !checkoutReady && (
+        {currentView === 'order-form' && (!checkoutReady || quickOrders.has(serviceId)) && (
           <section className="paper-wrap paper-catalog">
             <h1>{lang === 'en' ? 'Order assistance' : 'ऑर्डर सहायता'}</h1>
             <p className="mt-4">{lang === 'en'
               ? 'Contact the centre to confirm the service, fee and delivery time.'
               : 'सेवा, शुल्क और डिलीवरी का समय तय करने के लिए केंद्र से संपर्क करें।'}</p>
             <div className="paper-actions">
-              <a className="paper-btn primary" href={selectedService ? serviceOrderUrl(selectedService, lang === 'en') : buildServiceWhatsAppUrl('Service enquiry')}>WhatsApp</a>
+              <a className="paper-btn primary" href={selectedService ? serviceOrderUrl(selectedService, lang === 'en') : buildServiceWhatsAppUrl('Service enquiry')}>{rates[serviceId]?.portal ? (lang==='en'?'Official portal':'आधिकारिक पोर्टल') : 'WhatsApp'}</a>
               <button className="paper-btn" onClick={() => navigate('services')}>{lang === 'en' ? 'Browse services' : 'सेवाएँ देखें'}</button>
             </div>
           </section>
         )}
 
-        {checkoutReady && (currentView === 'order-form' ||
+        {checkoutReady && ((currentView === 'order-form' && !quickOrders.has(serviceId)) ||
           (currentView === 'order-confirmation' && confirmedOrder)) && (
           <OrderFlowViews key={selectedService?.id} orders={orders}
             mode={currentView}
