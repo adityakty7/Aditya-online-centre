@@ -38,6 +38,8 @@ assert.equal(limited.code, 429);
 assert.equal(limited.headers['Retry-After'], '60');
 
 process.env.WHATSAPP_BOT_ENABLED = 'true';
+process.env.WHATSAPP_PHONE_NUMBER_ID = 'demo';
+process.env.WHATSAPP_TOKEN = 'demo';
 process.env.WHATSAPP_APP_SECRET = 'local-test-only';
 for (const [size, status] of [[2, 401], [3 * 1024 * 1024 + 1, 413]]) {
   const res = response();

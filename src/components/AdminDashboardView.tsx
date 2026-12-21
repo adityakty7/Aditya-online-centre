@@ -919,6 +919,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   // 2. ORDERS, CUSTOMERS, PAYMENTS & SETTINGS STATE
   // ============================================================================
   const [statusFilter, setStatusFilter] = React.useState<string>('ALL');
+  const [waOnly, setWaOnly] = React.useState(false);
+  const isWA = (o:{customerId:string}) => /^whatsapp-\d{7,15}$/.test(o.customerId);
   const [orderSearchQuery, setOrderSearchQuery] = React.useState('');
   const [selectedOrderId, setSelectedOrderId] = React.useState('');
   const [queue,filterQueue]=React.useState<Queue>('')
@@ -947,7 +949,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const scroll=()=>window.scrollTo({top:0,behavior:'instant'})
   function go(s:AdminSection,tab=0){
     setStatusMessage(null);showMenu(false);bill(tab);setActiveSection(s);setSelectedOrderId('');scroll()
-    if(s==='orders'){filterQueue('');account('');setOrderSearchQuery('');setStatusFilter('ALL');changePage(0)}
+    if(s==='orders'){setWaOnly(false);filterQueue('');account('');setOrderSearchQuery('');setStatusFilter('ALL');changePage(0)}
     if(s==='payments'){setPaymentStatusFilter(tab?'Pending Verification':'ALL');findPayment('');more(25)}
     if(s==='messages'){setMessageFilter(tab?'New':'ALL');setMessageSearch('')}
   }
@@ -957,12 +959,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   function inspect(id:string){setSelectedOrderId(id);scroll()}
   React.useEffect(()=>{if(!menu)return; const escape=(e:KeyboardEvent)=>{if(e.key==='Escape')showMenu(false)}
   window.addEventListener('keydown',escape);return ()=>window.removeEventListener('keydown',escape)},[menu])
-  React.useEffect(()=>{changePage(0)},[statusFilter,orderSearchQuery,queue,accountId])
+  React.useEffect(()=>{changePage(0)},[statusFilter,orderSearchQuery,queue,accountId,waOnly])
   const filteredOrders = orders.filter(o=>{
+    if(waOnly&&!isWA(o))return false
     if(accountId&&o.customerId!==accountId)return false
     if(!matchesQueue(queue,o,desk)||statusFilter!=='ALL'&&o.status!==statusFilter)return false
     const q=orderSearchQuery.trim().toLowerCase()
-    return !q||[o.orderNumber,o.customerName,o.customerPhone,o.serviceTitleEn,o.serviceTitleHi,o.paymentUtr].some(v=>v?.toLowerCase().includes(q))
+    return !q||[isWA(o)?o.customerId:"",o.orderNumber,o.customerName,o.customerPhone,o.serviceTitleEn,o.serviceTitleHi,o.paymentUtr].some(v=>v?.toLowerCase().includes(q))
   })
   const current=Math.min(page,Math.max(0,Math.ceil(filteredOrders.length/25)-1))
   const visibleOrders=filteredOrders.slice(current*25,current*25+25)
@@ -2563,6 +2566,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </div>
                 </div>
 
+                <button type="button" aria-pressed={waOnly} onClick={()=>{setSelectedOrderId('');setWaOnly(v=>!v)}} className={'rounded-full px-3 py-2 text-xs font-bold mb-2 '+(waOnly?'bg-emerald-800 text-white':'bg-emerald-50 text-emerald-900')}>
+                  {waOnly ? (en?'Show all channels':'सभी माध्यम देखें') : 'WhatsApp · '+orders.filter(isWA).length}
+                </button>
                 <div className="desk-filter">
                   <label>{en?'Stage':'स्थिति'}
                   <select value={statusFilter} onChange={e=>{setSelectedOrderId('');setStatusFilter(e.target.value)}}>
@@ -2610,7 +2616,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                   onClick={() => inspect(ord.id)}
                                   className="text-left hover:underline focus:outline-none"
                                 >
-                                  {ord.orderNumber}
+                                  {isWA(ord)&&<span className="text-emerald-800">WhatsApp · </span>}{ord.orderNumber}
                                 </button>
                               </td>
                               <td className="py-3.5 px-3.5">
@@ -2649,6 +2655,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           <div className="text-xs font-mono-tabular font-bold text-[#C83E1B]">
                             {selectedOrder.orderNumber}
                           </div>
+                          {isWA(selectedOrder)&&<div className="my-2 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-950">
+                            <a className="font-bold underline" href={'https://wa.me/'+selectedOrder.customerId.slice(9)} target="_blank" rel="noopener noreferrer">{en?'Open WhatsApp chat':'WhatsApp चैट खोलें'} ↗</a>
+                            <p>{en?'Check original attachments in WhatsApp before processing. The bot records the count only.':'काम शुरू करने से पहले WhatsApp में दस्तावेज़ जाँचें। बॉट सिर्फ गिनती दर्ज करता है।'}</p>
+                          </div>}
                           <h3 className="text-base font-bold text-[#101014] mt-0.5">
                             {selectedOrder.customerName} (
                             {selectedOrder.customerPhone})

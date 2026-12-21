@@ -1,5 +1,6 @@
+import { randomInt } from 'node:crypto';
 import { rates, label, needsQuote, publicService } from './_pricing.js';
-// Aditya Online Center — WhatsApp bot core for the Vercel webhook function.
+// Aditya Online Centre — WhatsApp bot core for the Vercel webhook function.
 // Customer-facing language: English. The live service catalog comes from the
 // website's Firestore 'services' collection (loaded by the webhook); the
 // CATALOG below is only an offline fallback. The menu is a WhatsApp interactive list
@@ -331,54 +332,46 @@ function categoryLabel(catalog, key) {
 
 // WhatsApp list messages allow at most 10 rows total. With more than 10
 // active services the menu becomes two steps: category first, then service.
-function menuListMessage(catalog = CATALOG) {
+function pageRows(items, page, prefix, back = false) {
+  const size = back ? 8 : 9;
+  const pages = Math.ceil(items.length / size);
+  const current = Number.isSafeInteger(page) && page >= 0 && page < pages ? page : 0;
+  const rows = items.slice(current * size, (current + 1) * size);
+  if (pages > 1) rows.push({ id: prefix + ((current + 1) % pages), title: current + 1 === pages ? 'First page' : 'Next page', description: (current+1)+' / '+pages });
+  if (back) rows.push({ id:'menu:categories', title:'All categories' });
+  return rows;
+}
+
+function menuListMessage(catalog = CATALOG, page = 0) {
   const services = catalog.services || [];
-  if (services.length > 10) {
-    const counts = new Map();
-    for (const s of services) counts.set(s.category || 'other', (counts.get(s.category || 'other') || 0) + 1);
-    const rows = [...counts.entries()].slice(0, 10).map(([key, n]) => ({
-      id: `cat:${key}`,
-      title: categoryLabel(catalog, key).slice(0, 24),
-      description: `${n} service${n === 1 ? '' : 's'}`,
-    }));
-    return {
-      kind: 'list',
-      body: '🙏 Welcome to *Aditya Online Center*!\n\nPlease select a category first.\n\nTo check your order, type *STATUS*.',
-      buttonText: 'Select Category',
-      sectionTitle: 'Service Categories',
-      rows,
-    };
-  }
+  if (!services.length) return {kind:'text', text:'Services unavailable. Please try again later.'};
+  const grouped = services.length > 10;
+  const counts = new Map();
+  for (const s of services) counts.set(s.category || 'other', (counts.get(s.category || 'other') || 0) + 1);
+  const categories = [...counts].map(([key,n]) => ({
+    id:'cat:'+key, title:categoryLabel(catalog,key).slice(0,24), description:n+' service(s)'
+  }));
   return {
-    kind: 'list',
-    body: '🙏 Welcome to *Aditya Online Center*!\n\nPlease select the service you need.\n\nTo check your order, type *STATUS*.',
-    buttonText: 'Select Service',
-    sectionTitle: 'Our Services',
-    rows: services.map(serviceRow),
+    kind:'list', body:'🙏 Aditya Online Centre · सेवा चुनें / Choose a service. Type STATUS for your order.',
+    buttonText: grouped ? 'Select Category' : 'Select Service',
+    sectionTitle: grouped ? 'Service Categories' : 'Our Services',
+    rows: grouped ? pageRows(categories,page,'categories:') : services.map(serviceRow)
   };
 }
 
-function categoryServicesMessage(catalog, key) {
-  const services = (catalog.services || []).filter(s => (s.category || 'other') === key);
-  const shown = services.slice(0, 9);
-  const rows = shown.map(serviceRow);
-  rows.push({ id: 'menu:categories', title: '⬅ All Categories', description: 'Back to category list' });
-  let body = `*${categoryLabel(catalog, key)}*\n\nPlease select the service you need.`;
-  if (services.length > shown.length) {
-    body += `\n\nShowing ${shown.length} of ${services.length} services here. For the full list, visit aditya-online-centre.vercel.app or type the service name.`;
-  }
+function categoryServicesMessage(catalog, key, page = 0) {
+  const services = catalog.services.filter(s => (s.category || 'other') === key);
+  if (!services.length) return menuListMessage(catalog);
   return {
-    kind: 'list',
-    body,
-    buttonText: 'Select Service',
-    sectionTitle: categoryLabel(catalog, key).slice(0, 24),
-    rows,
+    kind:'list', body:categoryLabel(catalog,key)+' · सेवा चुनें / Choose a service',
+    buttonText:'Select Service', sectionTitle:categoryLabel(catalog,key).slice(0,24),
+    rows:pageRows(services.map(serviceRow),page,'services:'+key+':',true)
   };
 }
 
 function menuTextFallback(catalog = CATALOG) {
   const lines = catalog.services.map((s, i) => `${i + 1}. ${s.titleEn} — ${priceLabel(s)}`);
-  return `🙏 Welcome to *Aditya Online Center*!\n\nWhich service do you need? Send the number:\n\n${lines.join('\n')}\n\nTo check your order, type *STATUS*.`;
+  return `🙏 Welcome to *Aditya Online Centre*!\n\nWhich service do you need? Send the number:\n\n${lines.join('\n')}\n\nTo check your order, type *STATUS*.`;
 }
 
 function checklistMessage(service) {
@@ -406,7 +399,7 @@ function newRef(now = new Date()) {
   const y = now.getUTCFullYear();
   const m = String(now.getUTCMonth() + 1).padStart(2, '0');
   const d = String(now.getUTCDate()).padStart(2, '0');
-  const suffix = Math.random().toString(36).substring(2, 6).toUpperCase().replace(/[^A-Z0-9]/g, '7');
+  const suffix = randomInt(36 ** 4).toString(36).padStart(4,'0').toUpperCase();
   return `AOC-${y}${m}${d}-${suffix}`;
 }
 
@@ -432,6 +425,8 @@ function pickService(session, service) {
   }
   session.stage = 'collecting';
   session.serviceId = service.id;
+  session.quotedPrice = service.priceInr;
+  session.mediaIds = [];
   session.docsReceived = 0;
   session.ref = null;
   return checklistMessage(service);
@@ -449,7 +444,7 @@ async function handleCustomer(store, session, input, customerWa, profileName, ca
 
   if (session.stage === 'register_start') {
     session.stage = 'register_name';
-    replies.push({ kind: 'text', text: '🙏 Welcome to *Aditya Online Center*!\n\nYou are messaging us for the first time, so let us note your details first.\n\nPlease tell me your *full name*.' });
+    replies.push({ kind: 'text', text: '🙏 Welcome to *Aditya Online Centre*!\n\nYou are messaging us for the first time, so let us note your details first.\n\nPlease tell me your *full name*.' });
     return { replies, operatorNotices };
   }
   if (session.stage === 'register_name' || session.stage === 'register_address' || session.stage === 'register_mobile') {
@@ -461,7 +456,7 @@ async function handleCustomer(store, session, input, customerWa, profileName, ca
     const ref = (m ? m[0] : session.ref || '').toUpperCase();
     if (ref) {
       const o = await store.getOrder(ref);
-      if (o) { replies.push({ kind: 'text', text: statusText(ref, o) }); return { replies, operatorNotices }; }
+      if (o && o.customerWa === customerWa && o.customerId === 'whatsapp-' + customerWa) { replies.push({ kind: 'text', text: statusText(ref, o) }); return { replies, operatorNotices }; }
     }
     if (session.stage === 'collecting') {
       replies.push({ kind: 'text', text: 'Your order is not confirmed yet — please send your documents and tap Done first.' });
@@ -472,7 +467,16 @@ async function handleCustomer(store, session, input, customerWa, profileName, ca
     return { replies, operatorNotices };
   }
 
+  if (/^(menu|cancel|मेनू|रद्द)$/i.test(text)) {
+    session.stage = 'menu';
+    session.serviceId = null;
+    session.docsReceived = 0;
+    return {replies:[menuListMessage(catalog)], operatorNotices};
+  }
   if (input.selectId) {
+    const page = /^services:(.+):(\d+)$/.exec(input.selectId);
+    if (page) return { replies:[categoryServicesMessage(catalog,page[1],Number(page[2]))], operatorNotices };
+    if (input.selectId.startsWith('categories:')) return { replies:[menuListMessage(catalog,Number(input.selectId.slice(11)))], operatorNotices };
     if (input.selectId === 'menu:categories') {
       replies.push(menuListMessage(catalog));
       return { replies, operatorNotices };
@@ -492,8 +496,18 @@ async function handleCustomer(store, session, input, customerWa, profileName, ca
       replies.push(pickService(session, service));
       return {replies, operatorNotices};
     }
-    if (input.document) {
-      session.docsReceived += 1;
+    if (session.quotedPrice !== service.priceInr) {
+      replies.push({kind:'text',text:'Please review the current price and resend the required documents.'},pickService(session,service));
+      return {replies,operatorNotices};
+    }
+    if (input.invalidMedia || input.document) {
+      const ids = session.mediaIds || [];
+      if (input.invalidMedia || !input.mediaId || ids.includes(input.mediaId) || ids.length >= 20) {
+        replies.push({kind:'text',text:'Send a separate photo or PDF for each document, up to 20. Duplicate files are not counted.'});
+        return {replies,operatorNotices};
+      }
+      session.mediaIds = [...ids,input.mediaId];
+      session.docsReceived = session.mediaIds.length;
       const need = requiredCount(service);
       if (session.docsReceived < need) {
         replies.push({ kind: 'text', text: `✅ Document received (${session.docsReceived}/${need}). Please keep sending the rest — tap Done when finished.` });
@@ -504,8 +518,8 @@ async function handleCustomer(store, session, input, customerWa, profileName, ca
     }
     if (input.buttonId === 'done' || /^done$/i.test(text)) {
       const need = requiredCount(service);
-      if (session.docsReceived === 0 && need > 0) {
-        replies.push({ kind: 'text', text: 'No document received yet. Please send the document photos/PDFs here first, then tap Done.' });
+      if (session.docsReceived < need) {
+        replies.push({kind:'text',text:'Documents received: '+session.docsReceived+'/'+need+'. Please send the remaining documents before Done.'});
         return { replies, operatorNotices };
       }
       const ref = newRef();
@@ -518,7 +532,7 @@ async function handleCustomer(store, session, input, customerWa, profileName, ca
         customerLocation: session.profile ? session.profile.address : null,
         docsReceived: session.docsReceived, docsRequired: need,
       });
-      replies.push({ kind: 'text', text: `🎉 *Application confirmed!*\n\nRef #${ref}\nService: ${service.titleEn}\n💰 Price: ₹${service.priceInr}\nStatus: Submitted ✅\n\nWe will message you here when the status changes. Thank you! 🙏` });
+      replies.push({ kind: 'text', text: `🎉 *Application confirmed!*\n\nRef #${ref}\nService: ${service.titleEn}\n💰 Price: ₹${service.priceInr}\nStatus: Submitted ✅\n\nType STATUS here to track your order. Documents are subject to review. Thank you! 🙏` });
       operatorNotices.push(`🔔 *New WhatsApp order*\nRef: ${ref}\nService: ${service.titleEn} (₹${service.priceInr})\nCustomer: ${session.name || ''} (${customerWa})\nDocuments: ${session.docsReceived}/${need}${session.docsReceived >= need ? '' : ' ⚠️ incomplete'}`);
       return { replies, operatorNotices };
     }
@@ -554,7 +568,7 @@ async function handleRegistration(store, session, input, customerWa, replies, op
     return { replies, operatorNotices };
   }
   if (session.stage === 'register_name') {
-    if (text.length < 2) {
+    if (text.length < 2 || text.length > 100) {
       replies.push({ kind: 'text', text: 'Please tell me your *full name*.' });
       return { replies, operatorNotices };
     }
@@ -564,7 +578,7 @@ async function handleRegistration(store, session, input, customerWa, replies, op
     return { replies, operatorNotices };
   }
   if (session.stage === 'register_address') {
-    if (text.length < 3) {
+    if (text.length < 3 || text.length > 120) {
       replies.push({ kind: 'text', text: 'Please send your *village / address*.' });
       return { replies, operatorNotices };
     }
@@ -575,7 +589,7 @@ async function handleRegistration(store, session, input, customerWa, replies, op
   }
   // register_mobile
   const digits = text.replace(/\D/g, '');
-  if (digits.length < 10) {
+  if (!/^(?:91)?[6-9]\d{9}$/.test(digits)) {
     replies.push({ kind: 'text', text: 'That does not look right. Please send a valid *10-digit mobile number*.' });
     return { replies, operatorNotices };
   }
@@ -599,9 +613,13 @@ async function handleOperator(store, text) {
   if (!m) return { matched: false, ack: null, notify: null };
   const ref = m[1].toUpperCase();
   const o = await store.getOrder(ref);
-  if (!o) return { matched: true, ack: `Ref ${ref} not found.`, notify: null };
+  if (!o?.customerWa || o.customerId !== 'whatsapp-'+o.customerWa) return { matched: true, ack: `Ref ${ref} not found.`, notify: null };
   const cmd = m[2].toUpperCase();
   const newStatus = cmd === 'PROCESS' ? 'In Progress' : cmd === 'READY' ? 'Completed' : 'Delivered';
+  if (['Cancelled','Delivered'].includes(o.status) || (o.status === 'Completed' && cmd !== 'DONE') ||
+      (o.priceInr !== 0 && o.paymentStatus !== 'Verified') || (cmd === 'DONE' && o.status !== 'Completed')) {
+    return {matched:true,ack:'Review payment and status in the admin panel first.',notify:null};
+  }
   await store.setOrderStatus(ref, newStatus);
   const msg = cmd === 'PROCESS'
     ? `⏳ *Ref #${ref}* — your work is now in process.`

@@ -9,31 +9,22 @@
 //   FIREBASE_SERVICE_ACCOUNT  service-account JSON (single line) for Admin SDK
 // Required for bot activation:
 //   WHATSAPP_APP_SECRET       required for X-Hub-Signature-256 verification
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { CATALOG, OPERATOR_WA, handleCustomer, handleOperator } from './_botcore.js';
+import {
+  service as adminService,
+  database as DATABASE_ID,
+} from './_firebase.js';
+import { OPERATOR_WA, handleCustomer, handleOperator } from './_botcore.js';
 
 export const config = { api: { bodyParser: false } };
 
-const DATABASE_ID = 'ai-studio-adityaonlinecent-66ac6c85-22d9-4621-97c1-ac4ad93118d4';
 const GRAPH = 'https://graph.facebook.com/v22.0';
-
-let dbInstance = null;
 function db() {
-  if (!dbInstance) {
-    if (!getApps().length) {
-      // Prefer the base64 form: it survives dashboard copy/paste intact, while
-      // raw JSON can lose its \n escapes and fail to parse.
-      const raw = process.env.FIREBASE_SERVICE_ACCOUNT_B64
-        ? Buffer.from(process.env.FIREBASE_SERVICE_ACCOUNT_B64, 'base64').toString('utf8')
-        : process.env.FIREBASE_SERVICE_ACCOUNT || '{}';
-      const sa = JSON.parse(raw);
-      initializeApp({ credential: cert(sa) });
-    }
-    dbInstance = getFirestore(getApps()[0], DATABASE_ID);
-  }
-  return dbInstance;
+  const app = adminService({ initializeApp, cert, getApps });
+  if (!app) throw Error('Missing server credentials');
+  return getFirestore(app, DATABASE_ID);
 }
 
 // Sends one bot message. Accepts a plain string (text) or a descriptor from
@@ -42,12 +33,16 @@ async function sendWhatsApp(to, message) {
   let payload;
   if (typeof message === 'string' || message.kind === 'text') {
     payload = {
-      messaging_product: 'whatsapp', to, type: 'text',
+      messaging_product: 'whatsapp',
+      to,
+      type: 'text',
       text: { body: typeof message === 'string' ? message : message.text },
     };
   } else if (message.kind === 'list') {
     payload = {
-      messaging_product: 'whatsapp', to, type: 'interactive',
+      messaging_product: 'whatsapp',
+      to,
+      type: 'interactive',
       interactive: {
         type: 'list',
         body: { text: message.body },
@@ -59,26 +54,34 @@ async function sendWhatsApp(to, message) {
     };
   } else if (message.kind === 'buttons') {
     payload = {
-      messaging_product: 'whatsapp', to, type: 'interactive',
+      messaging_product: 'whatsapp',
+      to,
+      type: 'interactive',
       interactive: {
         type: 'button',
         body: { text: message.text },
         action: {
-          buttons: message.buttons.map(b => ({ type: 'reply', reply: { id: b.id, title: b.title } })),
+          buttons: message.buttons.map((b) => ({
+            type: 'reply',
+            reply: { id: b.id, title: b.title },
+          })),
         },
       },
     };
   } else {
     return;
   }
-  const res = await fetch(`${GRAPH}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`,
-      'Content-Type': 'application/json',
+  const res = await fetch(
+    `${GRAPH}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
     },
-    body: JSON.stringify(payload),
-  });
+  );
   if (!res.ok) {
     console.error('WhatsApp send failed', res.status);
   }
@@ -89,23 +92,29 @@ async function sendWhatsApp(to, message) {
 // Cached for 5 minutes per warm instance; falls back to the built-in catalog.
 let catalogCache = { at: 0, catalog: null };
 
-function mapServiceDoc(id, d) {
+export function mapServiceDoc(id, d) {
   let docs = [];
   try {
     const parsed = JSON.parse(d.documentRequirementsJson || '[]');
     if (Array.isArray(parsed)) {
       docs = parsed
-        .filter(x => x && (x.labelEn || x.labelHi))
+        .filter((x) => x && (x.labelEn || x.labelHi))
         .sort((a, b) => (a.order || 0) - (b.order || 0))
-        .map(x => ({
+        .map((x) => ({
           labelEn: x.labelEn || x.labelHi,
           labelHi: x.labelHi || x.labelEn,
           required: x.required !== false,
           maxSizeKb: x.maxSizeKb || 500,
         }));
     }
-  } catch { /* fall through to plain lists */ }
-  if (!docs.length && Array.isArray(d.requiredDocsEn) && d.requiredDocsEn.length) {
+  } catch {
+    /* fall through to plain lists */
+  }
+  if (
+    !docs.length &&
+    Array.isArray(d.requiredDocsEn) &&
+    d.requiredDocsEn.length
+  ) {
     docs = d.requiredDocsEn.map((label, i) => ({
       labelEn: label,
       labelHi: (d.requiredDocsHi && d.requiredDocsHi[i]) || label,
@@ -113,9 +122,21 @@ function mapServiceDoc(id, d) {
       maxSizeKb: 500,
     }));
   }
-  if (!docs.length && typeof d.requiredDocs === 'string' && d.requiredDocs.trim()) {
-    docs = d.requiredDocs.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean)
-      .map(label => ({ labelEn: label, labelHi: label, required: true, maxSizeKb: 500 }));
+  if (
+    !docs.length &&
+    typeof d.requiredDocs === 'string' &&
+    d.requiredDocs.trim()
+  ) {
+    docs = d.requiredDocs
+      .split(/[\n,;]+/)
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .map((label) => ({
+        labelEn: label,
+        labelHi: label,
+        required: true,
+        maxSizeKb: 500,
+      }));
   }
   return {
     id,
@@ -134,60 +155,92 @@ function mapServiceDoc(id, d) {
 
 async function loadCatalog(database) {
   const now = Date.now();
-  if (catalogCache.catalog && now - catalogCache.at < 5 * 60 * 1000) return catalogCache.catalog;
+  if (catalogCache.catalog && now - catalogCache.at < 5 * 60 * 1000)
+    return catalogCache.catalog;
   try {
     const [svcSnap, catSnap] = await Promise.all([
       database.collection('services').get(),
-      database.collection('categories').get().catch(() => null),
+      database
+        .collection('categories')
+        .get()
+        .catch(() => null),
     ]);
     const services = svcSnap.docs
-      .map(doc => ({ id: doc.id, data: doc.data() || {} }))
-      .filter(({ data }) => data.isActive !== false && (data.titleEn || data.titleHi))
+      .map((doc) => ({ id: doc.id, data: doc.data() || {} }))
+      .filter(
+        ({ data }) => data.isActive !== false && (data.titleEn || data.titleHi),
+      )
       .map(({ id, data }) => mapServiceDoc(id, data))
-      .sort((a, b) => (b.featured - a.featured) || a.titleEn.localeCompare(b.titleEn));
-    if (!services.length) return CATALOG;
+      .sort(
+        (a, b) => b.featured - a.featured || a.titleEn.localeCompare(b.titleEn),
+      );
+    if (!services.length) return { services: [], categories: {} };
     const categories = {};
     if (catSnap) {
       for (const doc of catSnap.docs) {
         const d = doc.data() || {};
-        if (d.key && d.key !== 'all') categories[d.key] = { labelEn: d.labelEn || '', labelHi: d.labelHi || '' };
+        if (d.key && d.key !== 'all')
+          categories[d.key] = {
+            labelEn: d.labelEn || '',
+            labelHi: d.labelHi || '',
+          };
       }
     }
     const catalog = { services, categories };
     catalogCache = { at: now, catalog };
     return catalog;
   } catch (err) {
-    console.error('catalog load failed, using fallback');
-    return catalogCache.catalog || CATALOG;
+    throw Error('Catalog unavailable');
   }
 }
 
 // Store implementation over Firestore (Admin SDK bypasses security rules).
-function makeStore(database) {
+function makeStore(database, tx) {
   return {
     async getOrder(ref) {
-      const snap = await database.doc(`orders/${ref}`).get();
+      const snap = await tx.get(database.doc(`orders/${ref}`));
       if (!snap.exists) return null;
-      const idx = await database.doc(`whatsappOrders/${ref}`).get();
-      return { ...snap.data(), customerWa: idx.exists ? idx.data().customerWa : null };
+      const idx = await tx.get(database.doc(`whatsappOrders/${ref}`));
+      return {
+        ...snap.data(),
+        customerWa: idx.exists ? idx.data().customerWa : null,
+      };
     },
     async saveProfile(wa, profile) {
       const ref = database.doc(`whatsappCustomers/${wa}`);
-      const snap = await ref.get();
-      await ref.set({
-        name: profile.name, address: profile.address, mobile: profile.mobile, wa,
-        updatedAt: FieldValue.serverTimestamp(),
-        ...(snap.exists ? {} : { createdAt: FieldValue.serverTimestamp() }),
-      }, { merge: true });
+      const snap = await tx.get(ref);
+      tx.set(
+        ref,
+        {
+          name: profile.name,
+          address: profile.address,
+          mobile: profile.mobile,
+          wa,
+          updatedAt: FieldValue.serverTimestamp(),
+          ...(snap.exists ? {} : { createdAt: FieldValue.serverTimestamp() }),
+        },
+        { merge: true },
+      );
     },
-    async createOrder(ref, { service, customerWa, customerName, customerPhone, customerLocation, docsReceived, docsRequired }) {
+    async createOrder(
+      ref,
+      {
+        service,
+        customerWa,
+        customerName,
+        customerPhone,
+        customerLocation,
+        docsReceived,
+        docsRequired,
+      },
+    ) {
       const orderFields = {
         orderNumber: ref,
         customerId: `whatsapp-${customerWa}`,
         customerName: String(customerName || 'WhatsApp Customer').slice(0, 100),
         customerPhone: customerPhone || customerWa,
         customerEmail: '',
-        customerLocation: customerLocation || '',
+        customerLocation: String(customerLocation || '').slice(0, 120),
         serviceId: service.id,
         serviceTitleEn: service.titleEn,
         serviceTitleHi: service.titleHi,
@@ -202,19 +255,47 @@ function makeStore(database) {
         adminNote: '',
         missingInfoRequest: '',
         customerInfoReply: '',
-        uploadedFileCount: docsReceived,
+        uploadedFileCount: 0,
         hasDeliverable: false,
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       };
-      await database.doc(`orders/${ref}`).set(orderFields);
-      await database.doc(`whatsappOrders/${ref}`).set({
-        ref, customerWa, serviceId: service.id, createdAt: FieldValue.serverTimestamp(),
+      const order = database.doc(`orders/${ref}`);
+      const current = await tx.get(database.doc('services/' + service.id));
+      const data = current.data();
+      if (
+        !data ||
+        data.isActive === false ||
+        Number(data.priceInr) !== service.priceInr ||
+        JSON.stringify(mapServiceDoc(service.id, data).docs) !==
+          JSON.stringify(service.docs)
+      ) {
+        catalogCache = { at: 0, catalog: null };
+        throw Error('Service changed');
+      }
+      tx.create(order, orderFields);
+      tx.create(order.collection('history').doc('wa-submitted'), {
+        historyId: 'wa-submitted',
+        orderId: ref,
+        customerId: orderFields.customerId,
+        status: 'Submitted',
+        note: 'Submitted via WhatsApp',
+        actorUid: orderFields.customerId,
+        actorRole: 'customer',
+        actorName: orderFields.customerName,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      tx.create(database.doc(`whatsappOrders/${ref}`), {
+        ref,
+        customerWa,
+        serviceId: service.id,
+        createdAt: FieldValue.serverTimestamp(),
       });
     },
     async setOrderStatus(ref, status) {
-      await database.doc(`orders/${ref}`).update({
-        status, updatedAt: FieldValue.serverTimestamp(),
+      tx.update(database.doc(`orders/${ref}`), {
+        status,
+        updatedAt: FieldValue.serverTimestamp(),
       });
     },
   };
@@ -234,7 +315,8 @@ async function readRawBody(req) {
 function signatureValid(rawBody, header) {
   const secret = process.env.WHATSAPP_APP_SECRET;
   if (!secret) return false;
-  if (typeof header !== 'string' || !/^sha256=[a-f0-9]{64}$/.test(header)) return false;
+  if (typeof header !== 'string' || !/^sha256=[a-f0-9]{64}$/.test(header))
+    return false;
   const expected = createHmac('sha256', secret).update(rawBody).digest('hex');
   const given = header.slice('sha256='.length);
   try {
@@ -251,7 +333,11 @@ export default async function handler(req, res) {
     const mode = req.query['hub.mode'];
     const token = req.query['hub.verify_token'];
     const challenge = req.query['hub.challenge'];
-    if (mode === 'subscribe' && token && token === process.env.WHATSAPP_VERIFY_TOKEN) {
+    if (
+      mode === 'subscribe' &&
+      token &&
+      token === process.env.WHATSAPP_VERIFY_TOKEN
+    ) {
       res.status(200).send(challenge);
     } else {
       res.status(403).send('verification failed');
@@ -263,7 +349,12 @@ export default async function handler(req, res) {
     return;
   }
 
-  if (process.env.WHATSAPP_BOT_ENABLED !== 'true' || !process.env.WHATSAPP_APP_SECRET) {
+  if (
+    process.env.WHATSAPP_BOT_ENABLED !== 'true' ||
+    !process.env.WHATSAPP_APP_SECRET ||
+    !process.env.WHATSAPP_PHONE_NUMBER_ID ||
+    !process.env.WHATSAPP_TOKEN
+  ) {
     res.status(503).send('WhatsApp bot unavailable');
     return;
   }
@@ -278,70 +369,137 @@ export default async function handler(req, res) {
   try {
     const payload = JSON.parse(raw.toString('utf8'));
     const database = db();
-    const store = makeStore(database);
 
     for (const entry of payload.entry || []) {
       for (const change of entry.changes || []) {
         const value = change.value || {};
+        if (
+          value.metadata?.phone_number_id !==
+          process.env.WHATSAPP_PHONE_NUMBER_ID
+        )
+          continue;
         const contacts = value.contacts || [];
         for (const msg of value.messages || []) {
           const from = msg.from;
-          if (!from) continue;
-          const profileName = (contacts.find(c => c.wa_id === from) || {}).profile?.name || '';
+          if (!/^\d{7,15}$/.test(from) || !msg.id) continue;
+          const profileName =
+            (contacts.find((c) => c.wa_id === from) || {}).profile?.name || '';
           let input;
           if (msg.type === 'text') {
             input = { text: msg.text?.body || '' };
-          } else if (msg.type === 'interactive' && msg.interactive?.list_reply) {
+          } else if (
+            msg.type === 'interactive' &&
+            msg.interactive?.list_reply
+          ) {
             input = { selectId: msg.interactive.list_reply.id };
-          } else if (msg.type === 'interactive' && msg.interactive?.button_reply) {
+          } else if (
+            msg.type === 'interactive' &&
+            msg.interactive?.button_reply
+          ) {
             input = { buttonId: msg.interactive.button_reply.id };
-          } else if (['image', 'document', 'video', 'audio'].includes(msg.type)) {
-            input = { document: true };
+          } else if (
+            msg.type === 'image' ||
+            (msg.type === 'document' &&
+              /^(application\/pdf|image\/(jpeg|png))$/i.test(
+                msg.document?.mime_type,
+              ))
+          ) {
+            const media = msg[msg.type];
+            input = { document: true, mediaId: media?.sha256 || media?.id };
           } else {
-            input = { text: '' };
-          }
-
-          // Operator commands only when the message matches the exact command
-          // format; anything else from the operator number is treated as a
-          // normal customer message (lets the owner test the bot himself).
-          if (from === OPERATOR_WA && input.text) {
-            const r = await handleOperator(store, input.text);
-            if (r.matched) {
-              if (r.notify) await sendWhatsApp(r.notify.to, r.notify.text);
-              if (r.ack) await sendWhatsApp(from, r.ack);
-              continue;
-            }
-          }
-
-          const sessionRef = database.doc(`whatsappSessions/${from}`);
-          const snap = await sessionRef.get();
-          const session = snap.exists
-            ? snap.data()
-            : { stage: 'register_start', serviceId: null, docsReceived: 0, ref: null, name: '' };
-          // First-time customers register (name, address, mobile) before the
-          // menu. A saved profile skips registration on later visits.
-          if (!session.registered) {
-            const profSnap = await database.doc(`whatsappCustomers/${from}`).get();
-            if (profSnap.exists) {
-              const p = profSnap.data();
-              session.registered = true;
-              session.profile = { name: p.name, address: p.address, mobile: p.mobile };
-              session.name = p.name;
-              if (session.stage === 'register_start') session.stage = 'menu';
-            } else if (!session.stage || session.stage === 'menu') {
-              session.stage = 'register_start';
-            }
+            input = { invalidMedia: true };
           }
           const catalog = await loadCatalog(database);
-          const { replies, operatorNotices } = await handleCustomer(store, session, input, from, profileName, catalog);
-          await sessionRef.set({ ...session, updatedAt: FieldValue.serverTimestamp() });
-          for (const text of replies) await sendWhatsApp(from, text);
-          for (const notice of operatorNotices) await sendWhatsApp(OPERATOR_WA, notice);
+          const out = await processMessage(database, {
+            from,
+            input,
+            profileName,
+            catalog,
+            id: msg.id,
+          });
+          for (const [to, message] of out) await sendWhatsApp(to, message);
         }
       }
     }
-  } catch (err) {
-    console.error('webhook error');
+  } catch {
+    console.error('WhatsApp event could not be processed');
+    return res.status(503).end();
   }
   res.status(200).json({ ok: true });
+}
+
+// Keep retries and concurrent deliveries atomic. External sends happen after commit.
+export async function processMessage(
+  database,
+  { from, input, profileName, catalog, id },
+) {
+  const marker = database.doc(
+    'whatsappEvents/' + createHash('sha256').update(id).digest('hex'),
+  );
+  return database.runTransaction(async (tx) => {
+    if ((await tx.get(marker)).exists) return [];
+    const store = makeStore(database, tx);
+    const finish = (messages) => {
+      tx.create(marker, {
+        createdAt: FieldValue.serverTimestamp(),
+        expiresAt: new Date(Date.now() + 8 * 86400000),
+      });
+      return messages;
+    };
+    // Operator commands only when the message matches the exact command
+    // format; anything else from the operator number is treated as a
+    // normal customer message (lets the owner test the bot himself).
+    if (from === OPERATOR_WA && input.text) {
+      const r = await handleOperator(store, input.text);
+      if (r.matched) {
+        return finish([
+          ...(r.notify ? [[r.notify.to, r.notify.text]] : []),
+          ...(r.ack ? [[from, r.ack]] : []),
+        ]);
+      }
+    }
+
+    const sessionRef = database.doc(`whatsappSessions/${from}`);
+    const snap = await tx.get(sessionRef);
+    const session = snap.exists
+      ? snap.data()
+      : {
+          stage: 'register_start',
+          serviceId: null,
+          docsReceived: 0,
+          ref: null,
+          name: '',
+        };
+    // First-time customers register (name, address, mobile) before the
+    // menu. A saved profile skips registration on later visits.
+    if (!session.registered) {
+      const profSnap = await tx.get(database.doc(`whatsappCustomers/${from}`));
+      if (profSnap.exists) {
+        const p = profSnap.data();
+        session.registered = true;
+        session.profile = {
+          name: p.name,
+          address: p.address,
+          mobile: p.mobile,
+        };
+        session.name = p.name;
+        if (session.stage === 'register_start') session.stage = 'menu';
+      } else if (!session.stage || session.stage === 'menu') {
+        session.stage = 'register_start';
+      }
+    }
+    const { replies, operatorNotices } = await handleCustomer(
+      store,
+      session,
+      input,
+      from,
+      profileName,
+      catalog,
+    );
+    tx.set(sessionRef, { ...session, updatedAt: FieldValue.serverTimestamp() });
+    return finish([
+      ...replies.map((r) => [from, r]),
+      ...operatorNotices.map((n) => [OPERATOR_WA, n]),
+    ]);
+  });
 }
