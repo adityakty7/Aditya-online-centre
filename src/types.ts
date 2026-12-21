@@ -220,7 +220,7 @@ export interface OrderStatusEvent {
   status: OrderStatus;
   note: string;
   actorUid: string;
-  actorRole: 'customer' | 'admin';
+  actorRole: 'customer' | 'admin' | 'system';
   actorName: string;
   createdAt: string;
 }

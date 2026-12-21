@@ -9,13 +9,11 @@
 //   FIREBASE_SERVICE_ACCOUNT  service-account JSON (single line) for Admin SDK
 // Required for bot activation:
 //   WHATSAPP_APP_SECRET       required for X-Hub-Signature-256 verification
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { dispatch, eventRef, readSource } from './_waDelivery.js';
+import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import {
-  service as adminService,
-  database as DATABASE_ID,
-} from './_firebase.js';
+import { service as adminService, database as DATABASE_ID } from './_firebase.js';
 import { OPERATOR_WA, handleCustomer, handleOperator } from './_botcore.js';
 
 export const config = { api: { bodyParser: false } };
@@ -71,20 +69,16 @@ async function sendWhatsApp(to, message) {
   } else {
     return;
   }
-  const res = await fetch(
-    `${GRAPH}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
+  const res = await fetch(`${GRAPH}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`,
+      'Content-Type': 'application/json',
     },
-  );
-  if (!res.ok) {
-    console.error('WhatsApp send failed', res.status);
-  }
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(8000),
+  });
+  return res.ok ? 200 : res.status;
 }
 
 // Live catalog: services + category labels from the same Firestore data the
@@ -110,11 +104,7 @@ export function mapServiceDoc(id, d) {
   } catch {
     /* fall through to plain lists */
   }
-  if (
-    !docs.length &&
-    Array.isArray(d.requiredDocsEn) &&
-    d.requiredDocsEn.length
-  ) {
+  if (!docs.length && Array.isArray(d.requiredDocsEn) && d.requiredDocsEn.length) {
     docs = d.requiredDocsEn.map((label, i) => ({
       labelEn: label,
       labelHi: (d.requiredDocsHi && d.requiredDocsHi[i]) || label,
@@ -122,11 +112,7 @@ export function mapServiceDoc(id, d) {
       maxSizeKb: 500,
     }));
   }
-  if (
-    !docs.length &&
-    typeof d.requiredDocs === 'string' &&
-    d.requiredDocs.trim()
-  ) {
+  if (!docs.length && typeof d.requiredDocs === 'string' && d.requiredDocs.trim()) {
     docs = d.requiredDocs
       .split(/[\n,;]+/)
       .map((x) => x.trim())
@@ -155,8 +141,7 @@ export function mapServiceDoc(id, d) {
 
 async function loadCatalog(database) {
   const now = Date.now();
-  if (catalogCache.catalog && now - catalogCache.at < 5 * 60 * 1000)
-    return catalogCache.catalog;
+  if (catalogCache.catalog && now - catalogCache.at < 5 * 60 * 1000) return catalogCache.catalog;
   try {
     const [svcSnap, catSnap] = await Promise.all([
       database.collection('services').get(),
@@ -167,13 +152,9 @@ async function loadCatalog(database) {
     ]);
     const services = svcSnap.docs
       .map((doc) => ({ id: doc.id, data: doc.data() || {} }))
-      .filter(
-        ({ data }) => data.isActive !== false && (data.titleEn || data.titleHi),
-      )
+      .filter(({ data }) => data.isActive !== false && (data.titleEn || data.titleHi))
       .map(({ id, data }) => mapServiceDoc(id, data))
-      .sort(
-        (a, b) => b.featured - a.featured || a.titleEn.localeCompare(b.titleEn),
-      );
+      .sort((a, b) => b.featured - a.featured || a.titleEn.localeCompare(b.titleEn));
     if (!services.length) return { services: [], categories: {} };
     const categories = {};
     if (catSnap) {
@@ -195,7 +176,7 @@ async function loadCatalog(database) {
 }
 
 // Store implementation over Firestore (Admin SDK bypasses security rules).
-function makeStore(database, tx) {
+function makeStore(database, tx, work) {
   return {
     async getOrder(ref) {
       const snap = await tx.get(database.doc(`orders/${ref}`));
@@ -232,8 +213,22 @@ function makeStore(database, tx) {
         customerLocation,
         docsReceived,
         docsRequired,
+        sources,
       },
     ) {
+      work.orderId = ref;
+      sources.forEach((source, index) =>
+        work.files.push({
+          kind: 'file',
+          payload: {
+            fileId: 'wa-' + randomBytes(16).toString('hex'),
+            orderId: ref,
+            customerId: 'whatsapp-' + customerWa,
+            index: index + 1,
+            source,
+          },
+        }),
+      );
       const orderFields = {
         orderNumber: ref,
         customerId: `whatsapp-${customerWa}`,
@@ -247,7 +242,7 @@ function makeStore(database, tx) {
         serviceCategory: service.category,
         priceInr: service.priceInr,
         estimatedCompletion: service.estimatedTimeEn,
-        formResponsesSummary: `WhatsApp bot order. Documents received: ${docsReceived}/${docsRequired} (counted by bot; files arrive in the WhatsApp chat).`,
+        formResponsesSummary: `WhatsApp bot order. ${docsReceived} received · minimum ${docsRequired} required.`,
         customerNotes: 'Order placed via WhatsApp bot',
         status: 'Submitted',
         paymentStatus: 'Unpaid',
@@ -267,8 +262,7 @@ function makeStore(database, tx) {
         !data ||
         data.isActive === false ||
         Number(data.priceInr) !== service.priceInr ||
-        JSON.stringify(mapServiceDoc(service.id, data).docs) !==
-          JSON.stringify(service.docs)
+        JSON.stringify(mapServiceDoc(service.id, data).docs) !== JSON.stringify(service.docs)
       ) {
         catalogCache = { at: 0, catalog: null };
         throw Error('Service changed');
@@ -315,8 +309,7 @@ async function readRawBody(req) {
 function signatureValid(rawBody, header) {
   const secret = process.env.WHATSAPP_APP_SECRET;
   if (!secret) return false;
-  if (typeof header !== 'string' || !/^sha256=[a-f0-9]{64}$/.test(header))
-    return false;
+  if (typeof header !== 'string' || !/^sha256=[a-f0-9]{64}$/.test(header)) return false;
   const expected = createHmac('sha256', secret).update(rawBody).digest('hex');
   const given = header.slice('sha256='.length);
   try {
@@ -333,11 +326,7 @@ export default async function handler(req, res) {
     const mode = req.query['hub.mode'];
     const token = req.query['hub.verify_token'];
     const challenge = req.query['hub.challenge'];
-    if (
-      mode === 'subscribe' &&
-      token &&
-      token === process.env.WHATSAPP_VERIFY_TOKEN
-    ) {
+    if (mode === 'subscribe' && token && token === process.env.WHATSAPP_VERIFY_TOKEN) {
       res.status(200).send(challenge);
     } else {
       res.status(403).send('verification failed');
@@ -367,60 +356,87 @@ export default async function handler(req, res) {
   }
 
   try {
+    let retry = false;
     const payload = JSON.parse(raw.toString('utf8'));
     const database = db();
 
     for (const entry of payload.entry || []) {
       for (const change of entry.changes || []) {
         const value = change.value || {};
-        if (
-          value.metadata?.phone_number_id !==
-          process.env.WHATSAPP_PHONE_NUMBER_ID
-        )
-          continue;
+        if (value.metadata?.phone_number_id !== process.env.WHATSAPP_PHONE_NUMBER_ID) continue;
         const contacts = value.contacts || [];
         for (const msg of value.messages || []) {
           const from = msg.from;
           if (!/^\d{7,15}$/.test(from) || !msg.id) continue;
-          const profileName =
-            (contacts.find((c) => c.wa_id === from) || {}).profile?.name || '';
+          const profileName = (contacts.find((c) => c.wa_id === from) || {}).profile?.name || '';
           let input;
           if (msg.type === 'text') {
             input = { text: msg.text?.body || '' };
-          } else if (
-            msg.type === 'interactive' &&
-            msg.interactive?.list_reply
-          ) {
+          } else if (msg.type === 'interactive' && msg.interactive?.list_reply) {
             input = { selectId: msg.interactive.list_reply.id };
-          } else if (
-            msg.type === 'interactive' &&
-            msg.interactive?.button_reply
-          ) {
+          } else if (msg.type === 'interactive' && msg.interactive?.button_reply) {
             input = { buttonId: msg.interactive.button_reply.id };
           } else if (
             msg.type === 'image' ||
             (msg.type === 'document' &&
-              /^(application\/pdf|image\/(jpeg|png))$/i.test(
-                msg.document?.mime_type,
-              ))
+              /^(application\/pdf|image\/(jpeg|png))$/i.test(msg.document?.mime_type))
           ) {
             const media = msg[msg.type];
-            input = { document: true, mediaId: media?.sha256 || media?.id };
+            input = {
+              document: true,
+              mediaId: media?.sha256 || media?.id,
+              source:
+                media?.id && media?.sha256
+                  ? {
+                      id: String(media.id),
+                      hash: media.sha256,
+                      mime: media.mime_type || '',
+                    }
+                  : null,
+            };
           } else {
             input = { invalidMedia: true };
           }
           const catalog = await loadCatalog(database);
-          const out = await processMessage(database, {
+          // Check before counting. Keep no unsubmitted file bytes in storage.
+          // On Done the worker re-fetches and verifies the exact same digest.
+          if (input.document && !(await eventRef(database, msg.id).get()).exists) {
+            const session = (await database.doc('whatsappSessions/' + from).get()).data();
+            if (
+              session?.stage === 'collecting' &&
+              session.sourceNoticeShown &&
+              !session.mediaIds?.includes(input.mediaId) &&
+              (session.mediaIds?.length || 0) < 20
+            ) {
+              const service = catalog.services.find((s) => s.id === session.serviceId);
+              const slot = session.mediaIds?.length || 0;
+              const req = service?.docs
+                .slice()
+                .sort((a, b) => Number(b.required) - Number(a.required))[slot];
+              if (input.source) {
+                Object.assign(input.source, {
+                  slot,
+                  serviceId: session.serviceId,
+                  label: req?.labelEn || '',
+                  kb: req?.maxSizeKb || 500,
+                });
+              }
+              if (!input.source || !(await readSource(input.source)))
+                input = { rejectedFile: true };
+            }
+          }
+          await processMessage(database, {
             from,
             input,
             profileName,
             catalog,
             id: msg.id,
           });
-          for (const [to, message] of out) await sendWhatsApp(to, message);
+          if (await dispatch(database, eventRef(database, msg.id), sendWhatsApp)) retry = true;
         }
       }
     }
+    if (retry) return res.status(503).end();
   } catch {
     console.error('WhatsApp event could not be processed');
     return res.status(503).end();
@@ -429,18 +445,27 @@ export default async function handler(req, res) {
 }
 
 // Keep retries and concurrent deliveries atomic. External sends happen after commit.
-export async function processMessage(
-  database,
-  { from, input, profileName, catalog, id },
-) {
-  const marker = database.doc(
-    'whatsappEvents/' + createHash('sha256').update(id).digest('hex'),
-  );
+export async function processMessage(database, { from, input, profileName, catalog, id }) {
+  const marker = eventRef(database, id);
   return database.runTransaction(async (tx) => {
     if ((await tx.get(marker)).exists) return [];
-    const store = makeStore(database, tx);
+    const work = { files: [], orderId: null };
+    const store = makeStore(database, tx, work);
     const finish = (messages) => {
       tx.create(marker, {
+        jobs: [
+          ...messages.map(([to, message]) => ({
+            kind: 'reply',
+            role: to === from ? 'customer' : 'operator',
+            payload: { to, message },
+          })),
+          ...work.files,
+        ].map((job) => ({
+          ...job,
+          orderId: work.orderId,
+          attempts: 0,
+          state: 'pending',
+        })),
         createdAt: FieldValue.serverTimestamp(),
         expiresAt: new Date(Date.now() + 8 * 86400000),
       });

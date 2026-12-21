@@ -1,3 +1,4 @@
+import {exactOrder,indiaTime, waSummary, displayName, isWhatsApp as isWA} from '../utils/waOrder.js';
 import '../admin.css';
 import {CatalogSequence} from './CatalogSequence'
 import {AdminBackups} from './AdminBackups'
@@ -7,7 +8,7 @@ import {Menu,BookOpen,ArrowLeft} from 'lucide-react'
 const navRank=(id:string)=>['dashboard','orders','payments','business','customers','messages','services','appearance','categories','documents','exam_radar','settings'].indexOf(id)
 import {OrderBill} from './OrderBill';
 import {BusinessDesk} from './BusinessDesk';
-import {BOOTSTRAPPED_ADMIN_EMAIL} from '../firebase';
+import {auth, BOOTSTRAPPED_ADMIN_EMAIL} from '../firebase';
 import {CloseFiles} from "./CloseFiles";
 import {hasPermission,stopReuse,needsVerification} from '../utils/orderOptions';
 import React from 'react';
@@ -920,7 +921,6 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   // ============================================================================
   const [statusFilter, setStatusFilter] = React.useState<string>('ALL');
   const [waOnly, setWaOnly] = React.useState(false);
-  const isWA = (o:{customerId:string}) => /^whatsapp-\d{7,15}$/.test(o.customerId);
   const [orderSearchQuery, setOrderSearchQuery] = React.useState('');
   const [selectedOrderId, setSelectedOrderId] = React.useState('');
   const [queue,filterQueue]=React.useState<Queue>('')
@@ -965,6 +965,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     if(accountId&&o.customerId!==accountId)return false
     if(!matchesQueue(queue,o,desk)||statusFilter!=='ALL'&&o.status!==statusFilter)return false
     const q=orderSearchQuery.trim().toLowerCase()
+    const exact=exactOrder(o,q)
+    if(exact!==null)return exact
     return !q||[isWA(o)?o.customerId:"",o.orderNumber,o.customerName,o.customerPhone,o.serviceTitleEn,o.serviceTitleHi,o.paymentUtr].some(v=>v?.toLowerCase().includes(q))
   })
   const current=Math.min(page,Math.max(0,Math.ceil(filteredOrders.length/25)-1))
@@ -2621,7 +2623,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                               </td>
                               <td className="py-3.5 px-3.5">
                                 <div className="font-semibold text-[#101014]">
-                                  {ord.customerName}
+                                  {displayName(ord)}
                                 </div>
                                 <div className="text-xs text-[#4A463E] truncate max-w-[210px]">
                                   {(en?ord.serviceTitleEn:ord.serviceTitleHi)||ord.serviceTitleEn}
@@ -2654,13 +2656,16 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         <div className="pb-4 border-b border-[#E6DFD3]">
                           <div className="text-xs font-mono-tabular font-bold text-[#C83E1B]">
                             {selectedOrder.orderNumber}
-                          </div>
+                          </div><small>{indiaTime(selectedOrder.createdAt)}</small>
                           {isWA(selectedOrder)&&<div className="my-2 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-950">
                             <a className="font-bold underline" href={'https://wa.me/'+selectedOrder.customerId.slice(9)} target="_blank" rel="noopener noreferrer">{en?'Open WhatsApp chat':'WhatsApp चैट खोलें'} ↗</a>
-                            <p>{en?'Check original attachments in WhatsApp before processing. The bot records the count only.':'काम शुरू करने से पहले WhatsApp में दस्तावेज़ जाँचें। बॉट सिर्फ गिनती दर्ज करता है।'}</p>
+                            <p>{waSummary(selectedOrder.formResponsesSummary)}</p>
+                            {orderHistory[selectedOrder.orderNumber]?.filter(h=>h.actorUid==='wa-service').map(h=><p className="font-bold text-amber-900" key={h.historyId}>{h.note}</p>)}
+                            <p>{en?'Stored in this order':'ऑर्डर में सुरक्षित'} · {selectedOrder.uploadedFileCount || 0}</p>
+                            <p>{en?'Check Order files below. If a file is missing, request it again before processing.':'नीचे फ़ाइलें देखें। अगर कोई फ़ाइल नहीं है तो काम शुरू करने से पहले फिर से माँगें।'}</p>
                           </div>}
                           <h3 className="text-base font-bold text-[#101014] mt-0.5">
-                            {selectedOrder.customerName} (
+                            {displayName(selectedOrder)} (
                             {selectedOrder.customerPhone})
                           </h3>
                           <p className="text-xs text-[#4A463E] mt-1">
@@ -2675,7 +2680,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             Submitted Form Responses:
                           </div>
                           <div className="text-[#4A463E]">
-                            {selectedOrder.formResponsesSummary}
+                            {isWA(selectedOrder) ? waSummary(selectedOrder.formResponsesSummary) : selectedOrder.formResponsesSummary}
                           </div>
                           {selectedOrder.customerNotes && (
                             <div className="text-[#4A463E] pt-1 border-t border-[#E6DFD3]">
@@ -2693,7 +2698,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
                         {selectedOrder.voiceNoteDataUrl?.startsWith('data:audio/')&&<audio controls preload="none" src={selectedOrder.voiceNoteDataUrl}/>}
                         {owner&&<CasePanel key={selectedOrder.id} en={en} order={selectedOrder} files={orderFiles[selectedOrder.orderNumber]||[]} desk={desk}/>}
-                        <details className="desk-history"><summary>Order history</summary>{orderHistory[selectedOrder.orderNumber]?.map(h=><p key={h.historyId}>{h.createdAt.slice(0,10)} · {h.actorRole} · {h.note}</p>)}</details>
+                        <details className="desk-history"><summary>Order history</summary>{orderHistory[selectedOrder.orderNumber]?.map(h=><p key={h.historyId}>{indiaTime(h.createdAt)} · {h.actorRole} · {h.note}</p>)}</details>
                         {/* 1. Manual UPI Payment Verification Controls */}
                         <div className="bg-[#FFFDF9] p-4 rounded-xl border border-[#E6DFD3] space-y-3">
                           <div className="flex items-center justify-between text-xs">
@@ -2902,6 +2907,20 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                     ({f.fileCategory})
                                   </span>
                                 </div>
+                                {owner && isWA(selectedOrder) && /^wa-[a-f0-9]{32}$/.test(f.fileId) &&
+                                  <button type="button" className="desk-link" onClick={async()=>{
+                                    try {
+                                      const token=await auth.currentUser?.getIdToken();
+                                      if(!token) throw Error();
+                                      const result=await fetch('/api/wa-file',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({orderId:selectedOrder.id,fileId:f.fileId})});
+                                      if(!result.ok || result.headers.get('content-type')!=='application/octet-stream') throw Error();
+                                      const link=document.createElement('a');
+                                      link.href=URL.createObjectURL(await result.blob());
+                                      link.download=f.fileName;
+                                      link.click();
+                                      setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+                                    }catch{alert(en?'File unavailable. Refresh and check your access.':'फ़ाइल उपलब्ध नहीं है। पेज फिर से खोलें।')}
+                                  }}>{en?'Download':'डाउनलोड'}</button>}
                                 {(isSafeDataUrl(f.dataUrl) ||
                                   /^https?:\/\//i.test(f.dataUrl) ||
                                   f.dataUrl.startsWith('/')) && (
@@ -3532,7 +3551,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         </td>
                         <td className="py-3.5 px-3.5">
                           <div className="font-semibold text-[#101014]">
-                            {ord.customerName}
+                            {displayName(ord)}
                           </div>
                           <div className="text-xs text-[#787166] font-mono-tabular">
                             {ord.customerPhone}

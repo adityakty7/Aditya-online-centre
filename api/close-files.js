@@ -50,7 +50,10 @@ export default async function handler(req, res) {
       );
       if (retain !== keepSupportingFiles) throw Error('Permission changed');
       if (!remove.length && !order.voiceNoteDataUrl) return 0;
-      for (const f of remove) tx.delete(f.ref);
+      for (const f of remove) {
+        tx.delete(f.ref);
+        if (/^wa-[a-f0-9]{32}$/.test(f.ref.id)) tx.delete(ref.collection('waPrivate').doc(f.ref.id));
+      }
       const remaining = files.docs.filter(
         (f) => f.get('fileCategory') === 'customer_document' && !remove.some((r) => r.ref.id === f.id),
       );

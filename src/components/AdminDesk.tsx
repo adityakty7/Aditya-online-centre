@@ -1,3 +1,4 @@
+import {displayName,closed,pending} from '../utils/waOrder.js';
 import React, { useEffect, useState } from 'react';
 import {
   ArrowUpRight,
@@ -35,18 +36,13 @@ type Totals = {
   ledger?: (Payment & { id: string })[];
   expenses: { amount: number; at: number; voided?: boolean }[];
 };
-export const closed = (o: ServiceOrder) => ['Cancelled', 'Delivered'].includes(o.status);
+export {closed,pending};
 export const reviewable = (o: ServiceOrder) =>
   !closed(o) &&
   o.status !== 'Completed' &&
   o.paymentStatus === 'Pending Verification' &&
   !!o.paymentUtr &&
   o.priceInr > 0;
-export const pending = (o: ServiceOrder) =>
-  !closed(o) &&
-  o.status !== 'Completed' &&
-  o.priceInr > 0 &&
-  ['Unpaid', 'Rejected'].includes(o.paymentStatus);
 export function useOperations(owner: boolean, section: AdminSection) {
   const [version, reload] = useState(0);
   const [ops, set] = useState<Operations>();
@@ -366,9 +362,9 @@ export function Overview({
           </div>
           {orders.slice(0, 5).map((o) => (
             <button key={o.id} onClick={() => search('', '', o.id)}>
-              <i>{o.customerName.slice(0, 1).toUpperCase()}</i>
+              <i>{displayName(o).slice(0, 1).toUpperCase()}</i>
               <span>
-                {o.customerName}
+                {displayName(o)}
                 <small>
                   {(en ? o.serviceTitleEn : o.serviceTitleHi) || o.serviceTitleEn} · {o.orderNumber}
                 </small>

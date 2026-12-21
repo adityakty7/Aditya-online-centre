@@ -1,3 +1,4 @@
+import {autoUpload,uploadProblem} from '../utils/autoUpload';
 import { taskFor } from '../utils/serviceFinder';
 import {CheckoutOffer} from './Rewards';
 import type {Offer} from '../utils/business';
@@ -623,67 +624,43 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
   }
 
   // Handle file selection for a specific document requirement
-  const handleSlotFileChange = (
-    req: StructuredDocRequirement,
-    file:File
-  ) => {
+  const handleSlotFileChange = async (req: StructuredDocRequirement | null, original: File) => {
+    if(reading)return;
     const epoch=revision.current;
-    setSlotErrors((prev) => {
-      const next = { ...prev };
-      delete next[req.docId];
-      return next;
-    });
     setErrorMsg(null);
-
-
-    const validation = validateFileForDocumentRequirement(
-      { name: file.name, type: file.type, size: file.size },
-      req
-    );
-
-    if (!validation.valid) {
-      setSlotErrors((prev) => ({
-        ...prev,
-        [req.docId]: lang === 'en' ? validation.errorEn! : validation.errorHi!,
-      }));
-
-      return;
-    }
-
-    const reader = new FileReader();
+    if(req)setSlotErrors(prev=>({...prev,[req.docId]:''}));
     setReading(n=>n+1);
-    reader.onloadend=()=>setReading(n=>n-1);
-    reader.onerror=()=>setErrorMsg(en?'File could not be read.':'फ़ाइल पढ़ नहीं सके।');
-    reader.onload = () => {
+    try{
+      const file=await autoUpload(original,req??undefined);
       if(epoch!==revision.current)return;
-      const dataUrl = String(reader.result || '');
-      const newItem: PendingUploadItem = {
-        id: `up-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        fileName: sanitizeString(file.name, 140),
-        mimeType: file.type,
-        sizeBytes: file.size,
-        dataUrl,
-        documentTypeId: req.docId,
-        documentLabelEn: req.labelEn,
-        documentLabelHi: req.labelHi,
-      };
-
-      setUploadsByDocId((prev) => {
-        const existing = prev[req.docId] || [];
-        if (req.allowMultiple) {
-          return {
-            ...prev,
-            [req.docId]: [...existing.slice(0, 2), newItem],
-          };
-        }
-        return {
-          ...prev,
-          [req.docId]: [newItem],
-        };
+      const validation=req ? validateFileForDocumentRequirement(file,req) : validateUploadedFile(file);
+      const problem=(text:string)=>req ? setSlotErrors(prev=>({...prev,[req.docId]:text})) : setErrorMsg(text);
+      if(!validation.valid)return problem((en?validation.errorEn:validation.errorHi)!);
+      const dataUrl=await new Promise<string>((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(String(reader.result));
+        reader.onerror=reader.onabort=()=>reject(Error('read'));
+        reader.readAsDataURL(file);
       });
-    };
-    reader.readAsDataURL(file);
-
+      if(epoch!==revision.current)return;
+      const existing=req ? uploadsByDocId[req.docId] || [] : additionalUploads;
+      if(allFlattenedUploads.some(item=>item.dataUrl===dataUrl))throw Error('duplicate');
+      if((req?.allowMultiple && existing.length>=3) ||
+         (totalAttachedFilesCount>=12 && (!req || req.allowMultiple || !existing.length)))
+        return problem(en?'Remove a file before adding another.':'पहले एक फ़ाइल हटाएँ।');
+      const item:PendingUploadItem={
+        id:'upload-'+Date.now()+'-'+Math.random().toString(36).slice(2,9),fileName:sanitizeString(file.name,140),mimeType:file.type,
+        sizeBytes:file.size,dataUrl,documentTypeId:req?.docId||'doc-additional-supporting',
+        documentLabelEn:req?.labelEn||'Additional Supporting Document',documentLabelHi:req?.labelHi||'अतिरिक्त सहायक दस्तावेज़',
+      };
+      if(req)setUploadsByDocId(prev=>({...prev,[req.docId]:req.allowMultiple?[...(prev[req.docId]||[]),item]:[item]}));
+      else setAdditionalUploads(prev=>[...prev,item]);
+    }catch(err){
+      if(epoch!==revision.current)return;
+      const message=uploadProblem(err,en);
+      if(req)setSlotErrors(prev=>({...prev,[req.docId]:message}));
+      else setErrorMsg(message);
+    }finally{setReading(n=>n-1)}
   };
 
   const handleRemoveSlotFile = (docId: string, fileId: string) => {
@@ -706,61 +683,9 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
     }
   };
 
-  // Handle additional optional file upload
-  const handleAdditionalFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-
-    if (totalAttachedFilesCount >= 10) {
-      setErrorMsg(
-        lang === 'en'
-          ? 'Maximum 10 total files allowed per order.'
-          : 'प्रति ऑर्डर अधिकतम 10 फ़ाइलों की अनुमति है।'
-      );
-      return;
-    }
-
-    const file = files[0];
-    const check = validateUploadedFile({
-      name: file.name,
-      type: file.type,
-      size: file.size,
-    });
-
-    if (!check.valid) {
-      setErrorMsg(lang === 'en' ? check.errorEn! : check.errorHi!);
-      e.target.value = '';
-      return;
-    }
-
-    const epoch=revision.current;
-    setReading(n=>n+1);
-    const reader = new FileReader();
-    reader.onloadend=()=>setReading(n=>n-1);
-    reader.onerror=()=>setErrorMsg(en?'File could not be read.':'फ़ाइल पढ़ नहीं सके।');
-    reader.onload = () => {
-      const dataUrl = String(reader.result || '');
-      if(epoch!==revision.current)return;
-      setAdditionalUploads((prev) => [
-        ...prev,
-        {
-          id: `add-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          fileName: sanitizeString(file.name, 140),
-          mimeType: file.type,
-          sizeBytes: file.size,
-          dataUrl,
-          documentTypeId: 'doc-additional-supporting',
-          documentLabelEn: 'Additional Supporting Document',
-          documentLabelHi: 'अतिरिक्त सहायक दस्तावेज़',
-        },
-      ]);
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
-  };
-
   const handleProceedToReview = (e: React.FormEvent) => {
     e.preventDefault();
+    if(reading)return;
     setErrorMsg(null);
 
     const contactValidation = validateCustomerOrderInput({
@@ -1213,6 +1138,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
 
               </div>
 
+              <p className="doc-policy" role="status">{reading ? (en?'Preparing your file…':'फ़ाइल तैयार हो रही है…') :
+                 (en?'Choose a gallery photo up to 10 MB (signature 5 MB). We resize it on this device. Check the copy before submitting.':'गैलरी से 10 MB तक की फोटो चुनें (हस्ताक्षर 5 MB)। फोटो इसी डिवाइस पर छोटी होगी। भेजने से पहले कॉपी जाँचें।')}</p>
               {/* Architectural Progress Strip */}
               <div className="bg-[#101014] text-[#F7F3EA] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
@@ -1350,13 +1277,14 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                             ref={(el) => {
                               fileInputRefs.current[req.docId] = el;
                             }}
-                            accept={acceptAttr}
+                            disabled={reading>0}
+                            accept={acceptAttr+(req.allowedFormats.some(x=>x!=='docx')?',image/jpeg,image/png,image/webp':'')}
                             aria-label={cleanTitle} tabIndex={-1}
                             onChange={e=>{const file=e.target.files?.[0];if(file)handleSlotFileChange(req,file);e.target.value=''}}
                             className="sr-only"
                           />
                           <button
-                            type="button"
+                            type="button" disabled={reading>0}
                             onClick={() => handleTriggerFileInput(req.docId)}
                             className={`min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 whitespace-nowrap ${
                               isUploaded
@@ -1433,6 +1361,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                                       )}{' '}
                                       KB ·{' '}
                                       {up.mimeType.split('/')[1]?.toUpperCase()}
+                                      <a download={up.fileName} className="block underline text-emerald-900" href={up.dataUrl}>{en?'Check copy':'कॉपी जाँचें'}</a>
                                     </div>
                                   </div>
                                 </div>
@@ -1509,8 +1438,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                     </span>
                     <input
                       type="file"
-                      accept=".pdf,.jpg,.jpeg,.png,.docx"
-                      onChange={handleAdditionalFileChange}
+                      accept=".pdf,.jpg,.jpeg,.png,.webp,.docx"
+                      disabled={reading>0} onChange={e=>{const f=e.target.files?.[0];if(f)handleSlotFileChange(null,f);e.target.value=''}}
                       className="sr-only"
                     />
                   </label>

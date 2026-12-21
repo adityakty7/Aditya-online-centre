@@ -1,3 +1,4 @@
+import { validName } from '../src/utils/waOrder.js';
 import { randomInt } from 'node:crypto';
 import { rates, label, needsQuote, publicService } from './_pricing.js';
 // Aditya Online Centre — WhatsApp bot core for the Vercel webhook function.
@@ -387,6 +388,7 @@ function checklistMessage(service) {
   if (opt.length) {
     t += `\n\n📎 *If you have them, also send (optional):*` + opt.map(d => `• ${d.labelEn}`).join('\n');
   }
+  if (req.length || opt.length) t += '\nSend only files for this order. Done authorises private storage for processing until closure. Send in the order listed. JPEG/PNG up to 10 MB (signature 5 MB), PDF up to 15 MB. We reduce photos automatically. If a file cannot fit, send a clearer or smaller copy.';
   t += `\n\nWhen you have sent everything, tap *Done* below (or type DONE).`;
   return { kind: 'buttons', text: t, buttons: [{ id: 'done', title: '✅ Done' }, { id: 'status', title: '📦 My Status' }] };
 }
@@ -396,6 +398,7 @@ function requiredCount(service) {
 }
 
 function newRef(now = new Date()) {
+  now = new Date(now.getTime() + 330 * 60000);
   const y = now.getUTCFullYear();
   const m = String(now.getUTCMonth() + 1).padStart(2, '0');
   const d = String(now.getUTCDate()).padStart(2, '0');
@@ -426,7 +429,9 @@ function pickService(session, service) {
   session.stage = 'collecting';
   session.serviceId = service.id;
   session.quotedPrice = service.priceInr;
+  session.sourceNoticeShown = service.docs.length > 0;
   session.mediaIds = [];
+  session.sources = [];
   session.docsReceived = 0;
   session.ref = null;
   return checklistMessage(service);
@@ -440,14 +445,27 @@ async function handleCustomer(store, session, input, customerWa, profileName, ca
   const replies = [];
   const operatorNotices = [];
   const text = (input.text || '').trim();
-  if (profileName) session.name = profileName;
+  if (session.registered && !validName(session.profile?.name) &&
+      !/^status$|^AOC-/i.test(text) && input.buttonId !== 'status' &&
+      !['register_name','confirm_name'].includes(session.stage)) {
+    session.stage = 'register_name';
+    session.correcting = true;
+    session.mediaIds = [];
+    session.sources = [];
+    session.docsReceived = 0;
+    return { replies:[{kind:'text',text:'Please enter your full name before starting a new application. अपना पूरा नाम लिखें।'}], operatorNotices };
+  }
 
   if (session.stage === 'register_start') {
     session.stage = 'register_name';
     replies.push({ kind: 'text', text: '🙏 Welcome to *Aditya Online Centre*!\n\nYou are messaging us for the first time, so let us note your details first.\n\nPlease tell me your *full name*.' });
     return { replies, operatorNotices };
   }
-  if (session.stage === 'register_name' || session.stage === 'register_address' || session.stage === 'register_mobile') {
+  if (['register_address','register_mobile'].includes(session.stage) && !validName(session.regName)) {
+    session.stage = 'register_name';
+    return {replies:[{kind:'text',text:'Please enter your full name.'}],operatorNotices};
+  }
+  if (session.stage === 'confirm_name' || session.stage === 'register_name' || session.stage === 'register_address' || session.stage === 'register_mobile') {
     return handleRegistration(store, session, input, customerWa, replies, operatorNotices, catalog);
   }
 
@@ -470,6 +488,8 @@ async function handleCustomer(store, session, input, customerWa, profileName, ca
   if (/^(menu|cancel|मेनू|रद्द)$/i.test(text)) {
     session.stage = 'menu';
     session.serviceId = null;
+    session.mediaIds = [];
+    session.sources = [];
     session.docsReceived = 0;
     return {replies:[menuListMessage(catalog)], operatorNotices};
   }
@@ -500,19 +520,26 @@ async function handleCustomer(store, session, input, customerWa, profileName, ca
       replies.push({kind:'text',text:'Please review the current price and resend the required documents.'},pickService(session,service));
       return {replies,operatorNotices};
     }
+    if(input.rejectedFile) return {replies:[{kind:'text',text:'File not counted. Send a clear, well-lit JPG/PNG or a smaller PDF. Keep all corners visible. फाइल नहीं जुड़ी। साफ़ फोटो या छोटी PDF भेजें।'}],operatorNotices};
     if (input.invalidMedia || input.document) {
+      if (!service.docs.length) return {replies:[{kind:'text',text:'No documents needed. Please do not send personal files. Tap Done to submit.'}], operatorNotices};
+      if (!session.sourceNoticeShown) return {replies:[{kind:'text',text:'Please review the updated file notice and resend your files.'},pickService(session,service)],operatorNotices};
       const ids = session.mediaIds || [];
       if (input.invalidMedia || !input.mediaId || ids.includes(input.mediaId) || ids.length >= 20) {
         replies.push({kind:'text',text:'Send a separate photo or PDF for each document, up to 20. Duplicate files are not counted.'});
         return {replies,operatorNotices};
       }
+      if(input.source && (input.source.slot!==ids.length || input.source.serviceId!==service.id)){
+        return {replies:[{kind:'text',text:'Please send this file again, one document at a time.'}],operatorNotices};
+      }
       session.mediaIds = [...ids,input.mediaId];
+      session.sources = [...(session.sources || []), input.source || null];
       session.docsReceived = session.mediaIds.length;
       const need = requiredCount(service);
       if (session.docsReceived < need) {
         replies.push({ kind: 'text', text: `✅ Document received (${session.docsReceived}/${need}). Please keep sending the rest — tap Done when finished.` });
       } else {
-        replies.push({ kind: 'text', text: `✅ ${session.docsReceived} documents received. If that is all, tap Done or type *DONE*.` });
+        replies.push({ kind: 'text', text: `✅ ${session.docsReceived} document${session.docsReceived===1?'':'s'} received. If that is all, tap Done or type *DONE*.` });
       }
       return { replies, operatorNotices };
     }
@@ -530,10 +557,12 @@ async function handleCustomer(store, session, input, customerWa, profileName, ca
         customerName: (session.profile && session.profile.name) || session.name || 'WhatsApp Customer',
         customerPhone: session.profile ? session.profile.mobile : null,
         customerLocation: session.profile ? session.profile.address : null,
-        docsReceived: session.docsReceived, docsRequired: need,
+        docsReceived: session.docsReceived, docsRequired: need, sources: session.sources || [],
       });
+      session.sources = [];
+      session.mediaIds = [];
       replies.push({ kind: 'text', text: `🎉 *Application confirmed!*\n\nRef #${ref}\nService: ${service.titleEn}\n💰 Price: ₹${service.priceInr}\nStatus: Submitted ✅\n\nType STATUS here to track your order. Documents are subject to review. Thank you! 🙏` });
-      operatorNotices.push(`🔔 *New WhatsApp order*\nRef: ${ref}\nService: ${service.titleEn} (₹${service.priceInr})\nCustomer: ${session.name || ''} (${customerWa})\nDocuments: ${session.docsReceived}/${need}${session.docsReceived >= need ? '' : ' ⚠️ incomplete'}`);
+      operatorNotices.push(`🔔 *New WhatsApp order*\nRef: ${ref}\nService: ${service.titleEn} (₹${service.priceInr})\nCustomer: ${session.name || ''} (${customerWa})\nDocuments: ${session.docsReceived} received · minimum ${need} required${session.docsReceived >= need ? '' : ' ⚠️ incomplete'}`);
       return { replies, operatorNotices };
     }
     replies.push({ kind: 'text', text: 'Please keep sending your documents 📎 Tap Done when finished.' });
@@ -563,18 +592,39 @@ async function handleCustomer(store, session, input, customerWa, profileName, ca
 
 async function handleRegistration(store, session, input, customerWa, replies, operatorNotices, catalog = CATALOG) {
   const text = (input.text || '').trim();
+  if (session.stage === 'confirm_name') {
+    if (input.buttonId === 'edit_name' || /^(no|edit|नहीं)$/i.test(text)) {
+      session.stage = 'register_name';
+      delete session.regName;
+      return {replies:[{kind:'text',text:'Please type your full name again.'}],operatorNotices};
+    }
+    if (input.buttonId !== 'confirm_name' && !/^(yes|हाँ|हां)$/i.test(text)) {
+      return {replies:[{kind:'text', text:'Confirm ' + session.regName + '? Reply YES or EDIT.'}],operatorNotices};
+    }
+    if (session.correcting && session.profile) {
+      session.profile.name = session.name = session.regName;
+      await store.saveProfile(customerWa,session.profile);
+      delete session.regName;
+      delete session.correcting;
+      session.stage = 'menu';
+      return {replies:[menuListMessage(catalog)],operatorNotices};
+    }
+    session.stage = 'register_address';
+    return {replies:[{kind:'text',text:'Thanks, ' + session.regName + '! Please send your village / address.'}],operatorNotices};
+  }
   if (input.document || input.selectId || input.buttonId) {
     replies.push({ kind: 'text', text: 'Please type the answer here first 🙏' });
     return { replies, operatorNotices };
   }
   if (session.stage === 'register_name') {
-    if (text.length < 2 || text.length > 100) {
+    if (!validName(text)) {
       replies.push({ kind: 'text', text: 'Please tell me your *full name*.' });
       return { replies, operatorNotices };
     }
     session.regName = text;
-    session.stage = 'register_address';
-    replies.push({ kind: 'text', text: 'Thanks, ' + text + '! 🙏\n\nNow please send your *village / address* (for example: Kateya, Gopalganj).' });
+    session.stage = 'confirm_name';
+    replies.push({kind:'buttons',text:'Is this your name? क्या यह आपका नाम है?\n' + text,
+      buttons:[{id:'confirm_name',title:'Yes / हाँ'},{id:'edit_name',title:'Edit / बदलें'}]});
     return { replies, operatorNotices };
   }
   if (session.stage === 'register_address') {

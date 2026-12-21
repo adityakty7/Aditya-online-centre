@@ -734,7 +734,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
             hasDeliverable: Boolean(d.hasDeliverable),
             voiceNoteDataUrl: d.voiceNoteDataUrl || undefined,
             paymentMode: d.paymentMode || undefined,
-            createdAt: formatTimestampField(d.createdAt),
+            createdAt: d.createdAt ? formatTimestampField(d.createdAt) : '',
             updatedAt: formatTimestampField(d.updatedAt),
           };
         });
@@ -825,7 +825,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
             actorUid: d.actorUid,
             actorRole: d.actorRole,
             actorName: d.actorName,
-            createdAt: formatTimestampField(d.createdAt),
+            createdAt: d.createdAt ? formatTimestampField(d.createdAt) : '',
           };
         });
         list.sort((a, b) => a.createdAt.localeCompare(b.createdAt));

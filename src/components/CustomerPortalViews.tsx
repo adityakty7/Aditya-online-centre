@@ -1,3 +1,4 @@
+import {autoUpload,uploadProblem} from '../utils/autoUpload';
 import {business,type Offer} from '../utils/business'
 import {Rewards} from './Rewards';
 import {OrderBill} from './OrderBill';
@@ -214,36 +215,37 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
     setFeedbackMsg(null);
   }, [activeOrder?.id]);
 
-  const handleReceiptFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const valid = validateUploadedFile({
-      name: file.name,
-      type: file.type,
-      size: file.size,
-    });
-    if (!valid.valid) {
-      setFeedbackMsg({
-        type: 'error',
-        text: lang === 'en' ? valid.errorEn! : valid.errorHi!,
+  const [processing,setProcessing]=React.useState(false);
+  const uploadsVersion=React.useRef(0);
+  React.useEffect(()=>{uploadsVersion.current++;setProcessing(false)},[activeOrder?.id]);
+  async function prepareUpload(e: React.ChangeEvent<HTMLInputElement>,receipt:boolean){
+    const raw=e.target.files?.[0];
+    if(!raw)return;
+    const version=++uploadsVersion.current;
+    setProcessing(true);setFeedbackMsg(null);
+    if(receipt)setReceiptUpload(null);else attach(undefined);
+    try{
+      const file=await autoUpload(raw);
+      if(version!==uploadsVersion.current)return;
+      const valid=validateUploadedFile(file);
+      if(!valid.valid)throw Error('size');
+      if(!receipt){attach(file);return}
+      const dataUrl=await new Promise<string>((resolve,reject)=>{
+        const r=new FileReader();r.onload=()=>resolve(String(r.result));
+        r.onerror=r.onabort=()=>reject(Error('read'));r.readAsDataURL(file)
       });
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setReceiptUpload({
-        fileName: sanitizeString(file.name, 140),
-        mimeType: file.type,
-        sizeBytes: file.size,
-        dataUrl: String(reader.result || ''),
-      });
-    };
-    reader.readAsDataURL(file);
-  };
+      if(version===uploadsVersion.current)setReceiptUpload({fileName:sanitizeString(file.name,140),mimeType:file.type,sizeBytes:file.size,dataUrl});
+    }catch(err){
+      if(version===uploadsVersion.current){
+        e.target.value='';
+        setFeedbackMsg({type:'error',text:uploadProblem(err,lang==='en')});
+      }
+    }finally{if(version===uploadsVersion.current)setProcessing(false)}
+  }
 
   const handleUpiSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeOrder || !canPayOrder) return;
+    if (processing || !activeOrder || !canPayOrder) return;
     setFeedbackMsg(null);
     const check = validateUpiUtr(utrInput);
     if (!check.valid) {
@@ -293,7 +295,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
       return;
     }
     try {
-      if(sending)return
+      if(sending||processing)return
       send(true)
       let replacement
       if(upload){
@@ -880,8 +882,9 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                   </div>
 
                   <form key={activeOrder.id} onSubmit={handleInfoReplySubmit} className="space-y-3">
-                    {verifiedCustomerId&&activeOrder.uploadedFileCount<12&&<label className="block text-sm">{en?'Attach replacement (optional, up to 524 KB)':'नया दस्तावेज़ (वैकल्पिक, 524 KB तक)'}
-                      <input className="block w-full" type="file" disabled={sending} accept=".pdf,.jpg,.jpeg,.png,.docx" onChange={e=>attach(e.target.files?.[0])}/></label>}
+                    {verifiedCustomerId&&activeOrder.uploadedFileCount<12&&<label className="block text-sm">{en?'Attach replacement (photos up to 10 MB)':'नया दस्तावेज़ (फोटो 10 MB तक)'}
+                      <input className="block w-full" type="file" disabled={sending||processing} accept=".pdf,.jpg,.jpeg,.png,.webp,.docx" onChange={e=>prepareUpload(e,false)}/>
+                      {processing && <span role="status">{en?'Preparing file…':'फ़ाइल तैयार हो रही है…'}</span>}</label>}
                     <label
                       htmlFor="customer-missing-info-reply"
                       className="block font-mono-tabular text-xs font-bold uppercase text-amber-950"
@@ -903,7 +906,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                       className="w-full px-3.5 py-2 bg-[#FFFDF9] border border-amber-400 text-sm text-[#101014]"
                     />
                     <button
-                      type="submit"
+                      type="submit" disabled={processing}
                       className="min-h-[44px] px-5 py-2 bg-amber-900 hover:bg-black text-white text-xs font-mono-tabular font-bold uppercase tracking-wider transition-colors flex items-center gap-2"
                     >
                       <Send className="w-3.5 h-3.5" />
@@ -1104,7 +1107,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                       <label className="min-h-[42px] px-3.5 py-2 bg-[#EFE9DC] hover:bg-[#DCD4C6] border border-[#101014] text-[#101014] text-xs font-semibold cursor-pointer flex items-center gap-1.5">
                         <Upload className="w-3.5 h-3.5 text-[#FF5C35]" />
                         <span>
-                          {receiptUpload
+                          {processing ? (en?'Preparing file…':'फ़ाइल तैयार हो रही है…') : receiptUpload
                             ? receiptUpload.fileName
                             : lang === 'en'
                             ? 'Optional: Attach Receipt'
@@ -1113,13 +1116,13 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                         <input
                           type="file"
                           accept=".pdf,.jpg,.jpeg,.png"
-                          onChange={handleReceiptFileChange}
+                          disabled={processing} onChange={e=>prepareUpload(e,true)}
                           className="sr-only"
                         />
                       </label>
 
                       <button
-                        type="submit"
+                        type="submit" disabled={processing}
                         className="min-h-[42px] px-5 py-2 bg-[#FF5C35] hover:bg-[#E54922] text-white text-xs font-bold transition-colors whitespace-nowrap"
                       >
                         {lang === 'en'

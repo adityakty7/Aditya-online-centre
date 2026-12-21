@@ -13,40 +13,61 @@ import {
   updateDoc,
   serverTimestamp,
 } from 'firebase/firestore';
-import webhook, {
-  processMessage,
-  mapServiceDoc,
-} from '../api/whatsapp-webhook.js';
-import {
-  OPERATOR_WA,
-  menuListMessage,
-  categoryServicesMessage,
-} from '../api/_botcore.js';
+import webhook, { processMessage, mapServiceDoc } from '../api/whatsapp-webhook.js';
+import { newRef, OPERATOR_WA, menuListMessage, categoryServicesMessage } from '../api/_botcore.js';
 
-const services = JSON.parse(
-  fs.readFileSync('scripts/public-catalogue.json'),
-).filter((s) => s.isActive !== false);
+import { validName, indiaTime, waSummary, displayName } from '../src/utils/waOrder.js';
+import { readPrivateFile } from '../api/wa-file.js';
+import { createHash } from 'node:crypto';
+import { closed, pending, exactOrder, isWhatsApp } from '../src/utils/waOrder.js';
+const sample = {
+  orderNumber: 'AOC-20261222-ABCD',
+  status: 'Submitted',
+  paymentStatus: 'Unpaid',
+  priceInr: 40,
+  customerId: 'whatsapp-910000000001',
+};
+const examples = JSON.parse(
+  JSON.stringify([
+    sample,
+    { ...sample, orderNumber: 'AOC-20261222-DEFG', customerId: 'web' },
+    { ...sample, orderNumber: 'AOC-20261222-HIJK', status: 'Cancelled' },
+  ]),
+);
+assert.equal(
+  examples.filter((o) => isWhatsApp(o) && exactOrder(o, sample.orderNumber.toLowerCase())).length,
+  1,
+);
+assert.equal(examples.filter((o) => !closed(o)).length, 2);
+assert.equal(examples.filter(pending).length, 2);
+assert.equal(examples.filter(isWhatsApp).filter(pending).length, 1);
+const midnight = '2026-12-21T22:12:00Z';
+assert.match(newRef(new Date(midnight)), /^AOC-20261222-/);
+assert.match(indiaTime(midnight), /22 Dec 2026.*03:42 IST/);
+assert.equal(waSummary('Documents received: 2/1 (old)'), '2 received · minimum 1 required');
+for (const greeting of ['Hi', 'Hello', 'हेलो', 'नमस्ते', 'Hi ji', '123'])
+  assert(!validName(greeting));
+for (const name of ['Li', 'Om', 'Al', 'अजय']) assert(validName(name));
+assert(
+  !displayName({
+    customerId: 'whatsapp-910000000001',
+    customerName: 'Hi',
+  }).includes('Hi'),
+);
+const services = JSON.parse(fs.readFileSync('scripts/public-catalogue.json')).filter(
+  (s) => s.isActive !== false,
+);
 const catalog = { services: services.map((s) => mapServiceDoc(s.id, s)) };
 const seen = new Set();
-for (
-  let i = 0;
-  i < Math.ceil(new Set(services.map((s) => s.category)).size / 9);
-  i++
-) {
+for (let i = 0; i < Math.ceil(new Set(services.map((s) => s.category)).size / 9); i++) {
   const menu = menuListMessage(catalog, i);
   assert(menu.rows.length <= 10);
   for (const row of menu.rows.filter((r) => r.id.startsWith('cat:'))) {
     const key = row.id.slice(4);
-    for (
-      let j = 0;
-      j < Math.ceil(services.filter((s) => s.category === key).length / 8);
-      j++
-    ) {
+    for (let j = 0; j < Math.ceil(services.filter((s) => s.category === key).length / 8); j++) {
       const page = categoryServicesMessage(catalog, key, j);
       assert(page.rows.length <= 10);
-      page.rows
-        .filter((r) => services.some((s) => s.id === r.id))
-        .forEach((r) => seen.add(r.id));
+      page.rows.filter((r) => services.some((s) => s.id === r.id)).forEach((r) => seen.add(r.id));
     }
   }
 }
@@ -78,27 +99,41 @@ const send = (from, input, id = 'demo-' + ++seq) =>
     profileName: '',
   });
 try {
+  const old = '910000000003';
+  await db
+    .doc('whatsappCustomers/' + old)
+    .set({ name: 'Hi', address: 'Demo Town', mobile: '9000000000' });
+  for (const t of ['Hi', 'Om', 'YES']) await send(old, t);
+  assert.equal((await db.doc('whatsappCustomers/' + old).get()).data().name, 'Om');
   const svc = services.find((s) => s.id === 'srv-voter-registration-form6');
   await db.doc('services/' + svc.id).set(svc);
   for (const u of [a, b]) {
-    for (const text of ['Hi', 'Demo Tester', 'Test Town', '12', '9000000000'])
+    for (const text of [
+      'Hi',
+      'Hi',
+      'Hello',
+      'नमस्ते',
+      'Li',
+      'EDIT',
+      'Demo Tester',
+      'YES',
+      'Test Town',
+      '12',
+      '9000000000',
+    ])
       await send(u, text);
-    assert((await db.doc('whatsappCustomers/' + u).get()).exists);
+    assert.equal((await db.doc('whatsappCustomers/' + u).get()).data().name, 'Demo Tester');
   }
   await send(a, { selectId: svc.id });
   await send(a, { invalidMedia: true });
   await send(a, { document: true, mediaId: '1' });
   await send(a, { document: true, mediaId: '1' });
   await send(a, 'DONE');
-  const session = async () =>
-    (await db.doc('whatsappSessions/' + a).get()).data();
+  const session = async () => (await db.doc('whatsappSessions/' + a).get()).data();
   assert.equal((await session()).docsReceived, 1);
   assert.equal((await session()).stage, 'collecting');
   for (const mediaId of ['2', '3']) await send(a, { document: true, mediaId });
-  const result = await Promise.all([
-    send(a, 'DONE', 'same'),
-    send(a, 'DONE', 'same'),
-  ]);
+  const result = await Promise.all([send(a, 'DONE', 'same'), send(a, 'DONE', 'same')]);
   assert.equal(result.filter((x) => x.length).length, 1);
   const ref = (await session()).ref;
   const orders = (await getDocs(collection(admin, 'orders'))).docs.filter(
@@ -108,11 +143,7 @@ try {
   assert.equal(orders[0].id, ref);
   assert.equal(orders[0].data().uploadedFileCount, 0);
   assert.equal(orders[0].data().paymentStatus, 'Unpaid');
-  assert(
-    (
-      await getDoc(doc(admin, 'orders', ref, 'history', 'wa-submitted'))
-    ).exists(),
-  );
+  assert((await getDoc(doc(admin, 'orders', ref, 'history', 'wa-submitted'))).exists());
   assert((await send(a, 'STATUS'))[0][1].text.includes(ref));
   assert(!(await send(b, ref))[0][1].text.includes(ref));
   await send(OPERATOR_WA, ref + ' PROCESS');
@@ -135,6 +166,7 @@ try {
 }
 
 // Exercise the deployed adapter against the named local database. No Graph requests.
+import sharp from 'sharp';
 import { createHmac } from 'node:crypto';
 import { database as namedDatabase } from '../api/_firebase.js';
 const localApp = initializeApp({ projectId }, 'business');
@@ -150,12 +182,44 @@ try {
     WHATSAPP_TOKEN: 'local',
     WHATSAPP_APP_SECRET: 'fake',
   });
+  const bytes = Buffer.from('%PDF-1.4\n' + ' '.repeat(600000) + '%%EOF');
+  const media = new Map([['222', bytes]]);
+  for (const id of ['111', '333']) {
+    const svg = Buffer.from(
+      `<svg width="2100" height="2900" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="white"/><path d="M100 100L2000 2800 M100 2800L2000 100" stroke="black" stroke-width="${id === '111' ? 10 : 24}"/></svg>`,
+    );
+    media.set(id, await sharp(svg).png().toBuffer());
+  }
+  const message = (id) => {
+    const type = id === '222' ? 'document' : 'image';
+    return {
+      type,
+      [type]: {
+        id,
+        sha256: createHash('sha256').update(media.get(id)).digest('base64'),
+        mime_type: type === 'image' ? 'image/png' : 'application/pdf',
+      },
+    };
+  };
+  let confirmations = 0;
   globalThis.fetch = async (url, opts) => {
+    const u = new URL(url);
+    const id = u.pathname.split('/').pop();
+    if (u.origin === 'https://graph.facebook.com' && media.has(id))
+      return Response.json({
+        id,
+        mime_type: message(id)[message(id).type].mime_type,
+        file_size: media.get(id).length,
+        url: 'https://lookaside.fbsbx.com/' + id,
+      });
+    if (u.origin === 'https://lookaside.fbsbx.com') return new Response(media.get(id));
     assert(String(url).startsWith('https://graph.facebook.com/'));
     sent.push(JSON.parse(opts.body));
+    if (sent.at(-1).text?.body?.includes('Application confirmed') && ++confirmations === 1)
+      return { ok: false, status: 429 };
     return { ok: true };
   };
-  const event = async (phone, messages) => {
+  const event = async (phone, messages, expected = 200) => {
     const raw = Buffer.from(
       JSON.stringify({
         entry: [
@@ -167,9 +231,7 @@ try {
                   messages: messages.map((m, i) => ({
                     from: a,
                     id: 'local-' + i,
-                    ...(typeof m === 'string'
-                      ? { type: 'text', text: { body: m } }
-                      : m),
+                    ...(typeof m === 'string' ? { type: 'text', text: { body: m } } : m),
                   })),
                 },
               },
@@ -179,8 +241,7 @@ try {
       }),
     );
     const headers = {
-      'x-hub-signature-256':
-        'sha256=' + createHmac('sha256', 'fake').update(raw).digest('hex'),
+      'x-hub-signature-256': 'sha256=' + createHmac('sha256', 'fake').update(raw).digest('hex'),
     };
     let status;
     await webhook(
@@ -201,30 +262,56 @@ try {
         end() {},
       },
     );
-    assert.equal(status, 200);
+    assert.equal(status, expected);
   };
   const flow = [
     'Hi',
     'Demo Customer',
+    'YES',
     'Test Town',
     '9000000000',
     { type: 'interactive', interactive: { list_reply: { id: service.id } } },
     { type: 'audio', audio: { id: 'wrong' } },
     'DONE',
     { type: 'image', image: { id: '1' } },
-    { type: 'document', document: { id: '2', mime_type: 'application/pdf' } },
-    { type: 'image', image: { id: '3' } },
+    message('111'),
+    message('111'),
+    message('222'),
+    message('333'),
     'DONE',
   ];
   await event('another', flow);
   assert.equal(sent.length, 0);
+  await event('demo', flow, 503);
+  const first = sent.length;
   await event('demo', flow);
+  assert.equal(sent.length, first + 1);
+  assert.equal(confirmations, 2);
   const count = sent.length;
   assert(sent.some((m) => m.text?.body.includes('Documents received: 0/3')));
   assert(sent.some((m) => m.text?.body.includes('Application confirmed')));
   await event('demo', flow);
   assert.equal(sent.length, count);
-  assert.equal((await local.collection('orders').get()).size, 1);
+  const saved = await local.collection('orders').get();
+  assert.equal(saved.size, 1);
+  assert(sent.some((m) => m.text?.body.includes('File not counted')));
+  assert.equal(saved.docs[0].get('uploadedFileCount'), 3);
+  const files = await saved.docs[0].ref.collection('files').get();
+  assert.equal(files.size, 3);
+  assert.equal(files.docs[0].get('dataUrl'), '');
+  const key = [
+    saved.docs[0].id,
+    files.docs.find((f) => f.get('mimeType') === 'application/pdf').id,
+  ];
+  assert.equal(await readPrivateFile(local, { owner: false }, ...key), null);
+  assert.deepEqual(await readPrivateFile(local, { owner: true, uid: 'qa' }, ...key), bytes);
+  assert.equal((await saved.docs[0].ref.collection('waAccess').get()).size, 1);
+  assert.equal(
+    (await saved.docs[0].ref.collection('history').where('actorUid', '==', 'wa-service').get())
+      .size,
+    0,
+  );
+  console.log('PASS: retry after 429, single order and verified private attachment');
   console.log(
     'PASS: signed webhook, correct business number, media validation, named database, mocked replies and redelivery',
   );
