@@ -433,6 +433,7 @@ function pickService(session, service) {
   session.mediaIds = [];
   session.sources = [];
   session.docsReceived = 0;
+  if(session.ref)session.lastRef=session.ref;
   session.ref = null;
   return checklistMessage(service);
 }
@@ -679,4 +680,4 @@ async function handleOperator(store, text) {
   return { matched: true, ack: `✅ ${ref} → ${newStatus}`, notify: o.customerWa ? { to: o.customerWa, text: msg } : null };
 }
 
-export { CATALOG, OPERATOR_WA, menuListMessage, categoryServicesMessage, menuTextFallback, checklistMessage, handleCustomer, handleOperator, newRef };
+export { pickService, priceLabel, serviceRow, CATALOG, OPERATOR_WA, menuListMessage, categoryServicesMessage, menuTextFallback, checklistMessage, handleCustomer, handleOperator, newRef };

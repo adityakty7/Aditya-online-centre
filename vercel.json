@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
+  "crons": [{ "path": "/api/saathi", "schedule": "0 6 * * *" }],
   "functions": {
     "api/archive.js": { "includeFiles": "{api/_guard.js,api/_firebase.js,firebase-applet-config.json,private-build/source.zip}" },
     "api/wa-file.js": { "includeFiles": "{api/_guard.js,api/_firebase.js,firebase-applet-config.json}" },

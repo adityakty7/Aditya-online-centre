@@ -45,8 +45,7 @@ const midnight = '2026-12-21T22:12:00Z';
 assert.match(newRef(new Date(midnight)), /^AOC-20261222-/);
 assert.match(indiaTime(midnight), /22 Dec 2026.*03:42 IST/);
 assert.equal(waSummary('Documents received: 2/1 (old)'), '2 received · minimum 1 required');
-for (const greeting of ['Hi', 'Hello', 'हेलो', 'नमस्ते', 'Hi ji', '123'])
-  assert(!validName(greeting));
+for (const greeting of ['Hi', 'Hello', 'हेलो', 'नमस्ते', 'Hi ji', '123']) assert(!validName(greeting));
 for (const name of ['Li', 'Om', 'Al', 'अजय']) assert(validName(name));
 assert(
   !displayName({
@@ -113,6 +112,7 @@ try {
       'Hi',
       'Hello',
       'नमस्ते',
+      'register',
       'Li',
       'EDIT',
       'Demo Tester',
@@ -125,6 +125,7 @@ try {
     assert.equal((await db.doc('whatsappCustomers/' + u).get()).data().name, 'Demo Tester');
   }
   await send(a, { selectId: svc.id });
+  await send(a, { buttonId: 'start' });
   await send(a, { invalidMedia: true });
   await send(a, { document: true, mediaId: '1' });
   await send(a, { document: true, mediaId: '1' });
@@ -159,6 +160,115 @@ try {
   assert.equal((await getDoc(order)).data().status, 'In Progress');
   console.log(
     'PASS: WhatsApp registration, document count, privacy, concurrent retry, admin list, history, payment gate and status sync',
+  );
+  const { desk } = await import('../api/saathi.js');
+  const { find } = await import('../api/_saathi.js');
+  const c = '910000000009';
+  const first = async (input) => (await send(c, input))[0][1];
+  const state = async () => (await db.doc('whatsappSessions/' + c).get()).data();
+  assert.equal((await first('Hi')).art, 'welcome');
+  assert.equal((await state()).stage, 'menu');
+  assert.equal((await first('language')).buttons.length, 3);
+  await first({ buttonId: 'hi_lang' });
+  assert.match((await first('हमरा निवास बनवावे के बा')).text, /निवास|आवासीय|Residence/i);
+  assert.equal((await state()).pending, 'srv-bihar-residence-certificate');
+  for (const [input, id] of [
+    ['pan kho gaya', 'pan-correction-reprint'],
+    ['jati banwana hai', 'bihar-caste-certificate'],
+    ['job ke liye CV', 'modern-resume'],
+    ['scholarship paisa nahi aaya', 'scholarship-correction-status'],
+  ])
+    assert.equal(find(input, catalog.services)[0].id, 'srv-' + id);
+  assert.equal((await first('PAN card')).kind, 'list');
+  await first('naya wala');
+  assert.equal((await state()).pending, 'srv-pan-new-provider');
+  assert.equal((await first({ selectId: svc.id })).art, 'service');
+  assert(!(await db.doc('whatsappCustomers/' + c).get()).exists);
+  const oldFlow = process.env.WA_FLOW_ID;
+  process.env.WA_FLOW_ID = 'test';
+  const form = await first({ buttonId: 'start:' + svc.id });
+  assert.equal(form.kind, 'flow');
+  const flow = { name: 'Demo Customer', address: 'Test Town', mobile: '9000000000', flow_token: 'bad' };
+  await first({ flow });
+  assert(!(await state()).flowProfile);
+  await first({ flow: { ...flow, flow_token: form.token } });
+  await first({ buttonId: 'save_flow' });
+  if (oldFlow) process.env.WA_FLOW_ID = oldFlow;
+  else delete process.env.WA_FLOW_ID;
+  assert.equal((await state()).stage, 'collecting');
+  await first({ document: true, mediaId: 'demo' });
+  await first({ buttonId: 'later' });
+  await first('Hi');
+  assert.equal((await state()).docsReceived, 1);
+  await first({ buttonId: 'resume' });
+  await first('undo');
+  assert.equal((await state()).docsReceived, 0);
+  await first('help');
+  await first('need assistance');
+  assert.equal((await state()).human, true);
+  const actor = { uid: 'demo-owner', owner: true };
+  let replies = 0;
+  const receive = async () => {
+    replies++;
+    return 200;
+  };
+  const reply = { action: 'reply', id: c, text: 'Hello' };
+  assert.equal((await desk(db, {}, reply, receive))[0], 403);
+  assert.equal((await desk(db, actor, reply, receive))[0], 409);
+  await db.doc('whatsappSessions/' + c).update({ lastInbound: Date.now() });
+  const [, inbox] = await desk(db, actor, { action: 'list' }, receive);
+  assert.equal(inbox.items[0].chat[0].body, 'need assistance');
+  await Promise.all([desk(db, actor, reply, receive), desk(db, actor, reply, receive)]);
+  assert.equal(replies, 1);
+  await desk(db, actor, { action: 'resume', id: c }, receive);
+  assert(!(await state()).human);
+  assert(!(await first('invoice')).text.includes('#bill='));
+  const bill = (await send(a, 'invoice'))[0][1].text;
+  assert.match(bill, /#bill=[a-f0-9]{48}/);
+  assert.equal((await send(a, 'invoice'))[0][1].text, bill);
+  await db.doc('orders/' + ref).update({ status: 'Delivered' });
+  await send(b, { buttonId: 'rate:5' });
+  assert(!(await db.doc('whatsappRatings/' + ref).get()).exists);
+  await send(a, { buttonId: 'rate:5' });
+  assert.equal((await db.doc('whatsappRatings/' + ref).get()).data().stars, 5);
+  assert.equal((await first('refer')).art, 'refer');
+  const { assist } = await import('../api/_saathiAI.js');
+  const { reminders } = await import('../api/saathi.js');
+  const sessionC = db.doc('whatsappSessions/' + c);
+  await sessionC.update({ paused: true, remindAt: Date.now() - 1000 });
+  await reminders(db, receive);
+  await reminders(db, receive);
+  assert.equal(replies, 2);
+  await first('cancel');
+  const savedFetch = globalThis.fetch;
+  const aiKey = process.env.SAATHI_AI_KEY;
+  let external = 0;
+  try {
+    process.env.SAATHI_AI_KEY = 'fixture';
+    globalThis.fetch = async (url, options) => {
+      assert.equal(url, 'https://api.openai.com/v1/chat/completions');
+      assert.equal(JSON.parse(options.body).store, false);
+      external++;
+      return Response.json({ choices: [{ message: { content: '0' } }] });
+    };
+    const aiInput = { text: 'student stipend eligibility' };
+    const msg = { timestamp: Math.ceil(Date.now() / 1000) + 30 };
+    await assist(db, c, await state(), aiInput, catalog, msg);
+    assert.equal(external, 0);
+    await first('ai');
+    await first({ buttonId: 'allow_text' });
+    const before = await state();
+    await assist(db, c, before, aiInput, catalog, msg);
+    await assist(db, c, before, aiInput, catalog, msg);
+    assert.equal(external, 1);
+    assert.equal(aiInput.suggestion, catalog.services[0].id);
+  } finally {
+    globalThis.fetch = savedFetch;
+    if (aiKey) process.env.SAATHI_AI_KEY = aiKey;
+    else delete process.env.SAATHI_AI_KEY;
+  }
+  console.log(
+    'PASS: Saathi finder, language, delayed registration, Flow token, draft, undo, owner, window, duplicate, bill, ratings and referral',
   );
 } finally {
   await closeWeb(owner);
@@ -266,11 +376,13 @@ try {
   };
   const flow = [
     'Hi',
+    'register',
     'Demo Customer',
     'YES',
     'Test Town',
     '9000000000',
     { type: 'interactive', interactive: { list_reply: { id: service.id } } },
+    { type: 'interactive', interactive: { button_reply: { id: 'start' } } },
     { type: 'audio', audio: { id: 'wrong' } },
     'DONE',
     { type: 'image', image: { id: '1' } },
@@ -299,16 +411,12 @@ try {
   const files = await saved.docs[0].ref.collection('files').get();
   assert.equal(files.size, 3);
   assert.equal(files.docs[0].get('dataUrl'), '');
-  const key = [
-    saved.docs[0].id,
-    files.docs.find((f) => f.get('mimeType') === 'application/pdf').id,
-  ];
+  const key = [saved.docs[0].id, files.docs.find((f) => f.get('mimeType') === 'application/pdf').id];
   assert.equal(await readPrivateFile(local, { owner: false }, ...key), null);
   assert.deepEqual(await readPrivateFile(local, { owner: true, uid: 'qa' }, ...key), bytes);
   assert.equal((await saved.docs[0].ref.collection('waAccess').get()).size, 1);
   assert.equal(
-    (await saved.docs[0].ref.collection('history').where('actorUid', '==', 'wa-service').get())
-      .size,
+    (await saved.docs[0].ref.collection('history').where('actorUid', '==', 'wa-service').get()).size,
     0,
   );
   console.log('PASS: retry after 429, single order and verified private attachment');

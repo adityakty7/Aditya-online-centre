@@ -1,0 +1,62 @@
+{
+  "version": "7.1",
+  "screens": [
+    {
+      "id": "CONTACT",
+      "title": "AOC Saathi",
+      "terminal": true,
+      "success": true,
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "details",
+            "children": [
+              {
+                "type": "TextBody",
+                "text": "Contact details for your order. Never enter OTPs or ID numbers."
+              },
+              {
+                "type": "TextInput",
+                "label": "Full name",
+                "name": "name",
+                "required": true,
+                "input-type": "text",
+                "max-chars": 80
+              },
+              {
+                "type": "TextInput",
+                "label": "Village or city",
+                "name": "address",
+                "required": true,
+                "input-type": "text",
+                "max-chars": 90
+              },
+              {
+                "type": "TextInput",
+                "label": "Mobile (10 digits)",
+                "name": "mobile",
+                "required": true,
+                "input-type": "phone",
+                "max-chars": 10
+              },
+              {
+                "type": "Footer",
+                "label": "Review in chat",
+                "on-click-action": {
+                  "name": "complete",
+                  "payload": {
+                    "name": "${form.name}",
+                    "address": "${form.address}",
+                    "mobile": "${form.mobile}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -14,7 +14,10 @@ import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { service as adminService, database as DATABASE_ID } from './_firebase.js';
-import { OPERATOR_WA, handleCustomer, handleOperator } from './_botcore.js';
+import { saathi, site } from './_saathi.js';
+import { defaults } from './_business.js';
+import { assist } from './_saathiAI.js';
+import { OPERATOR_WA, handleOperator } from './_botcore.js';
 
 export const config = { api: { bodyParser: false } };
 
@@ -27,7 +30,7 @@ function db() {
 
 // Sends one bot message. Accepts a plain string (text) or a descriptor from
 // the bot core: { kind: 'text' | 'list' | 'buttons', ... }.
-async function sendWhatsApp(to, message) {
+export async function sendWhatsApp(to, message) {
   let payload;
   if (typeof message === 'string' || message.kind === 'text') {
     payload = {
@@ -35,6 +38,27 @@ async function sendWhatsApp(to, message) {
       to,
       type: 'text',
       text: { body: typeof message === 'string' ? message : message.text },
+    };
+  } else if (message.kind === 'flow') {
+    payload = {
+      messaging_product: 'whatsapp',
+      to,
+      type: 'interactive',
+      interactive: {
+        type: 'flow',
+        body: { text: message.text },
+        action: {
+          name: 'flow',
+          parameters: {
+            flow_message_version: '3',
+            flow_token: message.token,
+            flow_id: process.env.WA_FLOW_ID,
+            flow_cta: 'Enter details',
+            flow_action: 'navigate',
+            flow_action_payload: { screen: 'CONTACT' },
+          },
+        },
+      },
     };
   } else if (message.kind === 'list') {
     payload = {
@@ -57,6 +81,9 @@ async function sendWhatsApp(to, message) {
       type: 'interactive',
       interactive: {
         type: 'button',
+        ...(message.art
+          ? { header: { type: 'image', image: { link: site + '/saathi/' + message.art + '.jpg' } } }
+          : {}),
         body: { text: message.text },
         action: {
           buttons: message.buttons.map((b) => ({
@@ -78,6 +105,9 @@ async function sendWhatsApp(to, message) {
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(8000),
   });
+  if (res.status === 400 && message.art) return sendWhatsApp(to, { ...message, art: null });
+  if (res.status === 400 && message.kind === 'flow')
+    return sendWhatsApp(to, 'Type CHAT for registration.');
   return res.ok ? 200 : res.status;
 }
 
@@ -178,6 +208,21 @@ async function loadCatalog(database) {
 // Store implementation over Firestore (Admin SDK bypasses security rules).
 function makeStore(database, tx, work) {
   return {
+    async referral() {
+      return (await tx.get(database.doc('businessSettings/referrals'))).data() || defaults;
+    },
+    async invoice(id, uid) {
+      const ref = database.doc('onlineInvoices/' + id),
+        saved = work.orderId === id ? null : (await tx.get(ref)).data();
+      if (saved) return saved.token;
+      const token = randomBytes(24).toString('hex');
+      tx.create(ref, { token });
+      tx.create(database.doc('billLinks/' + token), { online: true, id, uid });
+      return token;
+    },
+    async rate(id, stars) {
+      tx.set(database.doc('whatsappRatings/' + id), { stars, at: FieldValue.serverTimestamp() });
+    },
     async getOrder(ref) {
       const snap = await tx.get(database.doc(`orders/${ref}`));
       if (!snap.exists) return null;
@@ -372,6 +417,14 @@ export default async function handler(req, res) {
           let input;
           if (msg.type === 'text') {
             input = { text: msg.text?.body || '' };
+          } else if (msg.type === 'interactive' && msg.interactive?.nfm_reply) {
+            try {
+              input = { flow: JSON.parse(msg.interactive.nfm_reply.response_json) };
+            } catch {
+              input = { invalidMedia: true };
+            }
+          } else if (msg.type === 'audio') {
+            input = { audio: true };
           } else if (msg.type === 'interactive' && msg.interactive?.list_reply) {
             input = { selectId: msg.interactive.list_reply.id };
           } else if (msg.type === 'interactive' && msg.interactive?.button_reply) {
@@ -400,19 +453,25 @@ export default async function handler(req, res) {
           const catalog = await loadCatalog(database);
           // Check before counting. Keep no unsubmitted file bytes in storage.
           // On Done the worker re-fetches and verifies the exact same digest.
-          if (input.document && !(await eventRef(database, msg.id).get()).exists) {
+          if (
+            (input.document || input.audio || (process.env.SAATHI_AI_KEY && input.text)) &&
+            !(await eventRef(database, msg.id).get()).exists
+          ) {
             const session = (await database.doc('whatsappSessions/' + from).get()).data();
             if (
+              input.document &&
               session?.stage === 'collecting' &&
+              !session.paused &&
+              !session.human &&
               session.sourceNoticeShown &&
               !session.mediaIds?.includes(input.mediaId) &&
               (session.mediaIds?.length || 0) < 20
             ) {
               const service = catalog.services.find((s) => s.id === session.serviceId);
               const slot = session.mediaIds?.length || 0;
-              const req = service?.docs
-                .slice()
-                .sort((a, b) => Number(b.required) - Number(a.required))[slot];
+              const req = service?.docs.slice().sort((a, b) => Number(b.required) - Number(a.required))[
+                slot
+              ];
               if (input.source) {
                 Object.assign(input.source, {
                   slot,
@@ -421,11 +480,14 @@ export default async function handler(req, res) {
                   kb: req?.maxSizeKb || 500,
                 });
               }
-              if (!input.source || !(await readSource(input.source)))
-                input = { rejectedFile: true };
-            }
+              const file = input.source && (await readSource(input.source));
+              if (!file) input = { rejectedFile: true };
+              else if (file.mimeType === 'image/jpeg')
+                await assist(database, from, session, input, catalog, msg, file.bytes);
+            } else if (!input.document) await assist(database, from, session, input, catalog, msg);
           }
           await processMessage(database, {
+            sentAt: Number(msg.timestamp) * 1000,
             from,
             input,
             profileName,
@@ -445,7 +507,7 @@ export default async function handler(req, res) {
 }
 
 // Keep retries and concurrent deliveries atomic. External sends happen after commit.
-export async function processMessage(database, { from, input, profileName, catalog, id }) {
+export async function processMessage(database, { from, input, profileName, catalog, id, sentAt }) {
   const marker = eventRef(database, id);
   return database.runTransaction(async (tx) => {
     if ((await tx.get(marker)).exists) return [];
@@ -495,8 +557,7 @@ export async function processMessage(database, { from, input, profileName, catal
           ref: null,
           name: '',
         };
-    // First-time customers register (name, address, mobile) before the
-    // menu. A saved profile skips registration on later visits.
+    // Browsing is anonymous. Registration begins only after an explicit choice.
     if (!session.registered) {
       const profSnap = await tx.get(database.doc(`whatsappCustomers/${from}`));
       if (profSnap.exists) {
@@ -509,11 +570,15 @@ export async function processMessage(database, { from, input, profileName, catal
         };
         session.name = p.name;
         if (session.stage === 'register_start') session.stage = 'menu';
-      } else if (!session.stage || session.stage === 'menu') {
-        session.stage = 'register_start';
       }
     }
-    const { replies, operatorNotices } = await handleCustomer(
+    if (session.flowAt && Date.now() - session.flowAt > 900000) {
+      delete session.flowProfile;
+      delete session.flowToken;
+    }
+    if (Number.isFinite(sentAt) && sentAt > 0)
+      session.lastInbound = Math.max(session.lastInbound || 0, Math.min(Date.now(), sentAt));
+    const { replies, operatorNotices } = await saathi(
       store,
       session,
       input,
@@ -522,9 +587,6 @@ export async function processMessage(database, { from, input, profileName, catal
       catalog,
     );
     tx.set(sessionRef, { ...session, updatedAt: FieldValue.serverTimestamp() });
-    return finish([
-      ...replies.map((r) => [from, r]),
-      ...operatorNotices.map((n) => [OPERATOR_WA, n]),
-    ]);
+    return finish([...replies.map((r) => [from, r]), ...operatorNotices.map((n) => [OPERATOR_WA, n])]);
   });
 }

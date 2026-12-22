@@ -1,3 +1,4 @@
+import {SaathiInbox,notifyOrder} from './SaathiInbox';
 import {exactOrder,indiaTime, waSummary, displayName, isWhatsApp as isWA} from '../utils/waOrder.js';
 import '../admin.css';
 import {CatalogSequence} from './CatalogSequence'
@@ -989,7 +990,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
      if(reject&&!reason)return
      if(!confirm([o.orderNumber,o.customerName,money(o.priceInr),method==='Cash'?'Confirm cash received':utr,reject?'Reject reference? '+reason:method==='UPI'?'Confirm bank credit received':''].join('\n')))return
      safe(async()=>{
-       if(owner){await business('settle',{id:o.id,customerId:o.customerId,price:o.priceInr,status:o.status,payment:o.paymentStatus,utr,method,reason});desk.refresh()}
+       if(owner){await business('settle',{id:o.id,customerId:o.customerId,price:o.priceInr,status:o.status,payment:o.paymentStatus,utr,method,reason});desk.refresh();if(isLiveAdmin)await notifyOrder(o)}
        else await onAdminUpdateOrder(o,{paymentStatus:reject?'Rejected':'Verified',status:reject?'Awaiting Payment':'In Progress'},reason||method)
      },o.orderNumber+' · '+(reject?'Rejected':'Payment recorded'))
    }
@@ -1560,6 +1561,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           {/* ================================================================= */}
           {/* SECTION 1: DASHBOARD OVERVIEW                                     */}
           {/* ================================================================= */}
+          {activeSection==='dashboard'&&owner&&isLiveAdmin&&<SaathiInbox en={en}/>}
           {activeSection==='dashboard'&&<Overview en={en} owner={owner} orders={orders} messages={contactMessages} desk={desk} go={go} search={search} notices={examRadarItems} backup={onOpenBackupModal}/>}
           {/* ================================================================= */}
           {/* SECTION 2: COMPLETE SERVICE MANAGEMENT (CRUD)                     */}
@@ -2863,7 +2865,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                               if(editStatus==='Needs Customer Information'&&!editMissingPrompt.trim()){alert('Enter the information required');return}
                               if(editStatus==='Cancelled'&&selectedOrder.paymentStatus==='Verified'){alert('Use the refund workflow to cancel a paid order');return}
                               if(!confirm([selectedOrder.orderNumber,selectedOrder.customerName,money(selectedOrder.priceInr)+' → '+money(editPrice),selectedOrder.status+' → '+editStatus,'Save changes?'].join('\n')))return
-                              await safe(()=>onAdminUpdateOrder(selectedOrder,changes,'Order updated · '+editStatus),selectedOrder.orderNumber+' saved')
+                              await safe(async()=>{await onAdminUpdateOrder(selectedOrder,changes,'Order updated · '+editStatus);if(owner&&isLiveAdmin&&editStatus!==selectedOrder.status)await notifyOrder(selectedOrder)},selectedOrder.orderNumber+' saved')
 
                             }}
                             className="w-full min-h-[42px] px-4 py-2 bg-[#FF5C35] hover:bg-[#E04823] text-white text-xs font-bold rounded-lg transition-colors"
