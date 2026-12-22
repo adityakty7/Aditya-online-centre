@@ -4,6 +4,7 @@
   "crons": [{ "path": "/api/saathi", "schedule": "0 6 * * *" }],
   "functions": {
     "api/archive.js": { "includeFiles": "{api/_guard.js,api/_firebase.js,firebase-applet-config.json,private-build/source.zip}" },
+    "api/saathi.js": { "includeFiles": "firebase-applet-config.json" },
     "api/wa-file.js": { "includeFiles": "{api/_guard.js,api/_firebase.js,firebase-applet-config.json}" },
     "api/close-files.js": { "includeFiles": "{api/_guard.js,api/_firebase.js,api/_retention.js,firebase-applet-config.json}" },
     "api/business.js": { "includeFiles": "{api/_guard.js,api/_firebase.js,api/_business.js,api/_backups.js,firebase-applet-config.json}" }

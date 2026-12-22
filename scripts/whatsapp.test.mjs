@@ -72,6 +72,24 @@ for (let i = 0; i < Math.ceil(new Set(services.map((s) => s.category)).size / 9)
 }
 assert.equal(seen.size, services.length);
 console.log('WhatsApp menus reachable:', seen.size);
+const { ownerRelay } = await import('../api/saathi.js');
+let calls = 0;
+const proxy = async (url, options) => {
+  calls++;
+  assert.equal(url, 'https://aditya-online-centre.vercel.app/api/saathi');
+  assert.equal(options.redirect, 'error');
+  assert.equal(options.headers.Authorization, 'Bearer fixture');
+  assert.equal(options.headers['X-AOC-Relay'], '1');
+  return Response.json({ items: [] });
+};
+assert.equal((await ownerRelay({}, 'fixture', { action: 'list' }, proxy))[0], 403);
+assert.equal((await ownerRelay({ owner: true }, 'fixture', { action: 'unknown' }, proxy))[0], 400);
+assert.equal(calls, 0);
+assert.deepEqual(await ownerRelay({ owner: true }, 'fixture', { action: 'list' }, proxy), [
+  200,
+  { items: [] },
+]);
+assert.equal(calls, 1);
 if (!process.env.FIRESTORE_EMULATOR_HOST) process.exit(0);
 assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:8787');
 const projectId = 'demo-centre',

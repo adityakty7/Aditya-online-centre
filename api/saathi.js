@@ -124,6 +124,29 @@ export async function reminders(db, send = sendWhatsApp) {
       }).catch(() => {});
   }
 }
+// The website and the sender are separate deployments of this same Firebase app.
+// Only forward a verified owner's request to the fixed production sender, which
+// revalidates the ID token. Never forward cookies, guest traffic or redirects.
+export async function ownerRelay(actor, token, body, request = fetch) {
+  if (!actor?.owner) return [403, {}];
+  if (!['list', 'pause', 'resume', 'status', 'reply'].includes(body?.action)) return [400, {}];
+  const payload = JSON.stringify(body);
+  if (payload.length > 2048) return [413, {}];
+  const response = await request('https://aditya-online-centre.vercel.app/api/saathi', {
+    method: 'POST',
+    redirect: 'error',
+    headers: {
+      Authorization: 'Bearer ' + token,
+      'Content-Type': 'application/json',
+      'X-AOC-Relay': '1',
+    },
+    body: payload,
+    signal: AbortSignal.timeout(18000),
+  });
+  if (!response.headers.get('content-type')?.includes('application/json'))
+    return [response.ok ? 502 : response.status, {}];
+  return [response.status, await response.json()];
+}
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   if (
@@ -143,7 +166,17 @@ export default async function handler(req, res) {
   const actor = token && (await account(token).catch(() => null));
   if (!actor?.owner) return res.status(403).end();
   try {
-    if (process.env.WHATSAPP_BOT_ENABLED !== 'true') return res.status(503).end();
+    if (process.env.WHATSAPP_BOT_ENABLED !== 'true') {
+      if (
+        process.env.VERCEL_ENV !== 'production' ||
+        req.headers['x-aoc-relay'] ||
+        (process.env.VERCEL_PROJECT_ID !== 'prj_LEBEHYNWOw4DHDFt4nQUaBW9UMPv' &&
+          req.headers.host !== 'aditya-online-centre-jk87.vercel.app')
+      )
+        return res.status(503).end();
+      const [status, data] = await ownerRelay(actor, token, req.body);
+      return res.status(status).json(data);
+    }
     const app = service(await import('firebase-admin/app'));
     if (!app) return res.status(503).end();
     const [code, body] = await desk(getFirestore(app, database), actor, req.body || {});
