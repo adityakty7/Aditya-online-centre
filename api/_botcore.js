@@ -350,7 +350,7 @@ function menuListMessage(catalog = CATALOG, page = 0) {
   const counts = new Map();
   for (const s of services) counts.set(s.category || 'other', (counts.get(s.category || 'other') || 0) + 1);
   const categories = [...counts].map(([key,n]) => ({
-    id:'cat:'+key, title:categoryLabel(catalog,key).slice(0,24), description:n+' service(s)'
+    id:'cat:'+key, title:categoryLabel(catalog,key).slice(0,24), description:n+(n===1?' service':' services')
   }));
   return {
     kind:'list', body:'🙏 Aditya Online Centre · सेवा चुनें / Choose a service. Type STATUS for your order.',
@@ -562,7 +562,7 @@ async function handleCustomer(store, session, input, customerWa, profileName, ca
       });
       session.sources = [];
       session.mediaIds = [];
-      replies.push({ kind: 'text', text: `🎉 *Application confirmed!*\n\nRef #${ref}\nService: ${service.titleEn}\n💰 Price: ₹${service.priceInr}\nStatus: Submitted ✅\n\nType STATUS here to track your order. Documents are subject to review. Thank you! 🙏` });
+      replies.push({ kind: 'text', text: `*Centre order received*\n\nRef #${ref}\nService: ${service.titleEn}\n💰 Price: ₹${service.priceInr}\nPayment pending · Manual review required\n\nType STATUS here to track your order. Documents are subject to review. Thank you! 🙏` });
       operatorNotices.push(`🔔 *New WhatsApp order*\nRef: ${ref}\nService: ${service.titleEn} (₹${service.priceInr})\nCustomer: ${session.name || ''} (${customerWa})\nDocuments: ${session.docsReceived} received · minimum ${need} required${session.docsReceived >= need ? '' : ' ⚠️ incomplete'}`);
       return { replies, operatorNotices };
     }

@@ -1,3 +1,6 @@
+import { docsFor } from './_guide.js';
+import { payable, paymentConfig } from './_waPay.js';
+import { screen } from './_screen.js';
 // Aditya Online Center — WhatsApp Cloud API webhook (Vercel serverless function).
 // Receives customer messages, runs the bot core (./_botcore.js), stores sessions
 // and orders in the website's Firestore database, and replies via the Graph API.
@@ -38,6 +41,17 @@ export async function sendWhatsApp(to, message) {
       to,
       type: 'text',
       text: { body: typeof message === 'string' ? message : message.text },
+    };
+  } else if (message.kind === 'url') {
+    payload = {
+      messaging_product: 'whatsapp',
+      to,
+      type: 'interactive',
+      interactive: {
+        type: 'cta_url',
+        body: { text: message.body },
+        action: { name: 'cta_url', parameters: { display_text: message.cta, url: message.url } },
+      },
     };
   } else if (message.kind === 'flow') {
     payload = {
@@ -105,6 +119,7 @@ export async function sendWhatsApp(to, message) {
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(8000),
   });
+  if (res.status === 400 && message.kind === 'url') return sendWhatsApp(to, message.text);
   if (res.status === 400 && message.art) return sendWhatsApp(to, { ...message, art: null });
   if (res.status === 400 && message.kind === 'flow')
     return sendWhatsApp(to, 'Type CHAT for registration.');
@@ -128,12 +143,17 @@ export function mapServiceDoc(id, d) {
           labelEn: x.labelEn || x.labelHi,
           labelHi: x.labelHi || x.labelEn,
           required: x.required !== false,
-          maxSizeKb: x.maxSizeKb || 500,
+          maxSizeKb: Math.max(50, Math.min(500, Number(x.maxSizeKb) || 500)),
+          docId: x.docId || '',
+          instructionsEn: x.instructionsEn || '',
+          instructionsHi: x.instructionsHi || '',
         }));
     }
   } catch {
     /* fall through to plain lists */
   }
+  if (/^No files needed\|\|/i.test(d.requiredDocs || '') && !docs.length)
+    d = { ...d, requiredDocsEn: [] };
   if (!docs.length && Array.isArray(d.requiredDocsEn) && d.requiredDocsEn.length) {
     docs = d.requiredDocsEn.map((label, i) => ({
       labelEn: label,
@@ -143,19 +163,49 @@ export function mapServiceDoc(id, d) {
     }));
   }
   if (!docs.length && typeof d.requiredDocs === 'string' && d.requiredDocs.trim()) {
-    docs = d.requiredDocs
-      .split(/[\n,;]+/)
-      .map((x) => x.trim())
-      .filter(Boolean)
-      .map((label) => ({
-        labelEn: label,
-        labelHi: label,
-        required: true,
-        maxSizeKb: 500,
-      }));
+    const [en, hi] = d.requiredDocs.split('||');
+    const hindi = hi?.split(/[,;\n]+/);
+    if (!/^No files needed/i.test(en))
+      docs = en
+        .split(/[,;\n]+/)
+        .map((v) => v.trim())
+        .filter(Boolean)
+        .map((label, i) => ({
+          labelEn: label,
+          labelHi: hindi?.[i] || label,
+          required: true,
+          maxSizeKb: 500,
+        }));
+  }
+  const minimize = [
+    'srv-aadhaar-pan-update',
+    'srv-scholarship-admission',
+    'srv-citizen-form-support',
+  ].includes(id);
+  docs = docs.filter(
+    (d) =>
+      !(minimize || id === 'srv-hindi-english-typing') ||
+      !['doc-aadhaar-card', 'doc-bank-passbook', 'doc-pan-card'].includes(d.docId),
+  );
+  for (const doc of docs) {
+    if (
+      minimize ||
+      /\((optional|opt|वैकल्पिक)\)$/i.test(doc.labelEn) ||
+      (id === 'srv-modern-resume' && /10th|matric/i.test(doc.labelEn))
+    )
+      doc.required = false;
+    if (id.startsWith('srv-bihar-land-') && doc.docId === 'doc-handwritten-draft') {
+      doc.labelEn = 'Relevant land record (redacted)';
+      doc.labelHi = 'संबंधित भूमि रिकॉर्ड (निजी जानकारी ढकें)';
+    }
   }
   return {
     id,
+    unknown: !docs.length && !/^No files needed\|\|/i.test(d.requiredDocs || ''),
+    portal:
+      String(d.instructionsEn || '')
+        .match(/https:\/\/[a-z0-9.-]+\.(?:gov|nic)\.in\/[^\s]*/i)?.[0]
+        ?.slice(0, 150) || '',
     category: d.category || 'other',
     titleEn: d.titleEn || d.titleHi || id,
     titleHi: d.titleHi || d.titleEn || id,
@@ -219,6 +269,37 @@ function makeStore(database, tx, work) {
       tx.create(ref, { token });
       tx.create(database.doc('billLinks/' + token), { online: true, id, uid });
       return token;
+    },
+    async reportPayment(id, o, utr) {
+      if (
+        !payable(o) ||
+        !paymentConfig((await tx.get(database.doc('settings/payment_config'))).data())
+      )
+        return false;
+      const order = database.doc('orders/' + id);
+      const other = await tx.get(
+        database.collection('orders').where('paymentUtr', '==', utr).limit(2),
+      );
+      if (other.docs.some((x) => x.id !== id) || utr === o.paymentUtr) return false;
+      tx.update(order, {
+        paymentUtr: utr,
+        paymentStatus: 'Pending Verification',
+        status: 'Payment Verification',
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      const event = order.collection('history').doc();
+      tx.create(event, {
+        historyId: event.id,
+        orderId: id,
+        customerId: o.customerId,
+        status: 'Payment Verification',
+        note: 'WhatsApp UPI reference received for manual review',
+        actorUid: o.customerId,
+        actorRole: 'customer',
+        actorName: 'WhatsApp customer',
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      return true;
     },
     async rate(id, stars) {
       tx.set(database.doc('whatsappRatings/' + id), { stars, at: FieldValue.serverTimestamp() });
@@ -287,7 +368,7 @@ function makeStore(database, tx, work) {
         serviceCategory: service.category,
         priceInr: service.priceInr,
         estimatedCompletion: service.estimatedTimeEn,
-        formResponsesSummary: `WhatsApp bot order. ${docsReceived} received · minimum ${docsRequired} required.`,
+        formResponsesSummary: `WhatsApp · Manual document review required. ${docsReceived} received · minimum ${docsRequired} required.`,
         customerNotes: 'Order placed via WhatsApp bot',
         status: 'Submitted',
         paymentStatus: 'Unpaid',
@@ -468,10 +549,8 @@ export default async function handler(req, res) {
               (session.mediaIds?.length || 0) < 20
             ) {
               const service = catalog.services.find((s) => s.id === session.serviceId);
-              const slot = session.mediaIds?.length || 0;
-              const req = service?.docs.slice().sort((a, b) => Number(b.required) - Number(a.required))[
-                slot
-              ];
+              const slot = session.replaceSlot ?? (session.mediaIds?.length || 0);
+              const req = service && docsFor(service)[slot];
               if (input.source) {
                 Object.assign(input.source, {
                   slot,
@@ -482,9 +561,14 @@ export default async function handler(req, res) {
               }
               const file = input.source && (await readSource(input.source));
               if (!file) input = { rejectedFile: true };
-              else if (file.mimeType === 'image/jpeg')
-                await assist(database, from, session, input, catalog, msg, file.bytes);
-            } else if (!input.document) await assist(database, from, session, input, catalog, msg);
+              else if (file.mimeType === 'image/jpeg') {
+                const reason = await screen(file.bytes, req?.labelEn || '');
+                if (reason) input = { screenError: reason };
+                else await assist(database, from, session, input, catalog, msg, file.bytes);
+              } else if (/passport.size photo/i.test(req?.labelEn))
+                input = { screenError: 'portrait' };
+            } else if (input.document) input = { rejectedFile: true };
+            else if (!input.document) await assist(database, from, session, input, catalog, msg);
           }
           await processMessage(database, {
             sentAt: Number(msg.timestamp) * 1000,
@@ -587,6 +671,9 @@ export async function processMessage(database, { from, input, profileName, catal
       catalog,
     );
     tx.set(sessionRef, { ...session, updatedAt: FieldValue.serverTimestamp() });
-    return finish([...replies.map((r) => [from, r]), ...operatorNotices.map((n) => [OPERATOR_WA, n])]);
+    return finish([
+      ...replies.map((r) => [from, r]),
+      ...operatorNotices.map((n) => [OPERATOR_WA, n]),
+    ]);
   });
 }

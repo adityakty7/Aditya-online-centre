@@ -52,3 +52,24 @@ for(const {ref,data} of writes){
   assert.equal(data.priceInr,rates[ref.slice(9)].total);
 }
 console.log('Price checks passed for 62 services, option totals, links and guarded migration.');
+
+{
+ const {mapServiceDoc}=await import('../api/whatsapp-webhook.js')
+ const {getServiceDocumentRequirements}=await import('../src/utils/rules.ts')
+ const {saathi}=await import('../api/_saathi.js')
+ const {readFileSync,existsSync}=await import('node:fs')
+ const rows=withBiharServices(JSON.parse(readFileSync('scripts/public-catalogue.json'))).filter(s=>s.isActive!==false)
+ const services=rows.map(d=>mapServiceDoc(d.id,d))
+ const fields=d=>[d.labelEn,d.required]
+ for(const [i,row] of rows.entries()){
+ assert.deepEqual(services[i].docs.map(fields),getServiceDocumentRequirements(row).map(fields),row.id)
+ for(const lang of ['en','hi','mix']){
+ const {replies:[m]}=await saathi({}, {stage:'menu',lang},{selectId:row.id},'demo','',{services})
+ assert(existsSync('public/saathi/'+m.art+'.jpg'))
+ assert(m.text.includes('https://adityaonlinecentre.dpdns.org'))
+ assert(m.text.length<=1024)
+ if(row.id==='srv-bihar-caste-certificate')assert.match(m.text,/III/)
+ }
+ }
+ console.log('PASS: WhatsApp and web document lists agree for '+rows.length+' services, three languages and category art')
+}

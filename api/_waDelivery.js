@@ -94,7 +94,7 @@ async function saveSource(db, job, file) {
       uploadedByRole: 'customer',
       fileCategory: 'customer_document',
       documentTypeId: 'doc-additional-supporting',
-      documentLabelEn: 'WhatsApp attachment',
+      documentLabelEn: job.source?.label || 'WhatsApp attachment',
       documentLabelHi: 'WhatsApp दस्तावेज़',
       dataUrl: '',
       fileName: 'WhatsApp-' + job.index + '.' + extension,

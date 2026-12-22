@@ -39,3 +39,31 @@ console.log(
   packed.bytes.length,
   'bytes, orientation, blur and PDF round trip',
 );
+
+import { screen } from '../api/_screen.js';
+import qrcode from 'qrcode-generator';
+const portrait = 'public/assets/owner/aditya-kumar-blazer.jpg';
+assert.equal(await screen(portrait, 'Passport-size Photo'), '');
+const panel = await sharp(portrait).resize(360, 420).toBuffer();
+const group = await sharp({ create: { width: 720, height: 420, channels: 3, background: 'white' } })
+  .composite([
+    { input: panel, left: 0, top: 0 },
+    { input: panel, left: 360, top: 0 },
+  ])
+  .jpeg()
+  .toBuffer();
+assert.equal(await screen(group, 'Passport-size Photo'), 'group');
+assert.equal(await screen('public/saathi/guide.jpg', 'Address Proof'), 'banner');
+for (const [content, expected] of [
+  ['upi://pay?pa=test@upi', 'payment'],
+  ['https://example.org/verify', ''],
+]) {
+  const qr = qrcode(0, 'M');
+  qr.addData(content);
+  qr.make();
+  const sample = await sharp(Buffer.from(qr.createSvgTag(8, 32)))
+    .jpeg()
+    .toBuffer();
+  assert.equal(await screen(sample, 'Date of Birth Proof'), expected);
+}
+console.log('PASS: local portrait, group, guide, UPI QR and ordinary QR');

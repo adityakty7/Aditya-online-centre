@@ -91,12 +91,14 @@ async function receipt(b: Bill, en: boolean, width: string, upi: string) {
     line(en ? 'Total' : 'कुल', money(b.total), true);
     if (!b.voided) {
       for (const p of b.payments)
-        line(b.online ? (en ? 'Verified' : 'सत्यापित') : date(p.at) + ' · ' + p.method, money(p.amount));
+        line(
+          b.online ? (en ? 'Verified' : 'सत्यापित') : date(p.at) + ' · ' + p.method,
+          money(p.amount),
+        );
       line(en ? 'Balance due' : 'बकाया', money(b.total - b.paid), true);
       if (!b.paid && b.total) line(en ? 'Payment not verified.' : 'भुगतान की पुष्टि बाकी है।');
     } else line(en ? 'Void · do not pay' : 'रद्द · भुगतान न करें');
-    if (b.online)
-      line(en ? 'Use the balance due for this order.' : 'इस ऑर्डर की बकाया राशि ही दें।');
+    if (b.online) line(en ? 'Use the balance due for this order.' : 'इस ऑर्डर की बकाया राशि ही दें।');
     const codes = [
       { url: verifyLink(b), caption: en ? 'Check invoice' : 'बिल जाँचें' },
       { url: upi, caption: en ? 'Pay by UPI' : 'UPI भुगतान' },
@@ -204,14 +206,12 @@ export function BillActions({
       const w = width === 'A4' ? 595.28 : (Number(width) * 72) / 25.4;
       const h = width === 'A4' ? 841.89 : (w * png.height) / png.width;
       const scale = Math.min(w / png.width, h / png.height);
-      pdf
-        .addPage([w, h])
-        .drawImage(png, {
-          x: (w - png.width * scale) / 2,
-          y: h - png.height * scale,
-          width: png.width * scale,
-          height: png.height * scale,
-        });
+      pdf.addPage([w, h]).drawImage(png, {
+        x: (w - png.width * scale) / 2,
+        y: h - png.height * scale,
+        width: png.width * scale,
+        height: png.height * scale,
+      });
       const file = new File([new Uint8Array(await pdf.save())], name, { type: 'application/pdf' });
       if (share && navigator.canShare?.({ files: [file] }))
         await navigator.share({ files: [file], title: name });
@@ -219,9 +219,7 @@ export function BillActions({
         download(file, name);
         if (share)
           warn(
-            en
-              ? 'PDF saved. Attach it in WhatsApp or email.'
-              : 'PDF सेव हुई। WhatsApp या ईमेल में भेजें।',
+            en ? 'PDF saved. Attach it in WhatsApp or email.' : 'PDF सेव हुई। WhatsApp या ईमेल में भेजें।',
           );
       }
     } catch (e) {
@@ -341,13 +339,157 @@ export function VerifyInvoice({ token }: { token: string }) {
     paid: number;
     date: string;
     voided: boolean;
+    wa?: boolean;
+    created?: number;
+    checking?: boolean;
+    retry?: boolean;
+    settings?: Pick<CenterSettings, 'upiId' | 'payeeName' | 'isUpiConfigured'>;
   }>();
+  const [utr, setUtr] = React.useState('');
+  const [copied, copy] = React.useState(false);
   const [failed, fail] = React.useState(false);
   React.useEffect(() => {
     business<NonNullable<typeof result>>('verify', { token })
       .then(set)
       .catch(() => fail(true));
   }, [token]);
+  const config = result?.settings;
+  const payable = !!(
+    result &&
+    result.wa &&
+    !result.voided &&
+    !result.paid &&
+    !result.checking &&
+    config?.isUpiConfigured &&
+    result.total > 0
+  );
+  const link =
+    payable && config && result
+      ? buildDynamicUpiUri({
+          upiId: config.upiId,
+          payeeName: config.payeeName,
+          amountInr: result.total,
+          orderNumber: result.id,
+        })
+      : '';
+  const message = 'UTR ' + result?.id + ' ' + utr;
+  const [locked, lock] = React.useState(false);
+  React.useEffect(() => {
+    const refresh = () => {
+      if (result?.wa && document.visibilityState === 'visible')
+        business<NonNullable<typeof result>>('verify', { token })
+          .then(set)
+          .catch(() => lock(true));
+    };
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
+  }, [result?.wa]);
+  if (result?.wa) {
+    const paid = result.total > 0 && result.total === result.paid;
+    const status = result.voided
+      ? 'Cancelled · भुगतान न करें'
+      : paid
+        ? 'Payment verified · भुगतान मिला'
+        : result.checking
+          ? 'Checking payment · दोबारा भुगतान न करें'
+          : result.retry
+            ? 'Payment not verified · पहले मदद लें'
+            : 'Payment pending · भुगतान बाकी';
+    return (
+      <main className="biz panel verify-bill wa-bill">
+        <header>
+          <span>ADITYA ONLINE CENTRE</span>
+          <h1>{money(result.total)}</h1>
+          <strong>{status}</strong>
+          <p>
+            {result.id} · {result.date}
+          </p>
+        </header>
+        {link && config ? (
+          <section>
+            <p>
+              {config.payeeName} · {config.upiId}
+            </p>
+            <p>अगर पैसे कट गए हैं तो दोबारा भुगतान न करें। बैंक रेफरेंस भेजें।</p>
+            {!locked && !result.retry && (
+              <a className="pay-now" onClick={() => lock(true)} href={link}>
+                Pay {money(result.total)} using UPI ↗
+              </a>
+            )}
+            {(locked || result.retry) && (
+              <details>
+                <summary>Payment failed? • Retry</summary>
+                <p>पहले बैंक में जाँचें कि पैसे नहीं कटे हैं।</p>
+                <a className="pay-now" href={link}>
+                  Retry {money(result.total)}
+                </a>
+              </details>
+            )}
+            <label>
+              Already paid? • 12 अंकों का UPI बैंक रेफरेंस
+              <input
+                value={utr}
+                maxLength={12}
+                autoComplete="off"
+                inputMode="numeric"
+                onChange={(e) => {
+                  setUtr(e.target.value.replace(/[^0-9]/g, ''));
+                  copy(false);
+                }}
+                placeholder="UTR / RRN"
+              />
+            </label>
+            <p>नीचे का मैसेज कॉपी करके उसी WhatsApp चैट में भेजें। OTP या PIN कभी न भेजें।</p>
+            {utr.length === 12 && (
+              <>
+                <code>{message}</code>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(message);
+                      copy(true);
+                    } catch {
+                      copy(false);
+                    }
+                  }}
+                >
+                  {copied ? 'Copied • WhatsApp में भेजें' : 'Copy for WhatsApp'}
+                </button>
+              </>
+            )}
+          </section>
+        ) : (
+          !paid &&
+          !result.voided &&
+          !result.checking && <p>UPI unavailable • WhatsApp पर Help लिखें।</p>
+        )}
+        <button type="button" onClick={() => location.reload()}>
+          Refresh status
+        </button>
+        <BillActions
+          en
+          bill={{
+            id: result.id,
+            created: result.created!,
+            customer: 'WhatsApp order',
+            phone: '',
+            items: [
+              { name: 'Digital service assistance', qty: 1, rate: result.total, government: false },
+            ],
+            discount: 0,
+            paid: result.paid,
+            total: result.total,
+            voided: result.voided,
+            payments: [],
+            online: true,
+            token,
+          }}
+        />
+        <a href="/">Aditya Online Centre →</a>
+      </main>
+    );
+  }
   return (
     <main className="biz panel verify-bill">
       <h1>Aditya Online Centre</h1>

@@ -2,6 +2,47 @@ import sharp from 'sharp';
 import { mkdir } from 'node:fs/promises';
 await mkdir('public/saathi', { recursive: true });
 const cards = {
+  voter: [
+    'Voter ID',
+    'New voter  /  Updates',
+    'M-82 -56H82V56H-82Z M-34 -30a16 16 0 1 0 .01 0 M-60 31q25 -40 50 0 M15 -20h42 M15 10h32',
+  ],
+  bihar: [
+    'Bihar services',
+    'Certificates  /  Local records',
+    'M-79 -29L0 -73L79 -29Z M-54 -9v60 M0 -9v60 M54 -9v60 M-80 70H80',
+  ],
+  study: [
+    'Education',
+    'Forms  /  Scholarships',
+    'M-85 -20L0 -60L85 -20L0 20Z M-52 1v38q52 36 104 0V1 M79 -16v70',
+  ],
+  identity: [
+    'Identity desk',
+    'PAN  /  Aadhaar  /  Passport',
+    'M-60 -75h120V75H-60Z M-34 -14a34 34 0 1 0 68 0a34 34 0 1 0 -68 0 M-27 47h54',
+  ],
+  travel: [
+    'Travel desk',
+    'Travel  /  Transport',
+    'M-80 35L-59 -42H59L80 35Z M-65 38v23 M65 38v23 M-56 6h12 M44 6h12',
+  ],
+  studio: [
+    'Digital studio',
+    'Design  /  Files  /  Careers',
+    'M-76 -60H76V38H-76Z M0 38v28 M-37 67h74 M-20 -33l-22 22 22 22 M20 -33l22 22 -22 22',
+  ],
+  business: [
+    'Business',
+    'Registrations  /  Support',
+    'M-78 -35H78V62H-78Z M-28 -35v-28h56v28 M-78 5H78 M0 0v22',
+  ],
+  support: [
+    'Citizen help',
+    'Requests  /  Applications',
+    'M-60 -70H60V70H-60Z M-30 -30h60 M-30 0h60 M-30 30h30',
+  ],
+
   welcome: [
     'AOC Saathi',
     'How can we help?',

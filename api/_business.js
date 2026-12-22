@@ -1,3 +1,4 @@
+import {payable,paymentConfig} from './_waPay.js';
 import { randomBytes, createHash } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 
@@ -255,6 +256,7 @@ export async function business(db, actor, b) {
       const order = (await db.collection('orders').doc(link.id).get()).data();
       check(order && order.customerId === link.uid, 'Invoice not found');
       return {
+        ...(/^whatsapp-\d{7,15}$/.test(link.uid)?{wa:true,created:order.createdAt.toMillis(),checking:order.paymentStatus==='Pending Verification',retry:order.paymentStatus==='Rejected',settings:payable(order)?paymentConfig((await db.doc('settings/payment_config').get()).data()):null}:{}),
         id: link.id,
         total: order.priceInr,
         paid: order.paymentStatus === 'Verified' ? order.priceInr : 0,

@@ -204,3 +204,12 @@
     gap: 8px;
   }
 }
+.biz.wa-bill {margin:clamp(12px,4vh,48px) auto; padding:18px;overflow-wrap:anywhere;background:#fffdf9;color:#142039;box-shadow:0 12px 50px #111d3820;border-radius:24px}
+.wa-bill header{background:radial-gradient(ellipse at right top,#522f40,#101b34 72%);color:#fff8e8;padding:24px;border-radius:18px}
+.wa-bill header span{letter-spacing:.16em;font-size:11px;color:#ffb384}
+.wa-bill header h1{font-size:40px;color:inherit;margin:12px 0}
+.wa-bill header p{color:#dae2ee;font-size:13px}
+.wa-bill section{padding:14px 4px}
+.wa-bill .pay-now{display:block;background:#ff995f;color:#121c32;font-weight:800;text-align:center;padding:14px;border-radius:14px;margin:14px 0}
+.wa-bill label,.wa-bill input,.wa-bill code{display:block;width:100%;margin:12px 0}
+.wa-bill code{user-select:all}

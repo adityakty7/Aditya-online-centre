@@ -2,7 +2,7 @@ import { account, database, service } from './_firebase.js';
 import { allowPost } from './_guard.js';
 import { sendWhatsApp } from './whatsapp-webhook.js';
 import { getFirestore } from 'firebase-admin/firestore';
-import { statusCard } from './_saathi.js';
+import { statusCard, site } from './_saathi.js';
 import { createHash } from 'node:crypto';
 const hash = (s) => createHash('sha256').update(s).digest('hex');
 export async function desk(db, actor, b, send = sendWhatsApp) {
@@ -53,7 +53,12 @@ export async function desk(db, actor, b, send = sendWhatsApp) {
     if (notify) {
       o = (await tx.get(db.doc('orders/' + b.id))).data();
       to = (await tx.get(db.doc('whatsappOrders/' + b.id))).data()?.customerWa;
-      if (!/^\d{7,15}$/.test(to) || !o || o.customerId !== 'whatsapp-' + to || o.orderNumber !== b.id)
+      if (
+        !/^\d{7,15}$/.test(to) ||
+        !o ||
+        o.customerId !== 'whatsapp-' + to ||
+        o.orderNumber !== b.id
+      )
         return { code: 404 };
     }
     const ref = sessions.doc(to),
@@ -67,8 +72,40 @@ export async function desk(db, actor, b, send = sendWhatsApp) {
     if (!(s.lastInbound > Date.now() - 86340000) || s.lastInbound > Date.now())
       return { code: 409, error: 'WhatsApp window closed. Ask the customer to message first.' };
     if (notify && s.human) return { code: 409, error: 'Automation paused for handover.' };
-    const text = notify ? statusCard(b.id, o, s) + '\nINVOICE · STATUS · HELP' : b.text.trim();
-    const token = hash(JSON.stringify([to, text, notify ? o.updatedAt?.toMillis() : s.lastInbound]));
+    let text = notify ? '' : b.text.trim();
+    if (notify) {
+      const invoice = (await tx.get(db.doc('onlineInvoices/' + b.id))).data();
+      const receipt = o.paymentStatus === 'Verified';
+      const label =
+        s.lang === 'hi'
+          ? receipt
+            ? 'रसीद देखें'
+            : 'बिल देखें'
+          : s.lang === 'en'
+            ? receipt
+              ? 'Receipt'
+              : 'View bill'
+            : receipt
+              ? 'Receipt dekhein'
+              : 'Bill dekhein';
+      text = {
+        kind: 'buttons',
+        text: statusCard(b.id, o, s),
+        art: receipt ? 'paid' : 'order',
+        buttons: [
+          { id: 'invoice:' + b.id, title: label },
+          { id: 'human', title: s.lang === 'hi' ? 'मदद' : 'Help' },
+        ],
+      };
+      if (receipt && /^[a-f0-9]{48}$/.test(invoice?.token || '')) {
+        const url = site + '/#bill=' + invoice.token;
+        text = { kind: 'url', url, body: text.text, cta: label, text: text.text + '\n' + url };
+      }
+    }
+
+    const token = hash(
+      JSON.stringify([to, text, notify ? o.updatedAt?.toMillis() : s.lastInbound]),
+    );
     const event = db.doc('whatsappOutbound/' + token);
     const existing = (await tx.get(event)).data();
     if (existing) return { code: existing.state === 'accepted' ? 200 : 409 };
@@ -86,7 +123,10 @@ export async function desk(db, actor, b, send = sendWhatsApp) {
       });
     tx.update(job.event, { state: ok ? 'accepted' : status ? 'failed' : 'unknown' });
   });
-  return [ok ? 200 : 502, ok ? {} : { error: 'Delivery not confirmed. Check Meta before retrying.' }];
+  return [
+    ok ? 200 : 502,
+    ok ? {} : { error: 'Delivery not confirmed. Check Meta before retrying.' },
+  ];
 }
 export async function reminders(db, send = sendWhatsApp) {
   const now = Date.now();

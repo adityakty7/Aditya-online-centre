@@ -10,7 +10,9 @@ import {
 } from './_botcore.js';
 import { needsQuote, publicService } from './_pricing.js';
 import { randomUUID } from 'node:crypto';
-export const site = 'https://aditya-online-centre-jk87.vercel.app';
+import { site, tr, guide, name, serviceInfo, docsFor, polish, artFor, short } from './_guide.js';
+import { billCard, statusCard } from './_waPay.js';
+export { site, statusCard };
 const txt = (text) => ({ kind: 'text', text });
 const buttons = (text, ...items) => ({
   kind: 'buttons',
@@ -18,7 +20,6 @@ const buttons = (text, ...items) => ({
   buttons: items.map(([id, title]) => ({ id, title: title.slice(0, 20) })),
 });
 const result = (...replies) => ({ replies, operatorNotices: [] });
-const tr = (s, en, hi, mix) => (s.lang === 'en' ? en : s.lang === 'hi' ? hi : mix || en);
 const title = (s, item) => (s.lang === 'hi' ? item.titleHi : item.titleEn);
 const langMenu = () =>
   buttons(
@@ -56,72 +57,93 @@ export function find(query, services) {
             (w) =>
               w.length >= 4 &&
               words.has(w) &&
-              !['certificate', 'service', 'assistance', 'support', 'card', 'form', 'application'].includes(w),
+              ![
+                'certificate',
+                'service',
+                'assistance',
+                'support',
+                'card',
+                'form',
+                'application',
+              ].includes(w),
           ),
     ),
   );
 }
 const privateText = (t) => /@|(?:\d[ .-]*){4}|\b(otp|password|pin|cvv)\b|ओटीपी|पासवर्ड/iu.test(t);
 const quote = (x) => needsQuote(x.id) || publicService(x).priceInr !== x.priceInr;
-export function statusCard(ref, o, s = {}) {
-  const steps = ['Submitted', 'Under Review', 'In Progress', 'Completed', 'Delivered'],
-    i = steps.indexOf(o.status);
-  return [
-    '*AOC Saathi · ' + ref + '*',
-    title(
-      s,
-      o.serviceTitleHi
-        ? { titleHi: o.serviceTitleHi, titleEn: o.serviceTitleEn }
-        : { titleEn: o.serviceTitleEn, titleHi: o.serviceTitleEn },
-    ),
-    i < 0 ? '' : '🟠'.repeat(i + 1) + '⚪'.repeat(4 - i),
-    o.status + ' · ₹' + o.priceInr + ' · ' + o.paymentStatus,
-  ]
-    .filter(Boolean)
-    .join('\n');
-}
 function prompt(s, item) {
-  const docs = item.docs.filter((x) => x.required),
+  const t = (...a) => tr(s, ...a),
+    docs = docsFor(item),
     n = s.docsReceived || 0,
-    next = docs[n],
-    cap = docs.length;
-  const t = (...a) => tr(s, ...a);
-  const body = [
-    '*' + title(s, item) + '* · ' + priceLabel(item),
-    cap
-      ? Math.min(n, cap) +
+    required = docs.filter((d) => d.required).length;
+  const slot = s.replaceSlot ?? n,
+    next = docs[slot],
+    ready = n >= required && s.replaceSlot == null;
+  const lines = ['*' + title(s, item) + '* · ' + priceLabel(item)];
+  if (required)
+    lines.push(
+      '📂 ' +
+        Math.min(n, required) +
         '/' +
-        cap +
+        required +
         ' ' +
-        t('received', 'प्राप्त', 'mil gaye') +
-        ' · ' +
-        '●'.repeat(Math.min(n, cap)) +
-        '○'.repeat(Math.max(0, cap - n))
-      : '',
-    next
-      ? t('Send next', 'अब भेजें', 'Ab bhejein') +
-        ' → *' +
-        (s.lang === 'hi' ? next.labelHi : next.labelEn) +
-        '*'
-      : t('Ready for review.', 'जाँच के लिए तैयार।', 'Sabhi zaroori files mil gayi hain.'),
-    t(
-      'Done saves files privately for this order until closure. Never send OTPs.',
-      'Done से फाइलें ऑर्डर बंद होने तक निजी रूप से सेव होंगी। OTP न भेजें।',
-      'Done par files order band hone tak private save hongi. OTP na bhejein.',
-    ),
-    t(
-      'UNDO removes last file · BACK pauses',
-      'UNDO आखिरी फाइल हटाएगा · BACK से रोकें',
-      'UNDO se last file hataein · BACK se rokein',
-    ),
-  ]
-    .filter(Boolean)
-    .join('\n');
+        t('required files received', 'ज़रूरी फाइलें मिलीं', 'zaroori files mili'),
+    );
+  if (ready)
+    lines.push(
+      t(
+        'Review before placing your order. Files still need checking.',
+        'ऑर्डर से पहले सूची देखें। जाँच अभी बाकी है।',
+        'Order se pehle list dekhein. Files ki jaanch baaki hai.',
+      ),
+    );
+  for (const [i, d] of docs.entries())
+    if (i < n || d.required) lines.push((i < n ? '✓ ' : '○ ') + short(name(s, d), 55));
+  if (next)
+    lines.push(
+      '\n' +
+        (s.replaceSlot != null
+          ? t('Replace', 'बदलें', 'Badlein')
+          : next.required
+            ? t('Send now', 'अब भेजें', 'Ab bhejein')
+            : t(
+                'Optional • skip by confirming',
+                'वैकल्पिक • छोड़ने के लिए पुष्टि करें',
+                'Optional • Skip karne ke liye confirm karein',
+              )) +
+        ' · *' +
+        name(s, next) +
+        '*',
+      guide(s, item, next),
+    );
+  if (!n && docs.length)
+    lines.push(
+      t(
+        'Send one file at a time. No OTP or PIN.',
+        'एक बार में एक फाइल। OTP या PIN न भेजें।',
+        'Ek baar mein ek file. OTP ya PIN na bhejein.',
+      ),
+    );
+  if (ready)
+    lines.push(
+      t(
+        'Confirm to save the supplied details privately for this order until closure.',
+        'पुष्टि करने पर विवरण ऑर्डर बंद होने तक निजी रूप से रखे जाएंगे।',
+        'Confirm karne par details is order ke liye closure tak private rahengi.',
+      ),
+    );
   return buttons(
-    body,
-    next ? ['guide', t('Photo guide', 'फोटो कैसे लें', 'Photo guide')] : ['done', '✓ Done'],
-    n ? ['undo', t('Undo last', 'पिछली हटाएँ', 'Undo')] : ['back', t('Back', 'वापस', 'Back')],
-    ['later', t('Pause 24h draft', 'बाद में', 'Baad mein')],
+    lines.join('\n'),
+    ready
+      ? ['done', t('Place order', 'ऑर्डर भेजें', 'Confirm order')]
+      : ['guide', t('Photo guide', 'फोटो गाइड', 'Photo guide')],
+    s.replaceSlot != null
+      ? ['keep', t('Keep original', 'पुरानी रखें', 'Purani rakhein')]
+      : n
+        ? ['replace', t('Change file', 'फाइल बदलें', 'File badlein')]
+        : ['back', t('Back', 'वापस', 'Wapas')],
+    ['later', t('Pause', 'बाद में', 'Baad mein')],
   );
 }
 export async function saathi(store, s, input, wa, profile, catalog) {
@@ -137,28 +159,35 @@ export async function saathi(store, s, input, wa, profile, catalog) {
     track = ['status', t('Track order', 'ऑर्डर देखें', 'Order dekhein')];
   const core = () => handleCustomer(store, s, input, wa, profile, catalog);
   const item = lookup(s.serviceId);
+  if (!s.lang) s.lang = /[\u0900-\u097f]/.test(raw) ? 'hi' : 'mix';
   const draft = s.stage === 'collecting' && item;
   const home = () => ({
     ...buttons(
-      '*Aditya Online Centre  /  Saathi*\n' +
+      '*Aditya Online Centre*\n' +
         t('Hello', 'नमस्ते', 'Namaste') +
         (validName(s.name) ? ' ' + s.name.split(' ')[0] : '') +
-        '! ' +
+        ' 👋\n' +
         t(
-          'What do you need? Try “lost PAN”.',
-          'क्या काम है? जैसे “जाति प्रमाण पत्र”।',
-          'Kya kaam hai? Jaise “niwas banwana hai”.',
+          'Choose a service or type your request, e.g. “new voter ID”.',
+          'सेवा चुनें या अपना काम लिखें, जैसे “जाति प्रमाण पत्र”।',
+          'Service chunein ya likhein, jaise “niwas banwana hai”.',
         ) +
-        '\nLanguage · Invoice · Refer · Help · Suggest' +
-        (process.env.SAATHI_AI_KEY ? ' · AI · Voice' : '') +
-        (draft ? '\n↳ ' + title(s, item) + ' · ' + s.docsReceived + ' files' : ''),
+        (draft ? '\n📂 ' + t('Draft', 'अधूरा ऑर्डर', 'Adhoora kaam') + ' · ' + title(s, item) : '') +
+        '\n🌐 ' +
+        site +
+        '\n' +
+        t(
+          'Type Language to switch.',
+          'भाषा बदलने के लिए भाषा लिखें।',
+          'Bhasha badalne ke liye Language likhein.',
+        ),
       draft ? ['resume', t('Continue', 'जारी रखें', 'Jaari rakhein')] : more,
-      track,
+      draft ? more : track,
       help,
     ),
     art: 'welcome',
   });
-  if (!s.lang) s.lang = /[\u0900-\u097f]/.test(raw) ? 'hi' : 'mix';
+
   if (s.stage === 'collecting' && (!item || (s.started && Date.now() - s.started > 86400000))) {
     Object.assign(s, {
       stage: 'menu',
@@ -183,15 +212,16 @@ export async function saathi(store, s, input, wa, profile, catalog) {
         ),
       );
   }
-  if (s.human) {
+  if (s.human && !/^UTR\s+AOC-\d{8}-[A-Z0-9]{4}\s+\d{12}$/i.test(raw)) {
     if (key === 'bot' || /^(bot|saathi|बॉट)$/.test(q)) {
       s.human = false;
       return result(home());
     }
     if (raw && !privateText(raw))
-      s.chat = [...(s.chat || []), { by: 'customer', body: raw.slice(0, 480), at: Date.now() }].slice(
-        -12,
-      );
+      s.chat = [
+        ...(s.chat || []),
+        { by: 'customer', body: raw.slice(0, 480), at: Date.now() },
+      ].slice(-12);
     return result(
       buttons(
         privateText(raw) || !raw
@@ -205,7 +235,10 @@ export async function saathi(store, s, input, wa, profile, catalog) {
       ),
     );
   }
-  if (key === 'human' || /^(human|help|aditya|agent|support|मदद|aditya se baat.*|call me)$/.test(q)) {
+  if (
+    key === 'human' ||
+    /^(human|help|aditya|agent|support|मदद|aditya se baat.*|call me)$/.test(q)
+  ) {
     s.human = true;
     s.remindAt = null;
     s.aiUntil = 0;
@@ -226,7 +259,8 @@ export async function saathi(store, s, input, wa, profile, catalog) {
     };
   }
   if (['hi_lang', 'mix', 'en'].includes(key) || /^(english|हिंदी|हिन्दी|hinglish|hindi)$/.test(q)) {
-    s.lang = key === 'en' || q === 'english' ? 'en' : key === 'mix' || q === 'hinglish' ? 'mix' : 'hi';
+    s.lang =
+      key === 'en' || q === 'english' ? 'en' : key === 'mix' || q === 'hinglish' ? 'mix' : 'hi';
     return result(home());
   }
   if (key === 'language' || /^(language|lang|भाषा)$/.test(q)) return result(langMenu());
@@ -255,9 +289,23 @@ export async function saathi(store, s, input, wa, profile, catalog) {
       art: 'refer',
     });
   }
-  const ref = raw.toUpperCase().match(/AOC-\d{8}-[A-Z0-9]{4}/)?.[0] || s.lastRef || s.ref;
+  const action = /^(status|invoice|cancelOrder|rate[1-5]):(AOC-\d{8}-[A-Z0-9]{4})$/.exec(key);
+  const utr = /^UTR\s+(AOC-\d{8}-[A-Z0-9]{4})\s+(\d{12})$/i.exec(raw);
+  if (/^utr\b/i.test(raw) && !utr)
+    return out(
+      t(
+        'Send UTR followed by order ID and 12-digit bank reference. Never send OTP.',
+        'UTR, ऑर्डर नंबर और 12 अंकों का बैंक रेफरेंस भेजें। OTP नहीं।',
+        'UTR ke baad order ID aur 12 digit bank reference likhein. OTP nahi.',
+      ),
+    );
+  const ref =
+    action?.[2] || raw.toUpperCase().match(/AOC-\d{8}-[A-Z0-9]{4}/)?.[0] || s.lastRef || s.ref;
   if (
+    action ||
+    utr ||
     key === 'status' ||
+    /^(pay|payment|cancel order|payment status|भुगतान)$/.test(q) ||
     key === 'invoice' ||
     key.startsWith('rate:') ||
     /^(invoice|bill|receipt|status|track|मेरा ऑर्डर|मेरा काम हुआ क्या|mera kaam hua kya|order status|aoc \d{8} [a-z0-9]{4})$/.test(
@@ -274,31 +322,90 @@ export async function saathi(store, s, input, wa, profile, catalog) {
         ),
       );
     s.lastRef = ref;
+    if (utr) {
+      if (!(await store.reportPayment(ref, o, utr[2])))
+        return result(
+          buttons(
+            t(
+              'Could not record this payment. Do not pay twice.',
+              'पुष्टि नहीं हुई। दोबारा भुगतान न करें।',
+              'Reference save nahi hua. Dobara payment na karein.',
+            ),
+            track,
+            help,
+          ),
+        );
+      return {
+        replies: [
+          buttons(
+            t(
+              'Reference received for manual verification. Do not pay again.',
+              'रेफरेंस मिला। जाँच जारी है। फिर भुगतान न करें।',
+              'UTR mil gaya. Verification baaki hai. Dobara pay na karein.',
+            ),
+            track,
+            help,
+          ),
+        ],
+        operatorNotices: ['Check UPI in admin · ' + ref],
+      };
+    }
+    if (action?.[1] === 'cancelOrder' || q === 'cancel order') {
+      if (['Cancelled', 'Completed', 'Delivered'].includes(o.status))
+        return out(statusCard(ref, o, s));
+      s.human = true;
+      s.requested = Date.now();
+      s.remindAt = null;
+      s.aiUntil = 0;
+      s.chat = [{ by: 'customer', body: 'Cancellation requested · ' + ref, at: s.requested }];
+      return {
+        replies: [
+          buttons(
+            t(
+              'Cancellation requested. Wait for Aditya to confirm.',
+              'रद्द करने का अनुरोध भेजा। पुष्टि का इंतज़ार करें।',
+              'Cancellation request bhej di. Aditya ki confirmation ka wait karein.',
+            ),
+            ['bot', 'AOC Saathi'],
+          ),
+        ],
+        operatorNotices: ['Cancellation request · ' + ref],
+      };
+    }
+
     if (
-      key.startsWith('rate:') &&
+      (key.startsWith('rate:') || action?.[1].startsWith('rate')) &&
       ['Completed', 'Delivered'].includes(o.status) &&
-      /^rate:[1-5]$/.test(key)
+      (/^rate:[1-5]$/.test(key) || action)
     ) {
-      await store.rate(ref, Number(key.at(-1)));
+      await store.rate(ref, Number((action?.[1] || key).at(-1)));
       return out(t('Thank you for rating us!', 'धन्यवाद!', 'Shukriya!'));
     }
-    const summary = statusCard(ref, o, s);
-    if (key === 'invoice' || /^(invoice|bill|receipt)$/.test(q))
-      return out(summary + '\n' + site + '/#bill=' + (await store.invoice(ref, o.customerId)));
     const done = ['Completed', 'Delivered'].includes(o.status);
-    const card = {
-      ...buttons(summary, ['invoice', 'Bill / Invoice'], more, help),
-      art: done ? 'complete' : o.paymentStatus === 'Verified' ? 'paid' : 'order',
-    };
+    const bill = await billCard(store, ref, o, s);
+    if (
+      action?.[1] === 'invoice' ||
+      key === 'invoice' ||
+      /^(invoice|bill|receipt|pay|payment|भुगतान)$/.test(q)
+    )
+      return result(bill);
+    const card = buttons(
+      t('Order options', 'ऑर्डर विकल्प', 'Order options'),
+      ['invoice:' + ref, t('Invoice / PDF', 'बिल / PDF', 'Bill / PDF')],
+      done || o.status === 'Cancelled'
+        ? more
+        : ['cancelOrder:' + ref, t('Request cancel', 'रद्द अनुरोध', 'Cancel request')],
+      help,
+    );
     if (done)
-      return result(card, {
+      return result(bill, card, {
         kind: 'list',
         body: t('How was the service?', 'सेवा कैसी लगी?', 'Service kaisi lagi?'),
         buttonText: 'Rate ★',
         sectionTitle: 'Feedback',
-        rows: [5, 4, 3, 2, 1].map((n) => ({ id: 'rate:' + n, title: '★'.repeat(n) })),
+        rows: [5, 4, 3, 2, 1].map((n) => ({ id: 'rate' + n + ':' + ref, title: '★'.repeat(n) })),
       });
-    return result(card);
+    return result(bill, card);
   }
   if (s.registered && !validName(s.profile?.name) && !s.correcting) return core();
   if (s.stage === 'register_start') s.stage = 'menu';
@@ -307,9 +414,16 @@ export async function saathi(store, s, input, wa, profile, catalog) {
     s.offer = null;
     return out('AI off');
   }
-  if (!s.human && process.env.SAATHI_AI_KEY && ['menu', 'ordered', 'collecting'].includes(s.stage)) {
+  if (
+    !s.human &&
+    process.env.SAATHI_AI_KEY &&
+    ['menu', 'ordered', 'collecting'].includes(s.stage)
+  ) {
     const mode = draft ? 'image' : input.audio || q === 'voice' ? 'voice' : 'text';
-    if (['ai', 'voice', 'check photo'].includes(q) || (input.audio && !input.suggestion && !draft)) {
+    if (
+      ['ai', 'voice', 'check photo'].includes(q) ||
+      (input.audio && !input.suggestion && !draft)
+    ) {
       s.offer = mode;
       s.offerAt = Date.now();
       return result(
@@ -359,10 +473,22 @@ export async function saathi(store, s, input, wa, profile, catalog) {
       buttons(
         'File not counted · Please check the document type and resend. Manual review is available.',
         help,
-        ['resume', 'Continue'],
+        ['resume', t('Continue', 'जारी रखें', 'Jaari rakhein')],
       ),
     );
   const registering = () => /^(register_|confirm_name)/.test(s.stage);
+  if (!draft && q === 'cancel' && ref && !registering())
+    return result(
+      buttons(
+        t('Request cancellation for', 'रद्द करने का अनुरोध', 'Cancellation request') +
+          ' · ' +
+          ref +
+          '?',
+        ['cancelOrder:' + ref, t('Request cancel', 'रद्द अनुरोध', 'Cancel request')],
+        track,
+        help,
+      ),
+    );
   if (key === 'cancel' || /^(cancel|रद्द)$/.test(q)) {
     Object.assign(s, {
       stage: 'menu',
@@ -392,7 +518,7 @@ export async function saathi(store, s, input, wa, profile, catalog) {
           '24 घंटे के भीतर दैनिक जाँच पर एक रिमाइंडर। STOP से रोकें।',
           'Daily check 24 ghante ke andar hua to ek reminder aayega. STOP se rokein.',
         ),
-        ['resume', 'Continue'],
+        ['resume', t('Continue', 'जारी रखें', 'Jaari rakhein')],
         ['stop', 'Stop'],
       ),
     );
@@ -412,9 +538,9 @@ export async function saathi(store, s, input, wa, profile, catalog) {
           'ड्राफ्ट रोका है। शुरू करने के 24 घंटे के अंदर लौटें।',
           'Draft pause hai. Shuru karne ke 24 ghante ke andar laut aayen.',
         ),
-        ['resume', 'Continue'],
+        ['resume', t('Continue', 'जारी रखें', 'Jaari rakhein')],
         ...(process.env.CRON_SECRET ? [['remind', 'Remind me']] : []),
-        ['cancel', 'Discard draft'],
+        ['cancel', t('Discard draft', 'ड्राफ्ट हटाएँ', 'Draft hataein')],
       ),
     );
   }
@@ -436,7 +562,11 @@ export async function saathi(store, s, input, wa, profile, catalog) {
     if (previous && !draft) {
       const order = await store.getOrder(previous);
       if (order?.customerWa === wa && order.customerId === 'whatsapp-' + wa)
-        welcome.text += '\n' + previous + ' · ' + order.status;
+        welcome.text +=
+          '\n' +
+          previous +
+          ' · ' +
+          (order.status === 'Submitted' ? t('Received', 'प्राप्त', 'Order mila') : order.status);
     }
     return result(welcome);
   }
@@ -455,7 +585,21 @@ export async function saathi(store, s, input, wa, profile, catalog) {
           more,
         ),
       );
+    if (x.unknown)
+      return result(
+        buttons(
+          t(
+            'Check the document list with Aditya first.',
+            'पहले दस्तावेज़ सूची पूछें।',
+            'Pehle documents ki list confirm karein.',
+          ),
+          help,
+          more,
+        ),
+      );
     pickService(s, x);
+    s.replaceSlot = null;
+    s.docPlan = JSON.stringify(x.docs.map((d) => [d.labelEn, d.required]));
     s.aiUntil = 0;
     s.offer = null;
     s.paused = false;
@@ -464,12 +608,22 @@ export async function saathi(store, s, input, wa, profile, catalog) {
     s.flowToken = null;
     return result(prompt(s, x));
   };
+  if (registering() && privateText(raw) && s.stage === 'register_name')
+    return out(t('Enter only your name.', 'सिर्फ नाम भेजें।', 'Sirf naam likhein.'));
   if (registering()) {
     if (s.stage === 'register_address' && privateText(raw))
       return out(
         t('Only village or town, please.', 'केवल गाँव या शहर लिखें।', 'Sirf gaon ya shehar likhein.'),
       );
     const r = await core();
+    if (s.stage === 'confirm_name')
+      return result(
+        buttons(
+          t('Is your name correct?', 'क्या नाम सही है?', 'Naam sahi hai?') + '\n*' + s.regName + '*',
+          ['confirm_name', t('Yes', 'हाँ', 'Haan')],
+          ['edit_name', t('Edit', 'बदलें', 'Badlein')],
+        ),
+      );
     if (s.registered && s.stage === 'menu' && lookup(s.pending)) return start(lookup(s.pending));
     if (s.stage === 'register_address' && s.regName)
       return out(t('Which village or town?', 'गाँव या शहर बताएं।', 'Gaon ya shehar ka naam?'));
@@ -484,9 +638,73 @@ export async function saathi(store, s, input, wa, profile, catalog) {
     return r;
   }
   if (draft) {
+    if (input.rejectedFile)
+      return result(
+        buttons(
+          t(
+            'File not counted. Send a clear JPG, PNG or smaller PDF, one at a time.',
+            'फाइल नहीं जुड़ी। साफ फोटो या छोटी PDF एक बार में एक भेजें।',
+            'File not counted · Ek baar mein ek clear photo ya chhoti PDF bhejein.',
+          ),
+          ['resume', t('Checklist', 'सूची', 'List dekhein')],
+          help,
+        ),
+      );
+    if ((key === 'browse' || q === 'menu') && !s.docsReceived) {
+      Object.assign(s, {
+        stage: 'menu',
+        pending: null,
+        serviceId: null,
+        paused: false,
+        offer: null,
+        aiUntil: 0,
+        remindAt: null,
+        replaceSlot: null,
+      });
+      return result(polish(menuListMessage(catalog), s, catalog));
+    }
     if (key === 'resume' || /^(continue|जारी रखें|jaari rakhein)$/.test(q)) {
       s.paused = false;
       s.remindAt = null;
+      return result(prompt(s, item));
+    }
+    if (
+      item.unknown ||
+      (s.docPlan && s.docPlan !== JSON.stringify(item.docs.map((d) => [d.labelEn, d.required])))
+    ) {
+      s.paused = true;
+      return result(
+        buttons(
+          t(
+            'Requirements changed. Restart to review.',
+            'सूची बदली है। फिर से शुरू करें।',
+            'List badli hai. Dobara shuru karein.',
+          ),
+          ['cancel', 'Restart'],
+          help,
+        ),
+      );
+    }
+    if (key === 'keep') {
+      s.replaceSlot = null;
+      return result(prompt(s, item));
+    }
+    if (!s.paused && key === 'replace' && s.docsReceived)
+      return result({
+        kind: 'list',
+        body: t(
+          'Which file do you want to replace?',
+          'कौन सी फाइल बदलें?',
+          'Kaunsi file badalni hai?',
+        ),
+        buttonText: t('Choose file', 'फाइल चुनें', 'File chunein'),
+        sectionTitle: 'AOC Saathi',
+        rows: docsFor(item)
+          .slice(0, Math.min(10, s.docsReceived))
+          .map((d, i) => ({ id: 'replace:' + i, title: short(name(s, d)) })),
+      });
+    if (!s.paused && /^replace:\d+$/.test(key) && +key.slice(8) < s.docsReceived) {
+      s.replaceSlot = +key.slice(8);
       return result(prompt(s, item));
     }
     if (s.paused || key === 'browse' || input.selectId || /^(menu|मेनू)$/.test(q))
@@ -497,34 +715,102 @@ export async function saathi(store, s, input, wa, profile, catalog) {
             'जारी रखें या ड्राफ्ट हटाएँ।',
             'Jaari rakhein ya draft hataein.',
           ),
-          ['resume', 'Continue'],
-          ['cancel', 'Discard draft'],
+          ['resume', t('Continue', 'जारी रखें', 'Jaari rakhein')],
+          ['cancel', t('Discard draft', 'ड्राफ्ट हटाएँ', 'Draft hataein')],
           help,
         ),
       );
     if (key === 'undo' || /^(undo|edit|हटाओ)$/.test(q)) {
+      s.replaceSlot = null;
       s.mediaIds?.pop();
       s.sources?.pop();
       s.docsReceived = s.mediaIds?.length || 0;
       return result(prompt(s, item));
     }
+    if (input.screenError) {
+      const reasons = {
+        payment: t(
+          'Payment QR cannot be used as proof.',
+          'पेमेंट QR मान्य प्रमाण नहीं है।',
+          'Payment QR proof nahi hai.',
+        ),
+        banner: t(
+          'This looks like a guide, not a document.',
+          'यह गाइड लगती है।',
+          'Ye guide image lagti hai.',
+        ),
+        group: t('Group photo detected.', 'ग्रुप फोटो मिली।', 'Group photo mili.'),
+        portrait: t(
+          'Send a clear solo portrait as JPG or PNG.',
+          'साफ़ अकेली फोटो JPG या PNG में भेजें।',
+          'Akeli clear photo JPG ya PNG mein bhejein.',
+        ),
+      };
+      return result(
+        buttons(
+          '⚠️ ' +
+            reasons[input.screenError] +
+            '\n' +
+            t(
+              'File not counted. Try again.',
+              'फाइल नहीं जुड़ी। फिर भेजें।',
+              'File nahi judi. Dobara bhejein.',
+            ),
+          ['resume', t('Checklist', 'सूची', 'List dekhein')],
+          help,
+        ),
+      );
+    }
     if (key === 'guide' || q === 'example')
       return result({
         ...buttons(
-          t(
-            'Use daylight. Keep all four corners visible, avoid glare and send one clear photo per document.',
-            'रोशनी में चारों कोने दिखाएँ। चमक से बचें। एक बार में एक फोटो भेजें।',
-            'Roshni mein chaaron kone dikhayein. Ek baar mein ek photo bhejein.',
-          ),
-          ['resume', 'Continue'],
+          (docsFor(item)[s.replaceSlot ?? s.docsReceived]
+            ? guide(s, item, docsFor(item)[s.replaceSlot ?? s.docsReceived]) + '\n'
+            : '') +
+            t(
+              'Use daylight. Keep all four corners visible, avoid glare and send one clear photo per document.',
+              'रोशनी में चारों कोने दिखाएँ। चमक से बचें। एक बार में एक फोटो भेजें।',
+              'Roshni mein chaaron kone dikhayein. Ek baar mein ek photo bhejein.',
+            ),
+          ['resume', t('Continue', 'जारी रखें', 'Jaari rakhein')],
           help,
         ),
         art: 'guide',
       });
     if (/^(price|fees|charge|kitna paisa lagega|कीमत)$/.test(q)) return out(priceLabel(item));
-    if ((!s.sourceNoticeShown && item.docs.length) || s.quotedPrice !== item.priceInr || quote(item))
+    if (
+      (!s.sourceNoticeShown && item.docs.length) ||
+      s.quotedPrice !== item.priceInr ||
+      quote(item)
+    )
       return core();
-    const n = s.docsReceived;
+    const n = s.docsReceived || 0;
+    if (privateText(raw) && !key)
+      return out(
+        t(
+          'Never send OTPs, PINs or ID numbers.',
+          'OTP, PIN या पहचान संख्या न भेजें।',
+          'OTP, PIN ya ID number na bhejein.',
+        ),
+      );
+    if (s.replaceSlot != null) {
+      const i = s.replaceSlot;
+      if (
+        input.document &&
+        input.source?.slot === i &&
+        i < n &&
+        input.source.serviceId === item.id &&
+        !s.mediaIds.includes(input.mediaId)
+      ) {
+        s.sources[i] = input.source;
+        s.mediaIds[i] = input.mediaId;
+        s.replaceSlot = null;
+      }
+      return result(prompt(s, item));
+    }
+    if (input.document && n >= item.docs.length) return result(prompt(s, item));
+    if (input.document && !input.source) return out('File not counted. Please resend.');
+
     const r = await core();
     if (s.stage === 'ordered') {
       s.remindAt = null;
@@ -532,17 +818,32 @@ export async function saathi(store, s, input, wa, profile, catalog) {
       s.offer = null;
       s.lastRef = s.ref;
       s.recent = item.id;
-      const link = await store.invoice(s.ref, 'whatsapp-' + wa);
-      r.replies[0].text += '\nBill · Unpaid → ' + site + '/#bill=' + link;
-      r.replies.push({
-        ...buttons(
-          t('Track progress or see your bill', 'ऑर्डर या बिल देखें', 'Order ya bill dekhein'),
-          track,
-          ['invoice', 'Invoice'],
+      const bill = await billCard(
+        store,
+        s.ref,
+        {
+          serviceTitleEn: item.titleEn,
+          serviceTitleHi: item.titleHi,
+          priceInr: item.priceInr,
+          paymentStatus: 'Unpaid',
+          status: 'Submitted',
+          customerId: 'whatsapp-' + wa,
+        },
+        s,
+      );
+      r.replies = [
+        bill,
+        buttons(
+          t(
+            'Already paid? Open the bill to send your bank reference.',
+            'भुगतान हो गया? बिल से बैंक रेफरेंस भेजें।',
+            'Payment kar diya? Bill se bank reference bhejein.',
+          ),
+          ['status:' + s.ref, track[1]],
+          ['invoice:' + s.ref, t('Invoice / PDF', 'बिल / PDF', 'Bill / PDF')],
           help,
         ),
-        art: 'order',
-      });
+      ];
       return r;
     }
     if (
@@ -564,33 +865,15 @@ export async function saathi(store, s, input, wa, profile, catalog) {
     s.aiUntil = 0;
     s.offer = null;
     delete s.flowProfile;
-    const req = x.docs.filter((d) => d.required).map((d) => (s.lang === 'hi' ? d.labelHi : d.labelEn));
-    const opt = x.docs.filter((d) => !d.required).map((d) => (s.lang === 'hi' ? d.labelHi : d.labelEn));
-    const details = [
-      '*' + title(s, x) + '*',
-      priceLabel(x),
-      s.lang === 'hi' ? x.estimatedTimeHi : x.estimatedTimeEn,
-      quote(x)
-        ? t(
-            'Confirm with Aditya first. Do not send documents yet.',
-            'आदित्य से पहले बात करें। अभी फाइल न भेजें।',
-            'Pehle Aditya se baat karein. Abhi files na bhejein.',
-          )
-        : req.length
-          ? t('Required', 'ज़रूरी', 'Zaroori') + ' · ' + req.join(' • ')
-          : t('No documents needed', 'दस्तावेज नहीं चाहिए', 'Documents nahi chahiye'),
-      !quote(x) && opt.length ? t('Optional', 'वैकल्पिक', 'Optional') + ' · ' + opt.join(' • ') : '',
-    ]
-      .filter(Boolean)
-      .join('\n');
+    const details = serviceInfo(s, x, quote(x) || x.unknown, priceLabel(x), title(s, x));
     return result({
       ...buttons(
         details,
-        quote(x) ? help : ['start:' + x.id, t('Start', 'शुरू करें', 'Shuru karein')],
+        quote(x) || x.unknown ? help : ['start:' + x.id, t('Start', 'शुरू करें', 'Shuru karein')],
         more,
-        quote(x) ? track : help,
+        quote(x) || x.unknown ? track : help,
       ),
-      art: 'service',
+      art: artFor(x),
     });
   };
   if (input.flow) {
@@ -644,7 +927,8 @@ export async function saathi(store, s, input, wa, profile, catalog) {
     s.aiUntil = 0;
     s.offer = null;
 
-    if (s.registered || quote(lookup(s.pending))) return start(lookup(s.pending));
+    if (s.registered || quote(lookup(s.pending)) || lookup(s.pending).unknown)
+      return start(lookup(s.pending));
     if (process.env.WA_FLOW_ID) {
       s.flowToken = randomUUID();
       s.flowAt = Date.now();
@@ -684,11 +968,7 @@ export async function saathi(store, s, input, wa, profile, catalog) {
       : key.startsWith('cat:')
         ? categoryServicesMessage(catalog, key.slice(4))
         : menuListMessage(catalog, +key.split(':')[1] || 0);
-    if (s.lang === 'hi' && menu.rows) {
-      menu.buttonText = 'चुनें';
-      for (const row of menu.rows) if (lookup(row.id)) row.title = lookup(row.id).titleHi.slice(0, 24);
-    }
-    return result(menu);
+    return result(polish(menu, s, catalog));
   }
   if (key === 'suggest' || /^(recommend|suggest|suggestions)$/.test(q)) {
     const rows = services
@@ -732,7 +1012,11 @@ export async function saathi(store, s, input, wa, profile, catalog) {
     );
   let matches = find(q, services);
   if (input.suggestion && lookup(input.suggestion)) matches = [lookup(input.suggestion)];
-  if (!matches.length && s.choices && /^(naya|naya wala|new|नया|नया वाला|correction|reprint)$/.test(q))
+  if (
+    !matches.length &&
+    s.choices &&
+    /^(naya|naya wala|new|नया|नया वाला|correction|reprint)$/.test(q)
+  )
     matches = s.choices
       .map(lookup)
       .filter(

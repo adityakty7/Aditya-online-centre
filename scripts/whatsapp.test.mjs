@@ -145,13 +145,14 @@ try {
   await send(a, { selectId: svc.id });
   await send(a, { buttonId: 'start' });
   await send(a, { invalidMedia: true });
-  await send(a, { document: true, mediaId: '1' });
-  await send(a, { document: true, mediaId: '1' });
+  await send(a, { document: true, mediaId: '1', source: { slot: 0, serviceId: svc.id } });
+  await send(a, { document: true, mediaId: '1', source: { slot: 0, serviceId: svc.id } });
   await send(a, 'DONE');
   const session = async () => (await db.doc('whatsappSessions/' + a).get()).data();
   assert.equal((await session()).docsReceived, 1);
   assert.equal((await session()).stage, 'collecting');
-  for (const mediaId of ['2', '3']) await send(a, { document: true, mediaId });
+  for (const mediaId of ['2', '3'])
+    await send(a, { document: true, mediaId, source: { slot: +mediaId - 1, serviceId: svc.id } });
   const result = await Promise.all([send(a, 'DONE', 'same'), send(a, 'DONE', 'same')]);
   assert.equal(result.filter((x) => x.length).length, 1);
   const ref = (await session()).ref;
@@ -165,6 +166,28 @@ try {
   assert((await getDoc(doc(admin, 'orders', ref, 'history', 'wa-submitted'))).exists());
   assert((await send(a, 'STATUS'))[0][1].text.includes(ref));
   assert(!(await send(b, ref))[0][1].text.includes(ref));
+  const { business } = await import('../api/_business.js');
+  const firstBill = (await send(a, 'pay'))[0][1];
+  assert.equal(firstBill.kind, 'url');
+  assert.match(firstBill.cta, /₹149/);
+  await db
+    .doc('settings/payment_config')
+    .set({ isUpiConfigured: true, upiId: 'test@upi', payeeName: 'Test' });
+  const readBill = () =>
+    business(db, null, { action: 'verify', token: firstBill.url.split('#bill=')[1] });
+  assert.equal((await readBill()).settings.upiId, 'test@upi');
+  const transfer = 'UTR ' + ref + ' 847592174973';
+  await send(b, transfer);
+  assert.equal((await readBill()).checking, false);
+  await send(a, transfer);
+  assert.equal((await readBill()).checking, true);
+  assert.equal((await readBill()).settings, null);
+  assert.equal((await readBill()).paid, 0);
+  await send(a, transfer);
+  assert.equal((await db.doc('orders/' + ref).get()).get('paymentStatus'), 'Pending Verification');
+  await db
+    .doc('orders/' + ref)
+    .update({ paymentStatus: 'Unpaid', status: 'Submitted', paymentUtr: '' });
   await send(OPERATOR_WA, ref + ' PROCESS');
   const order = doc(admin, 'orders', ref);
   assert.equal((await getDoc(order)).data().status, 'Submitted');
@@ -200,13 +223,18 @@ try {
   assert.equal((await first('PAN card')).kind, 'list');
   await first('naya wala');
   assert.equal((await state()).pending, 'srv-pan-new-provider');
-  assert.equal((await first({ selectId: svc.id })).art, 'service');
+  assert.equal((await first({ selectId: svc.id })).art, 'voter');
   assert(!(await db.doc('whatsappCustomers/' + c).get()).exists);
   const oldFlow = process.env.WA_FLOW_ID;
   process.env.WA_FLOW_ID = 'test';
   const form = await first({ buttonId: 'start:' + svc.id });
   assert.equal(form.kind, 'flow');
-  const flow = { name: 'Demo Customer', address: 'Test Town', mobile: '9000000000', flow_token: 'bad' };
+  const flow = {
+    name: 'Demo Customer',
+    address: 'Test Town',
+    mobile: '9000000000',
+    flow_token: 'bad',
+  };
   await first({ flow });
   assert(!(await state()).flowProfile);
   await first({ flow: { ...flow, flow_token: form.token } });
@@ -214,7 +242,11 @@ try {
   if (oldFlow) process.env.WA_FLOW_ID = oldFlow;
   else delete process.env.WA_FLOW_ID;
   assert.equal((await state()).stage, 'collecting');
-  await first({ document: true, mediaId: 'demo' });
+  await first({ document: true, mediaId: 'demo', source: { slot: 0, serviceId: svc.id } });
+  await first({ buttonId: 'replace' });
+  await first({ selectId: 'replace:0' });
+  await first({ document: true, mediaId: 'new', source: { slot: 0, serviceId: svc.id } });
+  assert.deepEqual((await state()).mediaIds, ['new']);
   await first({ buttonId: 'later' });
   await first('Hi');
   assert.equal((await state()).docsReceived, 1);
@@ -318,6 +350,7 @@ try {
     );
     media.set(id, await sharp(svg).png().toBuffer());
   }
+  media.set('333', await sharp('public/assets/owner/aditya-kumar-blazer.jpg').png().toBuffer());
   const message = (id) => {
     const type = id === '222' ? 'document' : 'image';
     return {
@@ -343,7 +376,7 @@ try {
     if (u.origin === 'https://lookaside.fbsbx.com') return new Response(media.get(id));
     assert(String(url).startsWith('https://graph.facebook.com/'));
     sent.push(JSON.parse(opts.body));
-    if (sent.at(-1).text?.body?.includes('Application confirmed') && ++confirmations === 1)
+    if (sent.at(-1).interactive?.type === 'cta_url' && ++confirmations === 1)
       return { ok: false, status: 429 };
     return { ok: true };
   };
@@ -419,22 +452,31 @@ try {
   assert.equal(confirmations, 2);
   const count = sent.length;
   assert(sent.some((m) => m.text?.body.includes('Documents received: 0/3')));
-  assert(sent.some((m) => m.text?.body.includes('Application confirmed')));
+  assert(
+    sent.some(
+      (m) =>
+        m.interactive?.type === 'cta_url' && m.interactive.body.text.includes('Payment pending'),
+    ),
+  );
   await event('demo', flow);
   assert.equal(sent.length, count);
   const saved = await local.collection('orders').get();
   assert.equal(saved.size, 1);
-  assert(sent.some((m) => m.text?.body.includes('File not counted')));
+  assert(sent.some((m) => m.interactive?.body?.text?.includes('File not counted')));
   assert.equal(saved.docs[0].get('uploadedFileCount'), 3);
   const files = await saved.docs[0].ref.collection('files').get();
   assert.equal(files.size, 3);
   assert.equal(files.docs[0].get('dataUrl'), '');
-  const key = [saved.docs[0].id, files.docs.find((f) => f.get('mimeType') === 'application/pdf').id];
+  const key = [
+    saved.docs[0].id,
+    files.docs.find((f) => f.get('mimeType') === 'application/pdf').id,
+  ];
   assert.equal(await readPrivateFile(local, { owner: false }, ...key), null);
   assert.deepEqual(await readPrivateFile(local, { owner: true, uid: 'qa' }, ...key), bytes);
   assert.equal((await saved.docs[0].ref.collection('waAccess').get()).size, 1);
   assert.equal(
-    (await saved.docs[0].ref.collection('history').where('actorUid', '==', 'wa-service').get()).size,
+    (await saved.docs[0].ref.collection('history').where('actorUid', '==', 'wa-service').get())
+      .size,
     0,
   );
   console.log('PASS: retry after 429, single order and verified private attachment');
