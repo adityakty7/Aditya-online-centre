@@ -24,11 +24,12 @@ service cloud.firestore {
     }
 
     function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isSignedIn() && request.auth.token.email_verified == true &&
+        request.auth.token.get('firebase', {}).get('tenant', null) == null;
     }
 
     function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+      return isVerifiedUser() && request.auth.uid == userId;
     }
 
     // Zero-lookup admin check for list operations (prevents O(n) exists() lookups in list queries)
@@ -279,6 +280,7 @@ service cloud.firestore {
       ) &&
       data.sizeBytes is number && data.sizeBytes > 0 && data.sizeBytes <= 524288 &&
       data.dataUrl is string && data.dataUrl.size() >= 20 && data.dataUrl.size() <= 700000 &&
+      data.dataUrl.split(';')[0] == 'data:' + data.mimeType &&
       data.dataUrl.matches('^data:(application/pdf|image/jpeg|image/png|application/vnd\\.openxmlformats-officedocument\\.wordprocessingml\\.document);base64,[A-Za-z0-9+/=\\r\\n]+$') &&
       data.createdAt is timestamp;
     }
@@ -331,11 +333,12 @@ service cloud.firestore {
     // 1. User Profiles (PII Isolated to Owner or Admin)
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isBootstrappedAdmin());
-      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isBootstrappedAdmin());
+      allow list: if isVerifiedUser() && (resource.data.uid == request.auth.uid || isBootstrappedAdmin());
       allow create: if isVerifiedUser() &&
         isValidId(userId) &&
         isOwner(userId) &&
         isValidUserProfile(incoming(), userId) &&
+        incoming().email == request.auth.token.email &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isVerifiedUser() &&
@@ -433,10 +436,10 @@ service cloud.firestore {
     // 5. Customer Orders
     match /orders/{orderId} {
       allow get: if isValidId(orderId) && (
-        (isSignedIn() && resource.data.customerId == request.auth.uid) ||
+        (isVerifiedUser() && resource.data.customerId == request.auth.uid) ||
         isBootstrappedAdmin()
       );
-      allow list: if isSignedIn() && (
+      allow list: if isVerifiedUser() && (
         resource.data.customerId == request.auth.uid ||
         isBootstrappedAdmin()
       );
@@ -444,6 +447,7 @@ service cloud.firestore {
         isValidId(orderId) &&
         isValidServiceOrder(incoming(), orderId) &&
         incoming().customerId == request.auth.uid &&
+        incoming().customerEmail == request.auth.token.email &&
         matchesActiveService(incoming()) &&
         incoming().status == 'Submitted' &&
         incoming().paymentStatus == 'Unpaid' &&
@@ -476,12 +480,11 @@ service cloud.firestore {
             (
               // Action 1: Customer submits UPI UTR reference (only before payment is verified and before completion)
               (
-                before.paymentStatus != 'Verified' &&
+                before.paymentStatus in ['Unpaid', 'Rejected'] &&
                 (
                   before.status == 'Submitted' ||
                   before.status == 'Under Review' ||
-                  before.status == 'Awaiting Payment' ||
-                  before.status == 'Payment Verification'
+                  before.status == 'Awaiting Payment'
                 ) &&
                 changed.hasOnly([
                   'paymentUtr', 'paymentStatus', 'status', 'updatedAt'
@@ -512,7 +515,7 @@ service cloud.firestore {
               ) ||
               // Action 4: Customer cancels early-stage order
               (
-                before.paymentStatus != 'Verified' &&
+                before.paymentStatus in ['Unpaid', 'Rejected'] &&
                 (before.status == 'Submitted' || before.status == 'Under Review' || before.status == 'Awaiting Payment') &&
                 changed.hasOnly([
                   'status', 'updatedAt'
@@ -541,14 +544,15 @@ service cloud.firestore {
         allow get: if isValidId(orderId) && isValidId(fileId) && (
           isBootstrappedAdmin() ||
           (
-            isSignedIn() &&
+            isVerifiedUser() &&
             resource.data.customerId == request.auth.uid &&
             get(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid
           )
         );
-        allow list: if isSignedIn() && (
-          resource.data.customerId == request.auth.uid ||
-          isBootstrappedAdmin()
+        allow list: if isBootstrappedAdmin() || (
+          isVerifiedUser() &&
+          resource.data.customerId == request.auth.uid &&
+          get(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid
         );
         allow create: if isVerifiedUser() &&
           isValidId(orderId) &&
@@ -570,6 +574,7 @@ service cloud.firestore {
               incoming().uploadedByRole == 'customer' &&
               (incoming().fileCategory == 'customer_document' || incoming().fileCategory == 'payment_receipt') &&
               orderAfterWrite().customerId == request.auth.uid &&
+              (incoming().fileCategory != 'payment_receipt' || (orderAfterWrite().paymentStatus == 'Pending Verification' && orderAfterWrite().updatedAt == request.time)) &&
               orderAfterWrite().status != 'Delivered' &&
               orderAfterWrite().status != 'Cancelled'
             )
@@ -582,19 +587,22 @@ service cloud.firestore {
         allow get: if isValidId(orderId) && isValidId(historyId) && (
           isBootstrappedAdmin() ||
           (
-            isSignedIn() &&
+            isVerifiedUser() &&
             resource.data.customerId == request.auth.uid &&
             get(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid
           )
         );
-        allow list: if isSignedIn() && (
-          resource.data.customerId == request.auth.uid ||
-          isBootstrappedAdmin()
+        allow list: if isBootstrappedAdmin() || (
+          isVerifiedUser() &&
+          resource.data.customerId == request.auth.uid &&
+          get(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid
         );
         allow create: if isVerifiedUser() &&
           isValidId(orderId) &&
           isValidId(historyId) &&
           isValidOrderStatusEvent(incoming(), orderId, historyId) &&
+          incoming().customerId == orderAfterWrite().customerId &&
+          incoming().status == orderAfterWrite().status &&
           incoming().createdAt == request.time &&
           existsAfter(/databases/$(database)/documents/orders/$(orderId)) &&
           (
@@ -602,7 +610,7 @@ service cloud.firestore {
             (
               incoming().customerId == request.auth.uid &&
               incoming().actorRole == 'customer' &&
-              orderAfterWrite().customerId == request.auth.uid
+              orderAfterWrite().updatedAt == request.time
             )
           );
         allow update, delete: if false;

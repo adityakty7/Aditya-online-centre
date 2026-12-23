@@ -1,0 +1,22 @@
+Jarvis — Aditya Online Centre Firebase launch review
+
+Use the project owner's signed-in console only for a READ-ONLY check. If login is needed, let Aditya complete it. Never request, print or store passwords, OTPs, service account keys or tokens. Do not open customer records or documents. Do not publish, change billing, enable enforcement or edit any settings.
+
+1. Select project gen-lang-client-0774506168. Select this exact Firestore database
+ai-studio-adityaonlinecent-66ac6c85-22d9-4621-97c1-ac4ad93118d4
+https://console.firebase.google.com/project/gen-lang-client-0774506168/firestore/databases/ai-studio-adityaonlinecent-66ac6c85-22d9-4621-97c1-ac4ad93118d4/security/rules
+
+Read the latest published version, not an unsaved editor draft. Record publication time and compare the complete rules to firestore.rules on GitHub adityakty7/Aditya-online-centre branch security/firebase-verified-access. Record any meaningful differences, particularly writes, owner access, payments, settings, files and history. If the full text is unavailable, say unverified. Never use DRAFT_firestore.rules as a release.
+
+Reference SHA-256 hashes for exact UTF-8 bytes
+Candidate 4db9471b041b8a55ae11d732fc0132d693fa42ed9b1f5b4b456f38daf997da1f
+Prior website source da0fb940b7ed51e618a8d8c5ec2ab31d4d8dc0b01409848d8f2526add162ec88
+Earlier report d1cd0b68992b5c3167f51e8d8776c000bfe96b65be0abfbd251fa4d23a6c9cc7
+
+2. Check Storage bucket gen-lang-client-0774506168.firebasestorage.app if available. Compare published storage.rules with 9c88e96a431e0bc45f8969c0d12fcc353c2bf07ab8b2d26b951c523ae84496a3. Billing or permission wall means unverified.
+
+3. Check App Check web registration, provider, allowed web domains, verified traffic and enforcement separately for Firestore and Storage. Do not enable enforcement. The web app requires VITE_FIREBASE_APP_CHECK_SITE_KEY before a monitoring period. Confirm website, admin, other clients and catalogue build compatibility before enforcement.
+
+4. Check Auth providers and authorised domains. Confirm owner MFA if shown. Review IAM for broad roles without copying personal identifiers. Report whether scheduled backups exist for this database, retention, latest success and whether a restore has been tested. Never start a restore or export.
+
+Return a short Hinglish report with IST timestamp, evidence per item, blockers and next actions. Separate observed facts from assumptions. No live modifications.

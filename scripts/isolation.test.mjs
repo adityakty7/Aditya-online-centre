@@ -1,9 +1,6 @@
 // Client requests always run against the local demo project, never production.
 import { initializeApp, deleteApp } from 'firebase/app';
-import {
-  initializeApp as initAdmin,
-  deleteApp as stopAdmin,
-} from 'firebase-admin/app';
+import { initializeApp as initAdmin, deleteApp as stopAdmin } from 'firebase-admin/app';
 import { getFirestore as adminDb } from 'firebase-admin/firestore';
 import {
   getFirestore,
@@ -16,6 +13,8 @@ import {
   writeBatch,
   collection,
   getDocs,
+  query,
+  where,
   deleteDoc,
 } from 'firebase/firestore';
 import assert from 'node:assert/strict';
@@ -44,14 +43,14 @@ try {
   await getDoc(doc(guest, 'settings/checkout_v1'));
   await fixtures.doc('users/aoc-customer').set({ uid: 'aoc-customer' });
   await fixtures.doc('services/srv-test').set({ isActive: true, priceInr: 80 });
-  function create(number, price = 80) {
+  function create(number, price = 80, email = 'customer@example.com') {
     const batch = writeBatch(user);
     batch.set(doc(user, 'orders', number), {
       orderNumber: number,
       customerId: 'aoc-customer',
       customerName: 'QA Customer',
       customerPhone: '9876500123',
-      customerEmail: 'customer@example.com',
+      customerEmail: email,
       customerLocation: 'Kateya',
       serviceId: 'srv-test',
       serviceTitleEn: 'Test service',
@@ -103,6 +102,26 @@ try {
   }
   const number = 'AOC-20261213-QBX1';
   await create(number);
+  await assertFails(create('AOC-20261213-QBX4', 80, 'other@example.com'));
+  const sampleFile = (
+    await getDoc(doc(user, 'orders', number, 'files', 'file-test'))
+  ).data();
+  await assertFails(
+    setDoc(doc(user, 'orders', number, 'files', 'bad-type'), {
+      ...sampleFile,
+      fileId: 'bad-type',
+      mimeType: 'image/png',
+      createdAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(
+    setDoc(doc(user, 'orders', number, 'files', 'early-receipt'), {
+      ...sampleFile,
+      fileId: 'early-receipt',
+      fileCategory: 'payment_receipt',
+      createdAt: serverTimestamp(),
+    }),
+  );
   const cancelled = 'AOC-20261213-QBX3';
   await create(cancelled);
   await updateDoc(doc(user, 'orders', cancelled), {
@@ -125,10 +144,7 @@ try {
   await assertFails(getDoc(doc(other, 'orders', number, 'files', 'file-test')));
   await assertFails(getDoc(doc(guest, 'orders', number)));
   await assertFails(create('AOC-20261213-QBX2', 1));
-  assert.equal(
-    (await fixtures.doc('orders/AOC-20261213-QBX2').get()).exists,
-    false,
-  );
+  assert.equal((await fixtures.doc('orders/AOC-20261213-QBX2').get()).exists, false);
   const ownerEmail = 'adityakty77@gmail.com';
   const admin = client('owner-qa', ownerEmail);
   const unverified = client('pending-qa', ownerEmail, false);
@@ -140,9 +156,7 @@ try {
     for (const path of ['', '/files/file-test', '/history/history-test'])
       await assertFails(getDoc(doc(db, 'orders/' + number + path)));
     await assertFails(getDocs(collection(db, 'orders', number, 'files')));
-    await assertFails(
-      deleteDoc(doc(db, 'orders', number, 'files', 'file-test')),
-    );
+    await assertFails(deleteDoc(doc(db, 'orders', number, 'files', 'file-test')));
   }
   await assertFails(
     updateDoc(doc(user, 'orders', number), {
@@ -187,6 +201,51 @@ try {
     'Pending Verification',
   );
   await getDoc(doc(admin, 'orders', number, 'files', 'receipt-test'));
+  await assertFails(
+    updateDoc(doc(user, 'orders', number), {
+      paymentUtr: '998877665544',
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  const history = (
+    await getDoc(doc(user, 'orders', number, 'history', 'history-test'))
+  ).data();
+  await assertFails(
+    setDoc(doc(user, 'orders', number, 'history', 'extra'), {
+      ...history,
+      historyId: 'extra',
+      status: 'Delivered',
+      createdAt: serverTimestamp(),
+    }),
+  );
+  for (const child of ['files', 'history']) {
+    const list = (db, uid) =>
+      getDocs(
+        query(collection(db, 'orders', number, child), where('customerId', '==', uid)),
+      );
+    assert((await list(user, 'aoc-customer')).size >= 1);
+    await assertFails(list(other, 'other-user'));
+    await getDocs(collection(admin, 'orders', number, child));
+  }
+  await fixtures.doc('orders/pending-test').set({ customerId: 'pending-qa' });
+  await assertFails(getDoc(doc(unverified, 'orders/pending-test')));
+  await fixtures.doc('orders/pending-test').delete();
+  for (const path of [
+    'whatsappSessions/demo',
+    'whatsappCustomers/demo',
+    'whatsappOrders/demo',
+    'orders/' + number + '/waPrivate/demo',
+    'billLinks/demo',
+    'onlineInvoices/demo',
+  ]) {
+    for (const db of [user, guest, admin]) {
+      await assertFails(getDoc(doc(db, path)));
+      await assertFails(setDoc(doc(db, path), { test: true }));
+    }
+  }
+  console.log(
+    'PASS: verified reads, parent-scoped lists, history, pending UTR and server-only records',
+  );
   const staff = client('catalogue-qa', 'catalogue@example.com');
   await fixtures.doc('admins/catalogue-qa').set({ uid: 'catalogue-qa' });
   await assertFails(getDoc(doc(staff, 'orders', number)));
@@ -241,17 +300,13 @@ try {
     createdAt: serverTimestamp(),
   });
   await delivery.commit();
-  const deliverable = await getDoc(
-    doc(user, 'orders', number, 'files', 'final-test'),
-  );
+  const deliverable = await getDoc(doc(user, 'orders', number, 'files', 'final-test'));
   assert.equal(deliverable.data().dataUrl, finalUrl);
   assert.equal(
     (await getDoc(doc(user, 'orders', number))).data().paymentStatus,
     'Verified',
   );
-  await assertFails(
-    getDoc(doc(other, 'orders', number, 'files', 'final-test')),
-  );
+  await assertFails(getDoc(doc(other, 'orders', number, 'files', 'final-test')));
   await updateDoc(doc(admin, 'orders', number), {
     status: 'Delivered',
     updatedAt: serverTimestamp(),

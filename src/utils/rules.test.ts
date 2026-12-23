@@ -438,7 +438,9 @@ test('Static Security Rules Audit: firestore.rules enforces all 8 pillars, custo
   assert.match(rulesText, /incoming\(\)\.paymentStatus == 'Unpaid'/);
   assert.match(rulesText, /incoming\(\)\.paymentUtr == ''/);
   assert.match(rulesText, /incoming\(\)\.adminNote == ''/);
-  assert.match(rulesText, /before\.paymentStatus != 'Verified'/);
+  // A pending reference is locked until the centre reviews it.
+  assert.equal(rulesText.split("before.paymentStatus in ['Unpaid', 'Rejected']").length - 1, 2);
+  assert.match(rulesText, /incoming\(\)\.status == orderAfterWrite\(\)\.status/);
   assert.match(rulesText, /data\.dataUrl\.matches\('\^data:\(application\/pdf\|image\/jpeg/);
   assert.match(rulesText, /match \/contact_messages\/\{messageId\}/);
   assert.match(rulesText, /isValidContactMessage\(incoming\(\), messageId\)/);
