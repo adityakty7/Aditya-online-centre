@@ -186,6 +186,9 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
                 <p>{lang === 'en'
                   ? 'We use your files through application completion, including any requested correction. Without separate permission, staff should remove them after completion. There is no automatic deletion schedule. With your permission we can keep supporting documents for future orders until you withdraw it in order tracking. Payment proofs and voice notes are excluded from reuse. Contact us to request manual deletion.'
                   : 'आवेदन या सुधार पूरा होने तक फ़ाइलें इस्तेमाल होंगी। अलग अनुमति न हो तो काम पूरा होने पर कर्मचारी इन्हें हटाएँगे। अपने आप हटाने की व्यवस्था नहीं है। आपकी अनुमति पर सहायक दस्तावेज़ आगे के ऑर्डर के लिए रख सकते हैं। ट्रैकिंग में अनुमति वापस ले सकते हैं। भुगतान प्रमाण और आवाज़ का दोबारा उपयोग नहीं होता। फ़ाइल हटवाने के लिए संपर्क करें।'}</p>
+                <p>{lang==='en'
+                  ? 'For disaster recovery we may store encrypted copies in private Google Drive. Daily copies, including any backed-up order files, are scheduled for removal after 7 days. Weekly records without those files may remain for 28 days. Deletion from live records does not instantly remove earlier copies.'
+                  : 'डेटा वापस पाने के लिए निजी Google Drive में एन्क्रिप्टेड कॉपी रखी जा सकती है। रोज़ की कॉपी और ऑर्डर फ़ाइलों की कॉपी 7 दिन बाद हटाने का शेड्यूल है। फ़ाइलों के बिना साप्ताहिक रिकॉर्ड 28 दिन तक रह सकते हैं। लाइव डेटा हटाने से पुरानी कॉपी तुरंत नहीं हटती।'}</p>
                 <a
                   href={`${BUSINESS_INFO.mailtoUrl}?subject=${encodeURIComponent('Order document deletion request')}`}
                   className="inline-flex min-h-[44px] items-center gap-2 font-bold text-[#9F2D17] underline underline-offset-4"

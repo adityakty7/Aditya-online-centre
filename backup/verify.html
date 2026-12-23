@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"
+  />
+  <title>AOC • Offline recovery check</title>
+  <style>
+    body {
+      font: 16px/1.6 system-ui;
+      background: #111c30;
+      color: #fff;
+      margin: 32px auto;
+      padding: 0 18px;
+      max-width: 560px;
+    }
+    label {
+      display: block;
+      background: #21304a;
+      padding: 16px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+    }
+    input {
+      display: block;
+      width: 100%;
+      margin-top: 8px;
+    }
+    button,
+    select {
+      padding: 12px 16px;
+      font: inherit;
+      border-radius: 12px;
+      border: none;
+    }
+    button {
+      background: #ffc590;
+      color: #171d30;
+      font-weight: bold;
+    }
+    output {
+      display: block;
+      overflow-wrap: anywhere;
+      margin-top: 16px;
+    }
+    small {
+      color: #c6d4e7;
+    }
+  </style>
+  <body>
+    <small>ADITYA ONLINE CENTRE</small>
+    <h1>Offline recovery check</h1>
+    <p>
+      Open this downloaded file offline in Chrome. Choose a single run. This check shows counts
+      only. It never writes to Firebase.
+    </p>
+    <label>1. Recovery key (.json)<input id="key" type="file" /></label>
+    <label
+      >2. Complete marker and matching .aoc parts<input id="parts" type="file" multiple
+    /></label>
+    <select id="kind" aria-label="Group">
+      <option value="records">Records</option>
+      <option value="files">Private files</option>
+    </select>
+    <button id="verify">Verify locally</button><output id="result" role="status"></output>
+    <script>
+      const el = (id) => document.getElementById(id),
+        bytes = (s) => Uint8Array.from(atob(s), (v) => v.charCodeAt(0)),
+        hex = (b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
+      el('verify').onclick = async () => {
+        const result = el('result');
+        result.textContent = 'Checking…';
+        el('verify').disabled = true;
+        try {
+          if (!window.crypto?.subtle || !window.DecompressionStream) {
+            result.textContent = 'Open locally with a recent Chrome or use recover.mjs.';
+            return;
+          }
+          const files = Array.from(el('parts').files),
+            markers = files.filter((x) => x.name.includes('-complete-')),
+            kind = el('kind').value;
+          if (markers.length !== 1) throw Error();
+          const m = JSON.parse(await markers[0].text()),
+            list = m.parts.filter((p) => p.kind === kind);
+          if (m.version !== 1 || !list.length) throw Error();
+          const key = await crypto.subtle.importKey(
+            'pkcs8',
+            bytes(JSON.parse(await el('key').files[0].text()).privateKey),
+            { name: 'RSA-OAEP', hash: 'SHA-256' },
+            false,
+            ['decrypt'],
+          );
+          let count = 0,
+            previous = null,
+            at = null;
+          for (const [i, p] of list.entries()) {
+            const raw = await files.find((x) => x.name === p.name).arrayBuffer();
+            if (hex(await crypto.subtle.digest('SHA-256', raw)) !== p.hash) throw Error();
+            const box = JSON.parse(new TextDecoder().decode(raw));
+            const aes = await crypto.subtle.importKey(
+              'raw',
+              await crypto.subtle.decrypt('RSA-OAEP', key, bytes(box.wrapped)),
+              'AES-GCM',
+              false,
+              ['decrypt'],
+            );
+            const data = await crypto.subtle.decrypt(
+              { name: 'AES-GCM', iv: bytes(box.iv) },
+              aes,
+              await new Blob([bytes(box.body), bytes(box.tag)]).arrayBuffer(),
+            );
+            const d = await new Response(
+              new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip')),
+            ).json();
+            count += d.docs.length;
+            at ||= d.readTime;
+            if (
+              d.run !== m.run ||
+              d.previous !== previous ||
+              d.count !== count ||
+              d.index !== i ||
+              d.kind !== kind ||
+              d.last !== (i === list.length - 1) ||
+              d.readTime !== at
+            )
+              throw Error();
+            previous = p.hash;
+          }
+          result.textContent =
+            'Verified ' +
+            count +
+            ' ' +
+            kind +
+            ' · ' +
+            at +
+            '. Compare with the hash saved in Admin → Settings. ' +
+            previous;
+        } catch {
+          result.textContent =
+            'Verification failed. Check key, filenames, group, and missing or changed parts.';
+        } finally {
+          el('verify').disabled = false;
+        }
+      };
+    </script>
+  </body>
+</html>

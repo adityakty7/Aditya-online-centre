@@ -2,12 +2,14 @@
 import { zipSync } from 'fflate';
 import { readFileSync, readdirSync, writeFileSync, lstatSync, mkdirSync } from 'node:fs';
 const files = {};
+
 function add(path) {
   if (lstatSync(path).isSymbolicLink()) throw Error('Symlink in release: ' + path);
   files[path] = readFileSync(path);
 }
 for (const path of [
   'package.json',
+  'backup/README.md', 'backup/Code.gs', 'backup/appsscript.json', 'backup/recover.mjs', 'backup/verify.html',
   'scripts/public-catalogue.json',
   'src/data/indexedIds.json',
   'bun.lock',

@@ -1,3 +1,4 @@
+import { DriveVault } from './DriveVault';
 import React from 'react';
 import { business } from '../utils/business';
 import { auth, googleProvider } from '../firebase';
@@ -23,7 +24,9 @@ export function AdminBackups({ en }: { en: boolean }) {
         await reauthenticateWithPopup(auth.currentUser, googleProvider);
         await auth.currentUser.getIdToken(true);
       }
-      const result = await business<{ daily: boolean; days: number }>('backups', { enable: create });
+      const result = await business<{ daily: boolean; days: number }>('backups', {
+        enable: create,
+      });
       enable(!result.daily);
       show(
         result.daily
@@ -41,22 +44,25 @@ export function AdminBackups({ en }: { en: boolean }) {
     }
   }
   return (
-    <section className="case-panel">
-      <h3>{en ? 'Private Firestore backups' : 'निजी Firestore बैकअप'}</h3>
-      <p>
-        {en
-          ? 'Includes orders, billing and documents stored in Firestore. Firebase Storage and Auth are separate. Verify successful backups in Google Cloud.'
-          : 'ऑर्डर, बिल और Firestore में रखी फ़ाइलें शामिल हैं। Storage और Auth अलग हैं। Google Cloud में बैकअप की पुष्टि करें।'}
-      </p>
-      <button type="button" disabled={busy} onClick={() => load(false)}>
-        {en ? 'Check schedule' : 'शेड्यूल जाँचें'}
-      </button>
-      {allow && (
-        <button type="button" disabled={busy} onClick={() => load(true)}>
-          {en ? 'Enable daily · 7 days' : 'रोज़ सक्रिय करें · 7 दिन'}
+    <>
+      <DriveVault en={en} />
+      <section className="case-panel">
+        <h3>{en ? 'Google Cloud backups (Blaze)' : 'Google Cloud बैकअप (Blaze)'}</h3>
+        <p>
+          {en
+            ? 'Includes orders, billing and documents stored in Firestore. Firebase Storage and Auth are separate. Verify successful backups in Google Cloud.'
+            : 'ऑर्डर, बिल और Firestore में रखी फ़ाइलें शामिल हैं। Storage और Auth अलग हैं। Google Cloud में बैकअप की पुष्टि करें।'}
+        </p>
+        <button type="button" disabled={busy} onClick={() => load(false)}>
+          {en ? 'Check schedule' : 'शेड्यूल जाँचें'}
         </button>
-      )}
-      <p role="status">{message}</p>
-    </section>
+        {allow && (
+          <button type="button" disabled={busy} onClick={() => load(true)}>
+            {en ? 'Enable daily · 7 days' : 'रोज़ सक्रिय करें · 7 दिन'}
+          </button>
+        )}
+        <p role="status">{message}</p>
+      </section>
+    </>
   );
 }
