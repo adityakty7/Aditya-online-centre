@@ -40,7 +40,7 @@ import {
   Download,
   CreditCard,
   FileText,
-  User,
+  User, LogOut, Gift, Package,
   ShieldAlert,
   XCircle,
   Send,
@@ -101,6 +101,9 @@ interface CustomerPortalViewsProps {
   verifiedCustomerId?: string;
   openAccount: () => void;
   settings: CenterSettings;
+  onLogout: () => Promise<boolean>;
+  accountName: string;
+  profileFailed: boolean;
   onSaveProfile: (updated: {
     displayName: string;
     phone: string;
@@ -137,7 +140,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   verifiedCustomerId,
   openAccount,
   settings,
-  onSaveProfile,
+  onSaveProfile, onLogout, accountName, profileFailed,
   onSubmitUpiPayment,
   onSubmitCustomerInfoReply,
   onCancelOrder,
@@ -160,7 +163,10 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
     text: string;
   } | null>(null);
 
-  // Profile editor state for Dashboard
+  const [panel,setPanel] = React.useState('profile');
+  const [saving,setSaving] = React.useState(false);
+  const [leaving,setLeaving] = React.useState(false);
+  const [logoutError,setLogoutError] = React.useState(false);
   const [profName, setProfName] = React.useState(
     userProfile?.displayName || ''
   );
@@ -354,258 +360,232 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   }
 
   if (mode === 'dashboard') {
+    const name = userProfile?.displayName || accountName || (en ? 'My account' : 'मेरा खाता');
+    const tabs = [
+      { id: 'profile', title: en ? 'Profile' : 'प्रोफ़ाइल', Icon: User },
+      { id: 'orders', title: en ? 'My orders' : 'मेरे ऑर्डर', Icon: Package },
+      { id: 'rewards', title: en ? 'Refer & earn' : 'रेफ़र करें', Icon: Gift },
+    ];
     return (
-      <div className="bg-[#F7F3EA] min-h-screen">
-        {/* Dark Charcoal Editorial Masthead with Glassmorphic Summary */}
-        <section className="editorial-dark-grid text-[#F7F3EA] border-b border-[#272732]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-            <div className="rounded-3xl glass-obsidian-panel p-6 sm:p-8 flex flex-col sm:flex-row sm:items-end justify-between gap-6">
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center gap-3">
-                  <BrandLogo variant="badge" lang={lang} showSubtitle={false} />
-                  <div className="font-mono-tabular text-xs font-bold uppercase tracking-[0.2em] text-[#FF5C35]">
-                    {en ? 'My account' : 'मेरा खाता'}
-                  </div>
-                </div>
-                <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#F7F3EA] tracking-tight">
-                  {lang === 'en'
-                    ? 'Your orders and profile'
-                    : 'ग्राहक पोर्टल और ऑर्डर इतिहास'}
-                </h1>
-                <p className="text-xs sm:text-sm text-[#D8D3C8] max-w-xl">
-                  {lang === 'en'
-                    ? 'Manage your profile details, view your own submitted orders, and download completed documents.'
-                    : 'अपना प्रोफ़ाइल विवरण प्रबंधित करें, अपने ऑर्डर देखें और तैयार दस्तावेज़ डाउनलोड करें।'}
-                </p>
-              </div>
-
+      <div className="account-hub">
+        <section className="editorial-dark-grid text-white">
+          <div className="mx-auto max-w-3xl px-4 py-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-widest text-orange-200">
+                {en ? 'My account' : 'मेरा खाता'}
+              </span>
               <button
                 type="button"
-                onClick={() => onNavigate('services')}
-                className="min-h-[46px] px-5 py-3 bg-[#FF5C35] hover:bg-[#E54922] text-white text-xs sm:text-sm font-bold transition-colors self-start sm:self-auto flex items-center gap-2 shrink-0"
+                className="inline-flex items-center gap-2 rounded-full border border-white/40 px-4 text-sm font-bold"
+                disabled={leaving}
+                onClick={async () => {
+                  setLeaving(true);
+                  try {
+                    if (await onLogout()) return;
+                  } catch {}
+                  setLeaving(false);
+                  setLogoutError(true);
+                }}
               >
-                <Plus className="w-4 h-4" />
-                <span>
-                  {lang === 'en' ? 'New Service Order' : 'नया ऑर्डर करें'}
-                </span>
+                <LogOut size={16} />
+                {en ? 'Log out' : 'लॉग आउट'}
               </button>
             </div>
+            {logoutError && (
+              <p role="alert">
+                {en ? 'Logout failed. Please try again.' : 'लॉग आउट नहीं हुआ। फिर कोशिश करें।'}
+              </p>
+            )}
+            <div className="flex items-center gap-3">
+              <span className="grid place-items-center size-12 rounded-full bg-orange-100 text-orange-900 text-xl font-bold shrink-0">
+                {Array.from(name)[0]?.toUpperCase()}
+              </span>
+              <div className="min-w-0">
+                <h1 className="text-2xl font-extrabold">{name}</h1>
+                {userProfile && (
+                  <p className="text-sm text-slate-200">
+                    {userProfile.phone ||
+                      (en ? 'Add your mobile number below' : 'नीचे मोबाइल नंबर जोड़ें')}
+                  </p>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('services')}
+              className="w-full flex justify-center items-center gap-2 rounded-full bg-orange-700 hover:bg-orange-800 font-bold"
+            >
+              <Plus size={18} />
+              {en ? 'Apply for a new service' : 'नई सेवा के लिए आवेदन करें'}
+            </button>
           </div>
         </section>
-
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-8">
-          {feedbackMsg && (
-            <div
-              role="status"
-              className={`p-4 border-l-4 text-sm font-medium ${
-                feedbackMsg.type === 'success'
-                  ? 'bg-emerald-50 border-emerald-700 text-emerald-950'
-                  : 'bg-red-50 border-red-600 text-red-900'
-              }`}
-            >
-              {feedbackMsg.text}
-            </div>
-          )}
-
-          <Rewards en={en}/>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-            {/* Left 4 Columns: Customer Profile Specification */}
-            <div className="lg:col-span-4 space-y-5">
-              <div className="flex items-baseline justify-between border-b-2 border-[#101014] pb-3">
-                <h2 className="font-display text-lg font-extrabold text-[#101014] flex items-center gap-2">
-                  <span className="font-mono-tabular text-xs text-[#FF5C35]">
-                    01.
-                  </span>
-                  <span>
-                    {lang === 'en'
-                      ? 'My Customer Profile'
-                      : 'मेरा ग्राहक प्रोफ़ाइल'}
-                  </span>
-                </h2>
-                <User className="w-4 h-4 text-[#FF5C35]" />
-              </div>
-
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
+        <section className="mx-auto max-w-3xl px-3 sm:px-4 py-4 space-y-4">
+          <div
+            className="grid grid-cols-3 gap-2"
+            role="group"
+            aria-label={en ? 'Account sections' : 'खाते के विकल्प'}
+          >
+            {tabs.map(({ id, title, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={panel === id}
+                onClick={() => setPanel(id)}
+                className="flex flex-col sm:flex-row justify-center items-center gap-1.5 border rounded-2xl py-3 text-xs sm:text-sm font-bold bg-white border-stone-200 aria-pressed:bg-slate-900 aria-pressed:text-white"
+              >
+                <Icon size={19} />
+                {title}
+              </button>
+            ))}
+          </div>
+          {panel === 'rewards' && <Rewards en={en} />}
+          {panel === 'profile' && (
+            <form
+              className="bg-white border border-stone-200 shadow-sm rounded-3xl p-4 sm:p-6 space-y-4"
+              onChange={() => setFeedbackMsg(null)}
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!userProfile || saving) return;
+                const displayName = sanitizeString(profName, 100).trim();
+                if (!displayName)
+                  return setFeedbackMsg({
+                    type: 'error',
+                    text: en ? 'Enter your name.' : 'अपना नाम लिखें।',
+                  });
+                setSaving(true);
+                setFeedbackMsg(null);
+                try {
                   await onSaveProfile({
-                    displayName: sanitizeString(profName, 100),
-                    phone: sanitizeString(profPhone, 20),
-                    villageOrTown: sanitizeString(profLocation, 120),
+                    displayName,
+                    phone: sanitizeString(profPhone, 20).trim(),
+                    villageOrTown: sanitizeString(profLocation, 120).trim(),
                     preferredLanguage: lang,
                   });
                   setFeedbackMsg({
                     type: 'success',
-                    text:
-                      lang === 'en'
-                        ? 'Profile saved successfully.'
-                        : 'प्रोफ़ाइल सफलतापूर्वक सहेजा गया।',
+                    text: en ? 'Profile saved.' : 'प्रोफ़ाइल सहेजी गई।',
                   });
-                }}
-                className="space-y-4 bg-[#FFFDF9] border border-[#101014] p-6"
-              >
-                <div>
-                  <label
-                    htmlFor="prof-name"
-                    className="block font-mono-tabular text-xs font-bold uppercase tracking-wider text-[#101014] mb-1.5"
-                  >
-                    {lang === 'en' ? 'Full Name' : 'पूरा नाम'}
-                  </label>
-                  <input
-                    id="prof-name"
-                    type="text"
-                    value={profName}
-                    onChange={(e) => setProfName(e.target.value)}
-                    className="w-full min-h-[44px] px-3.5 py-2 bg-[#F7F3EA] border border-[#101014] text-sm text-[#101014] focus:border-[#FF5C35] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="prof-phone"
-                    className="block font-mono-tabular text-xs font-bold uppercase tracking-wider text-[#101014] mb-1.5"
-                  >
-                    {lang === 'en' ? 'Mobile Number' : 'मोबाइल नंबर'}
-                  </label>
-                  <input
-                    id="prof-phone"
-                    type="tel"
-                    value={profPhone}
-                    onChange={(e) => setProfPhone(e.target.value)}
-                    className="w-full min-h-[44px] px-3.5 py-2 bg-[#F7F3EA] border border-[#101014] text-sm font-mono-tabular text-[#101014] focus:border-[#FF5C35] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="prof-location"
-                    className="block font-mono-tabular text-xs font-bold uppercase tracking-wider text-[#101014] mb-1.5"
-                  >
-                    {lang === 'en' ? 'Village / Town' : 'गाँव / शहर'}
-                  </label>
-                  <input
-                    id="prof-location"
-                    type="text"
-                    value={profLocation}
-                    onChange={(e) => setProfLocation(e.target.value)}
-                    className="w-full min-h-[44px] px-3.5 py-2 bg-[#F7F3EA] border border-[#101014] text-sm text-[#101014] focus:border-[#FF5C35] focus:outline-none"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="w-full min-h-[44px] px-4 py-2.5 bg-[#101014] hover:bg-[#FF5C35] text-white text-xs font-mono-tabular uppercase tracking-wider font-bold transition-colors"
+                } catch {
+                  setFeedbackMsg({
+                    type: 'error',
+                    text: en
+                      ? 'Could not save. Check your connection and retry.'
+                      : 'सहेजा नहीं गया। इंटरनेट जाँचकर फिर कोशिश करें।',
+                  });
+                } finally {
+                  setSaving(false);
+                }
+              }}
+            >
+              <h2 className="font-extrabold text-xl">
+                {en ? 'Personal details' : 'व्यक्तिगत जानकारी'}
+              </h2>
+              {!userProfile ? (
+                profileFailed ? (
+                  <div role="alert">
+                    {en ? 'Profile unavailable.' : 'प्रोफ़ाइल नहीं खुली।'}{' '}
+                    <button
+                      type="button"
+                      className="underline"
+                      onClick={() => window.location.reload()}
+                    >
+                      {en ? 'Retry' : 'फिर कोशिश करें'}
+                    </button>
+                  </div>
+                ) : (
+                  <p role="status">{en ? 'Loading profile…' : 'प्रोफ़ाइल खुल रही है…'}</p>
+                )
+              ) : (
+                <>
+                  <p className="text-sm text-stone-600">{userProfile.email}</p>
+                  <fieldset disabled={saving} className="grid gap-4 min-w-0">
+                    <label>
+                      {en ? 'Full name' : 'पूरा नाम'}
+                      <input
+                        id="prof-name"
+                        required
+                        autoComplete="name"
+                        maxLength={100}
+                        value={profName}
+                        onChange={(e) => setProfName(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      {en ? 'Mobile number' : 'मोबाइल नंबर'}
+                      <input
+                        id="prof-phone"
+                        type="tel"
+                        autoComplete="tel"
+                        maxLength={20}
+                        value={profPhone}
+                        onChange={(e) => setProfPhone(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      {en ? 'Village / Town' : 'गाँव / शहर'}
+                      <input
+                        id="prof-location"
+                        autoComplete="address-level2"
+                        maxLength={120}
+                        value={profLocation}
+                        onChange={(e) => setProfLocation(e.target.value)}
+                      />
+                    </label>
+                    <button
+                      className="bg-slate-900 text-white rounded-full font-bold"
+                      type="submit"
+                    >
+                      {saving ? (en ? 'Saving…' : 'सहेज रहे हैं…') : en ? 'Save changes' : 'बदलाव सहेजें'}
+                    </button>
+                  </fieldset>
+                  {feedbackMsg && (
+                    <p
+                      role="status"
+                      className={feedbackMsg.type === 'error' ? 'text-red-800' : 'text-green-800'}
+                    >
+                      {feedbackMsg.text}
+                    </p>
+                  )}
+                </>
+              )}
+            </form>
+          )}
+          {panel === 'orders' && (
+            <section className="space-y-3">
+              <h2 className="font-extrabold text-xl">
+                {en ? 'My orders' : 'मेरे ऑर्डर'} ({orders.length})
+              </h2>
+              {!orders.length && <p>{en ? 'No orders yet.' : 'अभी कोई ऑर्डर नहीं है।'}</p>}
+              {orders.map((ord) => (
+                <article
+                  key={ord.id}
+                  className="bg-white border border-stone-200 rounded-2xl p-4 space-y-2"
                 >
-                  {lang === 'en' ? 'Save Profile Changes' : 'प्रोफ़ाइल सहेजें'}
-                </button>
-              </form>
-            </div>
-
-            {/* Right 8 Columns: Personal Order History Ledger */}
-            <div className="lg:col-span-8 space-y-5">
-              <div className="flex items-baseline justify-between border-b-2 border-[#101014] pb-3">
-                <h2 className="font-display text-lg font-extrabold text-[#101014] flex items-center gap-2">
-                  <span className="font-mono-tabular text-xs text-[#FF5C35]">
-                    02.
-                  </span>
-                  <span>
-                    {lang === 'en' ? 'My Orders' : 'मेरे ऑर्डर'} ({orders.length})
-                  </span>
-                </h2>
-                <span className="font-mono-tabular text-xs text-[#5C5852]">
-                  ABAC ISOLATED RECORDS
-                </span>
-              </div>
-
-              {orders.length === 0 ? (
-                <div className="bg-[#FFFDF9] border border-[#101014] p-10 text-center space-y-4">
-                  <p className="text-sm text-[#4A463E]">
-                    {lang === 'en'
-                      ? 'You have not placed any orders yet.'
-                      : 'आपने अभी तक कोई ऑर्डर नहीं किया है।'}
+                  <p className="text-xs text-stone-600">
+                    {ord.orderNumber} · {ord.createdAt.slice(0, 10)}
+                  </p>
+                  <h3 className="font-bold">
+                    {en ? ord.serviceTitleEn : ord.serviceTitleHi} · ₹{ord.priceInr}
+                  </h3>
+                  <p className="text-sm">
+                    {en ? ord.status : trackingCopy[ord.status]?.[0] || ord.status} ·{' '}
+                    {ord.paymentStatus}
                   </p>
                   <button
-                    type="button"
-                    onClick={() => onNavigate('services')}
-                    className="min-h-[44px] px-5 py-2.5 bg-[#FF5C35] hover:bg-[#E54922] text-white text-xs font-mono-tabular font-bold uppercase tracking-wider transition-colors"
+                    className="inline-flex items-center gap-2 font-bold text-orange-800"
+                    onClick={() => {
+                      onSelectOrderNumber(ord.orderNumber);
+                      onNavigate('track-order');
+                    }}
                   >
-                    {lang === 'en' ? 'Explore Services' : 'सेवाएं देखें'}
+                    {en ? 'Track / Download' : 'ट्रैक / डाउनलोड'}
+                    <ArrowUpRight size={16} />
                   </button>
-                </div>
-              ) : (
-                <div className="overflow-x-auto bg-[#FFFDF9] border border-[#101014]">
-                  <table className="w-full text-left border-collapse text-sm">
-                    <thead>
-                      <tr className="border-b border-[#101014] bg-[#EFE9DC] font-mono-tabular text-[11px] uppercase tracking-wider text-[#5C5852]">
-                        <th className="py-3.5 px-4 font-bold">
-                          {lang === 'en' ? 'Order ID' : 'ऑर्डर आईडी'}
-                        </th>
-                        <th className="py-3.5 px-4 font-bold">
-                          {lang === 'en' ? 'Service' : 'सेवा'}
-                        </th>
-                        <th className="py-3.5 px-4 font-bold text-right">
-                          {lang === 'en' ? 'Fee' : 'शुल्क'}
-                        </th>
-                        <th className="py-3.5 px-4 font-bold">
-                          {lang === 'en'
-                            ? 'Status & Payment'
-                            : 'स्थिति और भुगतान'}
-                        </th>
-                        <th className="py-3.5 px-4 font-bold text-right">
-                          {lang === 'en' ? 'Action' : 'कार्य'}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#DCD4C6]">
-                      {orders.map((ord) => (
-                        <tr key={ord.id} className="hover:bg-[#F7F3EA]">
-                          <td className="py-4 px-4 font-mono-tabular font-bold text-[#C83713] whitespace-nowrap">
-                            {ord.orderNumber}
-                          </td>
-                          <td className="py-4 px-4 text-[#101014]">
-                            <div className="font-bold">
-                              {lang === 'en'
-                                ? ord.serviceTitleEn
-                                : ord.serviceTitleHi}
-                            </div>
-                            <div className="text-xs text-[#6B6459] font-mono-tabular">
-                              {ord.createdAt.slice(0, 10)}
-                            </div>
-                          </td>
-                          <td className="py-4 px-4 text-right font-mono-tabular font-bold text-[#101014] whitespace-nowrap">
-                            ₹{ord.priceInr}
-                          </td>
-                          <td className="py-4 px-4 text-xs text-[#4A463E]">
-                            <span className="font-bold text-[#101014]">
-                              {ord.status}
-                            </span>
-                            <span aria-hidden="true"> · </span>
-                            <span className="font-mono-tabular">
-                              {ord.paymentStatus}
-                            </span>
-                          </td>
-                          <td className="py-4 px-4 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onSelectOrderNumber(ord.orderNumber);
-                                onNavigate('track-order');
-                              }}
-                              className="min-h-[38px] px-3.5 py-1.5 bg-[#101014] hover:bg-[#FF5C35] text-white font-mono-tabular font-bold text-xs uppercase tracking-wider transition-colors inline-flex items-center gap-1"
-                            >
-                              <span>
-                                {lang === 'en'
-                                  ? 'Track / Download'
-                                  : 'ट्रैक / डाउनलोड'}
-                              </span>
-                              <ArrowUpRight className="w-3.5 h-3.5" />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </div>
+                </article>
+              ))}
+            </section>
+          )}
         </section>
       </div>
     );

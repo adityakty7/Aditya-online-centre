@@ -343,3 +343,13 @@ html { scroll-padding-bottom:5.5rem; }
 }
 
 .paper-primary a {display:inline-flex; align-items:center;}
+
+.account-hub {
+  padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+  & button { min-height: 46px; cursor: pointer; }
+  & button:disabled { opacity: .65; cursor: wait; }
+  & label { font-size: .875rem; font-weight: 700; min-width: 0; }
+  & input { display: block; width: 100%; margin-top: .375rem; padding: .75rem; border: 1px solid #bbb8b4; background: #fafaf9; font-weight: 400; }
+  & :is(input,button):focus-visible { outline: 3px solid #ed732e; outline-offset: 2px; }
+}

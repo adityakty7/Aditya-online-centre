@@ -244,6 +244,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
   const [settings, setSettings] = React.useState<CenterSettings>(
     DEFAULT_CENTER_SETTINGS
   );
+  const [profileFailed,setProfileFailed] = React.useState(false);
   const [userProfile, setUserProfile] = React.useState<UserProfile | null>(null);
   const [orders, setOrders] = React.useState<ServiceOrder[]>(() => DEMO_SAMPLE_ORDERS);
   const [orderFiles, setOrderFiles] =
@@ -385,7 +386,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
     }
     const unsub = onAuthStateChanged(auth, async (user) => {
       setFbUser(user);
-      setUserProfile(null);setContactMessages([]);setSelectedOrderNumber('');
+      setProfileFailed(false);setUserProfile(null);setContactMessages([]);setSelectedOrderNumber('');
       setIsDbAdminDoc(false);
       setAuthReady(true);
 
@@ -453,7 +454,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
             });
           }
         } catch (err) {
-          handleFirestoreError(err, OperationType.GET, `users/${user.uid}`);
+          if (auth.currentUser === user) setProfileFailed(true);
         }
       } else {
         setConfirmedOrder(null);
@@ -875,12 +876,14 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
     try {
       await signOut(auth);
     } catch {
-      // Ignore if not signed into Firebase
+      setAuthError(lang === "en" ? "Could not log out. Try again." : "लॉग आउट नहीं हुआ। फिर कोशिश करें।");
+      return false;
     }
     setUserProfile(null);
     setSandboxRole('none');
     setCachedDriveToken(null);
     setAuthModalOpen(false);
+    return true;
   };
 
   const handleCreateOrder = async (payload: {
@@ -1067,7 +1070,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
     villageOrTown: string;
     preferredLanguage: Language;
   }) => {
-    if (!fbUser?.emailVerified) return;
+    if (!fbUser?.emailVerified || auth.currentUser?.uid !== fbUser.uid) throw Error('Sign in again');
     try {
       await updateDoc(doc(db, 'users', fbUser.uid), {
         displayName: updated.displayName,
@@ -1872,6 +1875,13 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
             userProfile={userProfile}
             verifiedCustomerId={fbUser?.emailVerified ? fbUser.uid : undefined}
             settings={settings}
+            accountName={fbUser?.displayName || fbUser?.email || ''}
+            profileFailed={profileFailed}
+            onLogout={async () => {
+              if (!(await handleSignOut())) return false;
+              navigate('home');
+              return true;
+            }}
             onSaveProfile={handleSaveProfile}
             onSubmitUpiPayment={handleSubmitUpiPayment}
             onSubmitCustomerInfoReply={handleSubmitCustomerInfoReply}

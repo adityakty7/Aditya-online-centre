@@ -63,7 +63,7 @@ export function Rewards({ en }: { en: boolean }) {
         )}
       </div>
     );
-  if (!w.config.enabled && !w.events.length) return null;
+  if (!w.config.enabled && !w.events.length) return <p role="status">{en ? 'Referrals are currently unavailable.' : 'रेफ़रल अभी उपलब्ध नहीं है।'}</p>;
   const url = location.origin + '/?ref=' + w.code;
   const copy = async (value: string) => {
     try {
