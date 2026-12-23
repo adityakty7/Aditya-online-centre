@@ -6,14 +6,16 @@ import { withBiharServices } from '../src/data/biharServices.ts';
 import { createHash } from 'node:crypto';
 const config = JSON.parse(readFileSync('firebase-applet-config.json'));
 const origin =
-  process.env.VITE_SITE_ORIGIN?.replace(/\/+$/, '') || 'https://aditya-online-centre-jk87.vercel.app';
-const fields =
-  'id titleEn titleHi descEn descHi category instructionsEn instructionsHi requiredDocs estimatedTimeEn estimatedTimeHi priceInr isActive documentRequirementsJson customFieldsJson'.split(
-    ' ',
-  );
+  process.env.VITE_SITE_ORIGIN?.replace(/\/+$/, '') ||
+  'https://aditya-online-centre-jk87.vercel.app';
+import { fields, productionServices, serverBuild, sanitizeService } from './catalogue-server.mjs';
 const snapshot = 'scripts/public-catalogue.json';
 const encode = (s) =>
-  s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+  s
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
 async function fetchRecords() {
   if (process.env.SEO_OFFLINE === '1' && process.env.VERCEL_ENV !== 'production') return null;
   const url =
@@ -30,7 +32,11 @@ async function fetchRecords() {
       structuredQuery: {
         from: [{ collectionId: 'services' }],
         where: {
-          fieldFilter: { field: { fieldPath: 'isActive' }, op: 'EQUAL', value: { booleanValue: true } },
+          fieldFilter: {
+            field: { fieldPath: 'isActive' },
+            op: 'EQUAL',
+            value: { booleanValue: true },
+          },
         },
         select: { fields: fields.map((fieldPath) => ({ fieldPath })) },
       },
@@ -45,48 +51,20 @@ function readPublic({ document }) {
     const v = document.fields[k];
     if (v) service[k] = v.stringValue ?? v.booleanValue ?? Number(v.integerValue ?? v.doubleValue);
   }
-  service.id ||= document.name.split('/').pop();
-  if (
-    !service.isActive ||
-    !service.titleEn ||
-    !service.titleHi ||
-    !Number.isFinite(service.priceInr) ||
-    !/^[\w-]{1,128}$/.test(service.id) ||
-    service.id !== document.name.split('/').pop()
-  )
-    throw Error('Invalid public catalogue record');
-  for (const key of ['documentRequirementsJson', 'customFieldsJson']) {
-    const list = JSON.parse(service[key] || '[]');
-    service[key] = JSON.stringify(
-      list.map((row) =>
-        Object.fromEntries(
-          Object.entries(row).filter(([field]) =>
-            [
-              'id',
-              'docId',
-              'labelEn',
-              'labelHi',
-              'required',
-              'type',
-              'allowedFormats',
-              'maxSizeKb',
-              'instructionsEn',
-              'instructionsHi',
-            ].includes(field),
-          ),
-        ),
-      ),
-    );
-  }
-  return service;
+  return sanitizeService({ ...service, documentId: document.name.split('/').pop() });
 }
-const records = await fetchRecords().catch((err) => {
-  if (process.env.VERCEL_ENV === 'production') throw err;
-  console.warn('Using saved public catalogue:', err.message);
-});
-const remote = records
-  ? records.filter((r) => r.document).map(readPublic)
-  : JSON.parse(readFileSync(snapshot));
+const useServer = serverBuild(process.env);
+const records = useServer
+  ? null
+  : await fetchRecords().catch((err) => {
+      if (process.env.VERCEL_ENV === 'production') throw err;
+      console.warn('Using saved public catalogue:', err.message);
+    });
+const remote = useServer
+  ? (await productionServices(config)).map(sanitizeService)
+  : records
+    ? records.filter((r) => r.document).map(readPublic)
+    : JSON.parse(readFileSync(snapshot));
 for (const [i, row] of remote.entries()) remote[i] = publicService(row);
 remote.sort((a, b) => a.id.localeCompare(b.id, 'en'));
 const active = withBiharServices(remote);
@@ -108,7 +86,7 @@ const pages = [
   ['/contact', 'Contact', 'संपर्क'],
   ['/terms', 'Terms and cancellations', 'नियम और रद्दीकरण'],
   ['/privacy', 'Privacy', 'गोपनीयता'],
-  ...guides.map(g => [guidePath(g, true), ...g.title]),
+  ...guides.map((g) => [guidePath(g, true), ...g.title]),
   ...active.map((s, i) => ['/services/' + routes[i][1], s.titleEn, s.titleHi]),
 ];
 const hi = (p) => (p === '/' ? '/hi' : '/hi' + p);
@@ -141,5 +119,8 @@ writeFileSync(
 <meta name="robots" content="noindex,follow"><style>body{margin:2rem auto;max-width:65rem;padding:0 1rem;font:1rem/1.5 system-ui;color:#13243c;background:#fbf6ed}ul{padding:0;list-style:none}li{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #ccc;gap:1rem}a{padding:1rem 0;color:#963319}</style></head>
 <body><main><h1>Aditya Online Centre</h1><p>Pages and services / <span lang="hi">पेज और सेवाएँ</span></p><ul>${list}</ul></main></body></html>\n`,
 );
-writeFileSync('public/robots.txt', 'User-agent: *\nAllow: /\n\nSitemap: ' + origin + '/sitemap.xml\n');
+writeFileSync(
+  'public/robots.txt',
+  'User-agent: *\nAllow: /\n\nSitemap: ' + origin + '/sitemap.xml\n',
+);
 console.log(active.length, 'active services and', urls.length, 'public URLs');
