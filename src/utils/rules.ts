@@ -71,48 +71,25 @@ export interface ValidationResult {
   errorHi?: string;
 }
 
-export function validateCustomerOrderInput(input: OrderFormValidationInput): ValidationResult {
-  const name = sanitizeString(input.customerName, 100);
-  if (name.length < 2) {
-    return {
-      valid: false,
-      errorEn: 'Please enter your full name (at least 2 characters).',
-      errorHi: 'कृपया अपना पूरा नाम दर्ज करें (कम से कम 2 अक्षर)।',
-    };
-  }
-
-  const digitsOnly = String(input.customerPhone ?? '').replace(/\D/g, '');
-  if (digitsOnly.length < 10 || digitsOnly.length > 13) {
-    return {
-      valid: false,
-      errorEn: 'Please enter a valid 10-digit mobile number.',
-      errorHi: 'कृपया एक मान्य 10-अंकीय मोबाइल नंबर दर्ज करें।',
-    };
-  }
-
-  const location = sanitizeString(input.customerLocation, 120);
-  if (location.length < 2) {
-    return {
-      valid: false,
-      errorEn: 'Please enter your village, ward, or town (e.g., Kateya, Gopalganj).',
-      errorHi: 'कृपया अपना गाँव, वार्ड या शहर दर्ज करें (जैसे कटेया, गोपालगंज)।',
-    };
-  }
-
+export function orderFieldErrors(input: OrderFormValidationInput) {
+  const errors = new Map<string, [string, string]>();
+  if (sanitizeString(input.customerName, 100).length < 2)
+    errors.set('order-customer-name', ['Enter the full name (at least 2 characters).', 'पूरा नाम लिखें (कम से कम 2 अक्षर)।']);
+  const phone = input.customerPhone.replace(/[\s()-]/g, '');
+  if (!/^(?:\+?91|0)?[0-9]{10}$/.test(phone))
+    errors.set('order-customer-phone', ['Enter a 10-digit mobile number.', '10 अंकों का मोबाइल नंबर लिखें।']);
+  if (sanitizeString(input.customerLocation, 120).length < 2)
+    errors.set('order-customer-location', ['Enter your village, ward or town.', 'अपने गाँव, वार्ड या शहर का नाम लिखें।']);
   for (const field of input.requiredCustomFields) {
-    if (field.required) {
-      const val = sanitizeString(input.customFieldValues[field.id] || '', 500);
-      if (!val) {
-        return {
-          valid: false,
-          errorEn: `Please fill out the required field: ${field.label}`,
-          errorHi: `कृपया आवश्यक जानकारी भरें: ${field.label}`,
-        };
-      }
-    }
+    if (field.required && !sanitizeString(input.customFieldValues[field.id] || '', 400))
+      errors.set('custom-field-' + field.id, ['Please answer this question.', 'यह जवाब देना ज़रूरी है।']);
   }
+  return errors;
+}
 
-  return { valid: true };
+export function validateCustomerOrderInput(input: OrderFormValidationInput): ValidationResult {
+  const first = orderFieldErrors(input).values().next().value;
+  return first ? { valid: false, errorEn: first[0], errorHi: first[1] } : { valid: true };
 }
 
 export function validateUploadedFile(file: {

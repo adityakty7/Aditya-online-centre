@@ -353,3 +353,19 @@ html { scroll-padding-bottom:5.5rem; }
   & input { display: block; width: 100%; margin-top: .375rem; padding: .75rem; border: 1px solid #bbb8b4; background: #fafaf9; font-weight: 400; }
   & :is(input,button):focus-visible { outline: 3px solid #ed732e; outline-offset: 2px; }
 }
+
+[data-order-entry] .order-answer {
+  width:100%; min-height:46px; padding:.7rem .85rem; color:#101014;
+  background:#fffdf9; border:1px solid #646979; border-radius:10px;
+}
+[data-order-entry] .order-answer:focus-visible {outline:2px solid #155e75; outline-offset:2px}
+[data-order-entry] [aria-invalid="true"]:not(button),
+[data-order-entry] [data-missing="true"] {
+  border:2px solid #be123c !important; background:#fff5f5 !important;
+}
+[data-order-entry] [aria-invalid="true"]:focus {outline:2px solid #9f1239;outline-offset:3px}
+[data-order-entry] [data-testid^="upload-slot-"] button {white-space:normal;overflow-wrap:anywhere}
+@media (max-width:640px) {
+  [data-order-entry] :is(input,select,textarea) {font-size:16px;min-width:0}
+  [data-order-entry] :is(div,button) {min-width:0;max-width:100%}
+}

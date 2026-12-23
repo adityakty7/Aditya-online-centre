@@ -19,6 +19,7 @@ import {
   isValidEntityId,
   isSafeDataUrl,
   validateCustomerOrderInput,
+  orderFieldErrors,
   validateContactMessageInput,
   validateDigitalServiceInput,
   createDuplicateService,
@@ -1355,4 +1356,22 @@ test('Age calculator rejects impossible dates and handles short months without n
   assert.equal(calculateExactAgeAndEligibility('2008-02-29', '2026-03-01').categories[0].eligible, true);
   assert.equal(calculateExactAgeAndEligibility('1989-05-05', '2026-05-05').categories[0].eligible, true);
   assert.equal(calculateExactAgeAndEligibility('1989-05-05', '2026-05-06').categories[0].eligible, false);
+});
+
+test('order form reports all missing answers in order, skipping optional answers', () => {
+  const input = {
+    customerName: ' ', customerPhone: '12345678901', customerLocation: '',
+    requiredCustomFields: [
+      {id:'purpose',label:'Purpose',required:true},
+      {id:'other',label:'Other',required:false},
+    ],
+    customFieldValues: {purpose:'   '},
+  };
+  assert.deepEqual([...orderFieldErrors(input).keys()], [
+    'order-customer-name','order-customer-phone','order-customer-location','custom-field-purpose',
+  ]);
+  for (const customerPhone of ['9876543210','+91 98765-43210','09876543210']) {
+    assert.equal(orderFieldErrors({...input,customerPhone,customerName:'राज कुमार',
+      customerLocation:'कटेया',customFieldValues:{purpose:'छात्रवृत्ति'}}).size,0);
+  }
 });

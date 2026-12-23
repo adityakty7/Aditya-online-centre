@@ -1,3 +1,4 @@
+import {question, questionHint} from '../utils/orderQuestions';
 import {autoUpload,uploadProblem} from '../utils/autoUpload';
 import { taskFor } from '../utils/serviceFinder';
 import {CheckoutOffer} from './Rewards';
@@ -27,7 +28,7 @@ import {
   getServiceDocumentRequirements,
   sanitizeString,
   StructuredDocRequirement,
-  validateCustomerOrderInput,
+  orderFieldErrors,
   validateFileForDocumentRequirement,
   validateServiceDocumentChecklistUploads,
   validateUploadedFile,
@@ -125,7 +126,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
     userProfile?.email || ''
   );
   const [customerLocation, setCustomerLocation] = React.useState(
-    userProfile?.villageOrTown || 'Kateya, Gopalganj'
+    userProfile?.villageOrTown || ''
   );
   const [customValues, setCustomValues] = React.useState<Record<string, string>>(
     {}
@@ -286,6 +287,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
     }
   }, [userProfile]);
 
+  const [tried,setTried] = React.useState(false);
   const en=lang==='en';
   const options=choices[service?.id||'']||[];
   const [task,setTask]=React.useState(()=>service ? taskFor(service,initialTask) : '');
@@ -312,15 +314,10 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
   }, [service, documentLibrary,task]);
 
   React.useEffect(() => {
-    const initial: Record<string, string> = {};
-    for (const f of customFields) {
-      if (f.type === 'select' && f.options && f.options.length > 0) {
-        initial[f.id] = f.options[0];
-      }
-    }
+    setTried(false);
     revision.current++;
     setConsent(false);
-    setCustomValues(initial);
+    setCustomValues({});
     setUploadsByDocId({});
     setAdditionalUploads([]);
     setSlotErrors({});
@@ -683,41 +680,37 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
     }
   };
 
+  const errors = orderFieldErrors({
+    customerName, customerPhone, customerLocation,
+    requiredCustomFields: customFields.map(f => ({...f, label: question(f,en)})),
+    customFieldValues: customValues,
+  });
+  for (const doc of docRequirements) {
+    if (doc.required && !uploadsByDocId[doc.docId]?.length)
+      errors.set('attach-'+doc.docId, ['Add this document to continue.', 'आगे बढ़ने के लिए यह दस्तावेज़ जोड़ें।']);
+  }
+  const invalid = (id: string) => tried && errors.has(id);
+  const feedback = (id: string) => invalid(id) ? {
+    'aria-invalid': true,
+    'aria-describedby': id+'-error',
+  } as const : {};
+  const message = (id: string) => invalid(id) && (
+    <p id={id+'-error'} className="mt-1.5 text-sm font-semibold text-red-800 flex items-center gap-1.5">
+      <AlertCircle size={16} aria-hidden="true" />{errors.get(id)?.[en ? 0 : 1]}
+    </p>
+  );
   const handleProceedToReview = (e: React.FormEvent) => {
     e.preventDefault();
-    if(reading)return;
+    if (reading) return;
     setErrorMsg(null);
-
-    const contactValidation = validateCustomerOrderInput({
-      customerName,
-      customerPhone,
-      customerLocation,
-      requiredCustomFields: customFields.map((f) => ({
-        id: f.id,
-        label: lang === 'en' ? f.labelEn : f.labelHi,
-        required: f.required,
-      })),
-      customFieldValues: customValues,
-    });
-
-    if (!contactValidation.valid) {
-      setErrorMsg(
-        lang === 'en' ? contactValidation.errorEn! : contactValidation.errorHi!
-      );
-      return;
-    }
-
-    const checklistCheck = validateServiceDocumentChecklistUploads(
-      docRequirements,
-      uploadsByDocId
-    );
-
-    if (!checklistCheck.valid) {
-      setErrorMsg(
-        lang === 'en'
-          ? `Missing required documents: Please upload ${checklistCheck.missingDocsEn.join(', ')} before continuing.`
-          : `कृपया आगे बढ़ने से पहले आवश्यक दस्तावेज़ अपलोड करें: ${checklistCheck.missingDocsHi.join(', ')}`
-      );
+    setTried(true);
+    if (errors.size) {
+      const form = e.currentTarget;
+      requestAnimationFrame(() => {
+        const first = form.querySelector<HTMLElement>('[aria-invalid="true"]');
+        first?.focus({preventScroll:true});
+        first?.scrollIntoView({block:'center', behavior:'instant'});
+      });
       return;
     }
 
@@ -906,7 +899,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
 
         {step === 'details' ? (
           <form
-            onSubmit={handleProceedToReview}
+            onSubmit={handleProceedToReview} data-order-entry
             className="space-y-12"
             noValidate
           >
@@ -919,12 +912,12 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                   </span>
                   <span>
                     {lang === 'en'
-                      ? 'Your contact details'
-                      : 'ग्राहक संपर्क विवरण'}
+                      ? 'Who is this order for?'
+                      : 'ऑर्डर किसके लिए है?'}
                   </span>
                 </h2>
                 <span className="font-mono-tabular text-xs text-[#5C5852]">
-                  {lang === 'en' ? '* MANDATORY' : '* अनिवार्य फ़ील्ड'}
+                  {lang === 'en' ? '* Required' : '* ज़रूरी'}
                 </span>
               </div>
 
@@ -937,7 +930,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                     {lang === 'en' ? 'Full Name *' : 'पूरा नाम *'}
                   </label>
                   <input
-                    id="order-customer-name"
+                    id="order-customer-name" autoComplete="name" maxLength={100} {...feedback("order-customer-name")}
                     type="text"
                     required
                     value={customerName}
@@ -949,6 +942,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                     }
                     className="w-full min-h-[44px] px-3.5 py-2 bg-[#FFFDF9] border border-[#101014] text-sm text-[#101014] focus:border-[#FF5C35] focus:outline-none"
                   />
+                  {message("order-customer-name")}
                 </div>
 
                 <div>
@@ -957,11 +951,11 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                     className="block font-mono-tabular text-xs font-bold uppercase tracking-wider text-[#101014] mb-1.5"
                   >
                     {lang === 'en'
-                      ? '10-Digit Mobile / WhatsApp Number *'
-                      : '10-अंकीय मोबाइल / व्हाट्सएप नंबर *'}
+                      ? 'Mobile number (10 digits) *'
+                      : 'मोबाइल नंबर (10 अंक) *'}
                   </label>
                   <input
-                    id="order-customer-phone"
+                    id="order-customer-phone" inputMode="tel" autoComplete="tel" maxLength={20} {...feedback("order-customer-phone")}
                     type="tel"
                     required
                     value={customerPhone}
@@ -969,6 +963,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                     placeholder="9876543210"
                     className="w-full min-h-[44px] px-3.5 py-2 bg-[#FFFDF9] border border-[#101014] text-sm text-[#101014] font-mono-tabular focus:border-[#FF5C35] focus:outline-none"
                   />
+                  {message("order-customer-phone")}
                 </div>
 
                 <div>
@@ -977,11 +972,11 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                     className="block font-mono-tabular text-xs font-bold uppercase tracking-wider text-[#101014] mb-1.5"
                   >
                     {lang === 'en'
-                      ? 'Village / Ward / Town (Kateya & Nearby) *'
-                      : 'गाँव / वार्ड / शहर (कटेया या आस-पास) *'}
+                      ? 'Village, ward or town *'
+                      : 'गाँव, वार्ड या शहर *'}
                   </label>
                   <input
-                    id="order-customer-location"
+                    id="order-customer-location" maxLength={120} {...feedback("order-customer-location")}
                     type="text"
                     required
                     value={customerLocation}
@@ -993,26 +988,12 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                     }
                     className="w-full min-h-[44px] px-3.5 py-2 bg-[#FFFDF9] border border-[#101014] text-sm text-[#101014] focus:border-[#FF5C35] focus:outline-none"
                   />
+                  {message("order-customer-location")}
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="order-customer-email"
-                    className="block font-mono-tabular text-xs font-bold uppercase tracking-wider text-[#101014] mb-1.5"
-                  >
-                    {lang === 'en'
-                      ? 'Email Address (Optional)'
-                      : 'ईमेल पता (वैकल्पिक)'}
-                  </label>
-                  <input
-                    id="order-customer-email"
-                    type="email"
-                    value={customerEmail}
-                    onChange={(e) => setCustomerEmail(e.target.value)}
-                    placeholder="name@example.com"
-                    className="w-full min-h-[44px] px-3.5 py-2 bg-[#FFFDF9] border border-[#101014] text-sm text-[#101014] focus:border-[#FF5C35] focus:outline-none"
-                  />
-                </div>
+                <p className="text-sm text-slate-600 self-center">
+                  {en ? 'Check the name and address, especially if you’re using someone else’s phone. We use your Google account email for this order.' : 'दूसरे का फ़ोन इस्तेमाल कर रहे हैं तो नाम और पता ज़रूर जाँच लें। इस ऑर्डर में आपके Google खाते का ईमेल इस्तेमाल होगा।'}
+                </p>
               </div>
             </div>
 
@@ -1035,8 +1016,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                     </span>
                     <span>
                       {lang === 'en'
-                        ? 'Service-Specific Details'
-                        : 'सेवा से संबंधित आवश्यक जानकारी'}
+                        ? 'A few questions about your request'
+                        : 'अपने काम के बारे में बताएं'}
                     </span>
                   </h2>
                 </div>
@@ -1044,70 +1025,37 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                 <div className="grid grid-cols-1 gap-5">
                   {customFields.map((field) => {
                     const inputId = `custom-field-${field.id}`;
+                    const hint = questionHint(field,en);
+                    const hasOptions = field.type === 'select' && field.options?.some(o => o.trim());
+                    const props = {
+                      id: inputId, required: field.required, ...feedback(inputId),
+                      value: customValues[field.id] || '',
+                      onChange: (e: React.ChangeEvent<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>) => {
+                        const value = e.currentTarget.value;
+                        setCustomValues(prev => ({...prev, [field.id]:value}));
+                      },
+                    };
                     return (
                       <div key={field.id}>
                         <label
                           htmlFor={inputId}
                           className="block font-mono-tabular text-xs font-bold uppercase tracking-wider text-[#101014] mb-1.5"
                         >
-                          {lang === 'en' ? field.labelEn : field.labelHi}{' '}
-                          {field.required ? '*' : ''}
+                          {question(field,en)}{' '}
+                          {field.required ? '*' : en ? '(optional)' : '(छोड़ सकते हैं)'}
                         </label>
-                        {field.type === 'select' ? (
-                          <select
-                            id={inputId}
-                            value={customValues[field.id] || ''}
-                            onChange={(e) =>
-                              setCustomValues((prev) => ({
-                                ...prev,
-                                [field.id]: e.target.value,
-                              }))
-                            }
-                            className="w-full min-h-[44px] px-3.5 py-2 bg-[#FFFDF9] border border-[#101014] text-sm text-[#101014] focus:border-[#FF5C35] focus:outline-none"
-                          >
-                            {(field.options || []).map((opt) => (
-                              <option key={opt} value={opt}>
-                                {opt}
-                              </option>
-                            ))}
+                        {hint && <p className="text-sm text-slate-600 mb-2">{hint}</p>}
+                        {hasOptions ? (
+                          <select {...props} className="order-answer">
+                            <option value="">{en ? 'Choose an answer' : 'जवाब चुनें'}</option>
+                            {field.options!.filter(o=>o.trim()).map(opt => <option key={opt} value={opt}>{opt}</option>)}
                           </select>
                         ) : field.type === 'textarea' ? (
-                          <textarea
-                            id={inputId}
-                            rows={3}
-                            value={customValues[field.id] || ''}
-                            onChange={(e) =>
-                              setCustomValues((prev) => ({
-                                ...prev,
-                                [field.id]: e.target.value,
-                              }))
-                            }
-                            placeholder={
-                              lang === 'en'
-                                ? field.placeholderEn
-                                : field.placeholderHi
-                            }
-                            className="w-full px-3.5 py-2.5 bg-[#FFFDF9] border border-[#101014] text-sm text-[#101014] focus:border-[#FF5C35] focus:outline-none"
-                          />
+                          <textarea {...props} rows={3} maxLength={400} className="order-answer" placeholder={en ? field.placeholderEn : field.placeholderHi}/>
                         ) : (
-                          <input
-                            id={inputId}
-                            type="text"
-                            value={customValues[field.id] || ''}
-                            onChange={(e) =>
-                              setCustomValues((prev) => ({
-                                ...prev,
-                                [field.id]: e.target.value,
-                              }))
-                            }
-                            placeholder={
-                              lang === 'en'
-                                ? field.placeholderEn
-                                : field.placeholderHi
-                            }
-                            className="w-full min-h-[44px] px-3.5 py-2 bg-[#FFFDF9] border border-[#101014] text-sm text-[#101014] focus:border-[#FF5C35] focus:outline-none"
-                          />
+                          <input {...props} type="text" maxLength={400} className="order-answer" placeholder={en ? field.placeholderEn : field.placeholderHi}/>
                         )}
+                        {message(inputId)}
                       </div>
                     );
                   })}
@@ -1116,23 +1064,23 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
             )}
 
             {/* 03 // DYNAMIC DOCUMENT CHECKLIST UPLOADS (Per-Document Slots) */}
-            {!docRequirements.length?<p className="doc-policy">{en?"No documents needed for this request.":"इस अनुरोध के लिए फ़ाइलें ज़रूरी नहीं हैं।"}</p>:<div key={task} className="space-y-6">
+            {!docRequirements.length?<p className="doc-policy">{en?"No files to upload at this step.":"इस कदम पर फ़ाइल जोड़ने की ज़रूरत नहीं है।"}</p>:<div key={task} className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b-2 border-[#101014] pb-3">
                 <div>
                   <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#101014] flex items-center gap-2.5">
                     <span className="font-mono-tabular text-xs font-bold text-[#AD3519]">
-                      03
+                      {customFields.length ? '03' : '02'}
                     </span>
                     <span>
                       {lang === 'en'
-                        ? 'Required and optional documents'
-                        : 'दस्तावेज़ अपलोड चेकलिस्ट'}
+                        ? 'Add your documents'
+                        : 'अपने कागज़ जोड़ें'}
                     </span>
                   </h2>
                   <p className="text-xs text-[#5C5852] mt-1">
                     {lang === 'en'
                       ? 'Attach only what this service needs. Optional files can be left blank. You can attach up to 12 files.'
-                      : 'केवल इस सेवा के लिए ज़रूरी दस्तावेज़ जोड़ें। वैकल्पिक फ़ाइलें छोड़ सकते हैं। अधिकतम 12 फ़ाइलें जोड़ सकते हैं।'}
+                      : 'केवल इस सेवा के लिए ज़रूरी दस्तावेज़ जोड़ें। अधिकतम 12 फ़ाइलें जोड़ सकते हैं।'}
                   </p>
                 </div>
 
@@ -1145,7 +1093,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                 <div className="space-y-1">
                   <div className="flex items-center gap-2.5 font-mono-tabular text-xs">
                     <span className="text-[#FFB547] font-bold">
-                      {lang === 'en'
+                      {!completeness.totalRequiredCount ? (en?'All files below are optional':'नीचे की सभी फ़ाइलें छोड़ सकते हैं') : lang === 'en'
                         ? `${completeness.uploadedRequiredCount} OF ${completeness.totalRequiredCount} REQUIRED DOCUMENTS ATTACHED`
                         : `${completeness.totalRequiredCount} में से ${completeness.uploadedRequiredCount} आवश्यक दस्तावेज़ संलग्न`}
                     </span>
@@ -1196,7 +1144,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
 
                   return (
                     <div
-                      key={req.docId}
+                      key={req.docId} data-missing={invalid("attach-"+req.docId)}
                       data-testid={`upload-slot-${req.docId}`}
                       className={`rounded-2xl border-2 border-dashed p-5 sm:p-6 transition-all duration-200 ${
                         isUploaded
@@ -1229,18 +1177,18 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                             </h3>
                             {req.required ? (
                               <span className="font-mono-tabular text-[11px] font-bold uppercase tracking-wider text-[#A93112] bg-[#FFECE8] border border-[#FF5C35]/40 px-2.5 py-0.5 rounded-full">
-                                {lang === 'en' ? 'Required' : 'अनिवार्य'}
+                                {lang === 'en' ? 'Required' : 'ज़रूरी'}
                               </span>
                             ) : (
                               <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-wider text-[#5C5852] bg-[#EFE9DC] border border-[#DCD4C6] px-2.5 py-0.5 rounded-full">
-                                {lang === 'en' ? 'Optional' : 'वैकल्पिक'}
+                                {lang === 'en' ? 'Optional' : 'छोड़ सकते हैं'}
                               </span>
                             )}
                             {isUploaded && (
                               <span className="font-mono-tabular text-[11px] font-bold uppercase tracking-wider text-emerald-950 bg-emerald-200/80 border border-emerald-500/50 px-2.5 py-0.5 rounded-full flex items-center gap-1">
                                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
                                 {lang === 'en'
-                                  ? 'Verified & Attached ✓'
+                                  ? 'Attached'
                                   : 'संलग्न ✓'}
                               </span>
                             )}
@@ -1248,14 +1196,14 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
 
                           <div className="flex flex-wrap items-center gap-2 font-mono-tabular text-xs text-[#5C5852]">
                             <span>
-                              {lang === 'en' ? 'DROP OR SELECT' : 'प्रारूप'}:{' '}
+                              {lang === 'en' ? 'File types' : 'फ़ाइल का प्रकार'}:{' '}
                               {req.allowedFormats
                                 .map((f) => f.toUpperCase())
                                 .join(', ')}
                             </span>
                             <span aria-hidden="true">·</span>
                             <span>
-                              {lang === 'en' ? 'MAX SIZE' : 'अधिकतम साइज'}:{' '}
+                              {lang === 'en' ? 'Size limit' : 'अधिकतम साइज'}:{' '}
                               {req.maxSizeKb} KB
                             </span>
                           </div>
@@ -1285,6 +1233,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                           />
                           <button
                             type="button" disabled={reading>0}
+                            id={'attach-'+req.docId} {...feedback('attach-'+req.docId)}
+                            aria-label={(en?'Choose file for ':'फ़ाइल चुनें — ')+cleanTitle}
                             onClick={() => handleTriggerFileInput(req.docId)}
                             className={`min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 whitespace-nowrap ${
                               isUploaded
@@ -1315,6 +1265,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                         </div>
                       </div>
 
+                      {message('attach-'+req.docId)}
                       <ReduceFile req={req} en={en} attach={file=>handleSlotFileChange(req,file)}/>
                       {canSubmitOnline&&<ReuseFile orders={orders} docId={req.docId} en={en} attach={file=>handleSlotFileChange(req,file)}/>}
                       {/* Slot Error Message */}
@@ -1420,8 +1371,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                       <Paperclip className="w-4 h-4 text-[#FF5C35]" />
                       <span>
                         {lang === 'en'
-                          ? 'Additional Supporting Document (Optional)'
-                          : 'अतिरिक्त सहायक दस्तावेज़ (वैकल्पिक)'}
+                          ? 'Extra file (optional)'
+                          : 'और फ़ाइल जोड़ें (छोड़ सकते हैं)'}
                       </span>
                     </h3>
                     <p className="text-xs text-[#4A463E] mt-0.5">
@@ -1489,12 +1440,12 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                   className="font-display text-base sm:text-lg font-extrabold text-[#101014] flex items-center gap-2.5"
                 >
                   <span className="font-mono-tabular text-xs font-bold text-[#AD3519]">
-                    04
+                    {String(2 + Number(!!customFields.length) + Number(!!docRequirements.length)).padStart(2,'0')}
                   </span>
                   <span>
                     {lang === 'en'
-                      ? 'Additional Instructions & Voice Note (हमें बोलकर बताएं)'
-                      : 'अतिरिक्त निर्देश और वॉइस नोट (हमें बोलकर बताएं)'}
+                      ? 'Anything else? Type or record a note (optional)'
+                      : 'कुछ और बताना है? लिखें या बोलें (छोड़ सकते हैं)'}
                   </span>
                 </label>
                 <span className="font-mono-tabular text-[11px] font-bold text-[#A93112]">
@@ -1618,12 +1569,16 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
 
             <div className="pt-4 border-t border-[#DCD4C6] flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="text-xs font-mono-tabular">
-                {completeness.valid ? (
+                {tried && errors.size > 0 ? (
+                  <p role="alert" className="font-bold text-red-800">
+                    {en ? `Check the highlighted items (${errors.size}).` : `लाल निशान वाली ${errors.size} जगह जाँचें।`}
+                  </p>
+                ) : completeness.valid ? (
                   <span className="text-emerald-800 font-bold flex items-center gap-1.5">
                     <Check className="w-4 h-4" />
                     {lang === 'en'
-                      ? 'ALL REQUIRED DOCUMENTS ATTACHED · READY FOR REVIEW'
-                      : 'सभी आवश्यक दस्तावेज़ संलग्न हैं · समीक्षा के लिए तैयार'}
+                      ? 'No required files missing'
+                      : 'कोई ज़रूरी फ़ाइल बाकी नहीं है'}
                   </span>
                 ) : (
                   <span className="text-[#A93112] font-bold flex items-center gap-1.5">
@@ -1642,8 +1597,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
               >
                 <span>
                   {lang === 'en'
-                    ? 'Review Order Details'
-                    : 'ऑर्डर विवरण की समीक्षा करें'}
+                    ? 'Check my details'
+                    : 'आगे बढ़ें और जाँचें'}
                 </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
@@ -1708,7 +1663,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
               <div className="py-4 space-y-2">
                 <div className="font-mono-tabular text-xs uppercase text-[#5C5852]">
                   {lang === 'en'
-                    ? 'Attached Document Breakdown'
+                    ? 'Your files'
                     : 'संलग्न दस्तावेज़ों की सूची'}
                 </div>
                 {allFlattenedUploads.length === 0 && (
@@ -1741,10 +1696,17 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
 
               <div className="py-4 text-sm">
                 <div className="font-mono-tabular text-xs uppercase text-[#5C5852]">
-                  {lang === 'en' ? 'Service Parameters' : 'सेवा विवरण'}
+                  {lang === 'en' ? 'Your answers' : 'आपके जवाब'}
                 </div>
                 <div className="text-[#101014] mt-1">
-                  {formattedResponsesSummary || 'Standard Request'}
+                  {selectedTask && <p className="font-bold">{selectedTask[en?1:2]}</p>}
+                  {customFields.filter(f=>customValues[f.id]?.trim()).map(f=>
+                    <div key={f.id} className="my-2 break-words">
+                      <p className="text-sm text-slate-600">{question(f,en)}</p>
+                      <p className="font-semibold whitespace-pre-wrap">{customValues[f.id]}</p>
+                    </div>)}
+                  {customerNotes.trim() && <p className="break-words">{en?'Your note':'आपकी बात'} — {customerNotes}</p>}
+                  {!selectedTask && !customFields.some(f=>customValues[f.id]?.trim()) && !customerNotes.trim() && (en?service.titleEn:service.titleHi)}
                 </div>
               </div>
             </div>
@@ -1752,7 +1714,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
             <ServicePolicy en={en}/>
             {allFlattenedUploads.some(f=>f.documentTypeId!=='doc-additional-supporting')&&<div className="doc-policy">
               <p>{en?'Staff use files through application completion. Removal afterwards is manual.':'आवेदन पूरा होने तक कर्मचारी फ़ाइलें इस्तेमाल करेंगे। इसके बाद इन्हें कर्मचारी हटाते हैं।'}</p>
-              <label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> {en?'Optional — Keep my supporting documents for future orders until I withdraw permission in order tracking.':'वैकल्पिक — ट्रैकिंग में अनुमति वापस लेने तक मेरे सहायक दस्तावेज़ आगे के ऑर्डर के लिए रखें।'}</label>
+              <label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> {en?'Optional — Keep my supporting documents for future orders until I withdraw permission in order tracking.':'छोड़ सकते हैं — ट्रैकिंग में अनुमति वापस लेने तक मेरे सहायक दस्तावेज़ आगे के ऑर्डर के लिए रखें।'}</label>
             </div>}
             {canSubmitOnline&&<CheckoutOffer key={userProfile?.uid} en={en} price={service.priceInr} first={!orders.some(o=>o.customerId===userProfile?.uid)} onChange={setOffer} onPending={setCheckingOffer} disabled={isSubmitting}/>}
             <div data-testid="upi-payment-summary-card" className="rounded-2xl border border-[#272732] bg-[#101014] p-5 text-white sm:p-7">
