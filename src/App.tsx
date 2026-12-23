@@ -187,6 +187,9 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
   >('none');
   const [staffPinModalOpen, setStaffPinModalOpen] = React.useState(false);
   const [authModalOpen, setAuthModalOpen] = React.useState(false);
+  const loginPending = React.useRef(false);
+  const accountRequested = React.useRef(false);
+  const loginRequested = React.useRef(false);
   const [signingIn, setSigningIn] = React.useState(false);
   const [backupModalOpen, setBackupModalOpen] = React.useState(false);
   const [authError, setAuthError] = React.useState<string | null>(null);
@@ -384,88 +387,117 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
     } catch {
       // Storage may be disabled. Only Firebase can establish a session.
     }
-    const unsub = onAuthStateChanged(auth, async (user) => {
-      setFbUser(user);
-      setProfileFailed(false);setUserProfile(null);setContactMessages([]);setSelectedOrderNumber('');
-      setIsDbAdminDoc(false);
-      setAuthReady(true);
-
-      if (user) {
-        setSandboxRole('none');
-        setConfirmedOrder(null);
-        setOrders([]);
-        setOrderFiles({});
-        setOrderHistory({});
-        setSelectedOrderNumber('');
-
-        try {
-          const adminSnap = await getDoc(doc(db, 'admins', user.uid));
-          if (auth.currentUser !== user) return;
-          setIsDbAdminDoc(adminSnap.exists());
-        } catch {
-          // Admin access defaults to false until the lookup succeeds.
-          if (auth.currentUser !== user) return;
-        }
-        const userRef = doc(db, 'users', user.uid);
-        try {
-          const snap = await getDoc(userRef);
-          if (auth.currentUser !== user) return;
-          if (snap.exists()) {
-            const d = snap.data();
-            setUserProfile({
-              uid: d.uid,
-              displayName: d.displayName,
-              email: d.email,
-              phone: d.phone,
-              villageOrTown: d.villageOrTown,
-              preferredLanguage: d.preferredLanguage === 'hi' ? 'hi' : 'en',
-              createdAt: formatTimestampField(d.createdAt),
-              updatedAt: formatTimestampField(d.updatedAt),
-            });
-          } else if (user.emailVerified) {
-            const newProfilePayload = {
-              uid: user.uid,
-              displayName: sanitizeString(
-                user.displayName || user.email?.split('@')[0] || 'Customer',
-                100
-              ),
-              email: sanitizeString(user.email || 'user@example.com', 150),
-              phone: '',
-              villageOrTown: 'Kateya, Gopalganj',
-              preferredLanguage: lang,
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            };
-            await runTransaction(db, async (transaction) => {
-              if (!(await transaction.get(userRef)).exists()) {
-                transaction.set(userRef, newProfilePayload);
-              }
-            });
-            if (auth.currentUser !== user) return;
-            setUserProfile({
-              uid: user.uid,
-              displayName: newProfilePayload.displayName,
-              email: newProfilePayload.email,
-              phone: '',
-              villageOrTown: 'Kateya, Gopalganj',
-              preferredLanguage: lang,
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-            });
-          }
-        } catch (err) {
-          if (auth.currentUser === user) setProfileFailed(true);
-        }
-      } else {
-        setConfirmedOrder(null);
-        setSandboxRole('none');
-        setOrders(DEMO_SAMPLE_ORDERS);
-        setOrderFiles(DEMO_SAMPLE_FILES);
-        setOrderHistory(DEMO_SAMPLE_HISTORY);
-      }
+    let initialized = false;
+    const unsub = onAuthStateChanged(auth, (user) => {
+      initialized = true;
+      syncSession(user);
     });
-    return () => unsub();
+    // A mobile browser may suspend the opener while Google is in front.
+    const resume = () => {
+      if (initialized && document.visibilityState === 'visible') syncSession(auth.currentUser);
+    };
+    window.addEventListener('focus', resume);
+    window.addEventListener('pageshow', resume);
+    document.addEventListener('visibilitychange', resume);
+    return () => {
+      unsub();
+      window.removeEventListener('focus', resume);
+      window.removeEventListener('pageshow', resume);
+      document.removeEventListener('visibilitychange', resume);
+    };
   }, []);
+
+  // Both the popup and the observer can finish first. Accept only Firebase's
+  // current session and reset private state just once per user transition.
+  const lastSession = React.useRef<FirebaseUser | null | undefined>(undefined);
+  function syncSession(user: FirebaseUser | null) {
+    if (auth.currentUser !== user || lastSession.current === user) return;
+    lastSession.current = user;
+    setFbUser(user);
+    setProfileFailed(false);
+    setUserProfile(null);
+    setContactMessages([]);
+    setSelectedOrderNumber('');
+    setCachedDriveToken(null);
+    setIsDbAdminDoc(false);
+    setAuthReady(true);
+    if (user) {
+      setSandboxRole('none');
+      setConfirmedOrder(null);
+      setOrders([]);
+      setOrderFiles({});
+      setOrderHistory({});
+    } else {
+      setConfirmedOrder(null);
+      setSandboxRole('none');
+      setOrders(DEMO_SAMPLE_ORDERS);
+      setOrderFiles(DEMO_SAMPLE_FILES);
+      setOrderHistory(DEMO_SAMPLE_HISTORY);
+    }
+  }
+
+  React.useEffect(() => {
+    const user = fbUser;
+    if (!user) return;
+    let active = true;
+    // Never block the customer's profile on a staff permission lookup.
+    void getDoc(doc(db, 'admins', user.uid)).then((snap) => {
+      if (active && auth.currentUser === user) setIsDbAdminDoc(snap.exists());
+    }).catch(() => { /* Admin access stays disabled on lookup failure. */ });
+    void (async () => {
+      const userRef = doc(db, 'users', user.uid);
+      try {
+        const snap = await getDoc(userRef);
+        if (!active || auth.currentUser !== user) return;
+        if (snap.exists()) {
+          const d = snap.data();
+          setUserProfile({
+            uid: d.uid,
+            displayName: d.displayName,
+            email: d.email,
+            phone: d.phone,
+            villageOrTown: d.villageOrTown,
+            preferredLanguage: d.preferredLanguage === 'hi' ? 'hi' : 'en',
+            createdAt: formatTimestampField(d.createdAt),
+            updatedAt: formatTimestampField(d.updatedAt),
+          });
+        } else if (user.emailVerified) {
+          const newProfilePayload = {
+            uid: user.uid,
+            displayName: sanitizeString(
+              user.displayName || user.email?.split('@')[0] || 'Customer',
+              100
+            ),
+            email: sanitizeString(user.email || 'user@example.com', 150),
+            phone: '',
+            villageOrTown: 'Kateya, Gopalganj',
+            preferredLanguage: lang,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          };
+          await runTransaction(db, async (transaction) => {
+            if (!(await transaction.get(userRef)).exists()) {
+              transaction.set(userRef, newProfilePayload);
+            }
+          });
+          if (!active || auth.currentUser !== user) return;
+          setUserProfile({
+            uid: user.uid,
+            displayName: newProfilePayload.displayName,
+            email: newProfilePayload.email,
+            phone: '',
+            villageOrTown: 'Kateya, Gopalganj',
+            preferredLanguage: lang,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          });
+        }
+      } catch (err) {
+        if (active && auth.currentUser === user) setProfileFailed(true);
+      }
+    })();
+    return () => { active = false; };
+  }, [fbUser]);
 
   // 2. Load Public Center Settings & Services from Firestore when available
   React.useEffect(() => {
@@ -850,24 +882,59 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
   }, [authReady, fbUser, isLiveAdmin, selectedOrderNumber, inspectedId]);
 
   // Handlers
+  // Account entry points go to the dashboard. Checkout, tracking and staff
+  // sign-ins stay in their existing flow, including any unsent form data.
   const openAccount = () => {
+    loginRequested.current = !fbUser?.emailVerified;
+    accountRequested.current = false;
     setAuthError(null);
     setAuthModalOpen(true);
   };
 
+  const openDashboard = () => {
+    if (authReady && auth.currentUser?.emailVerified) {
+      syncSession(auth.currentUser);
+      navigate('dashboard');
+      return;
+    }
+    openAccount();
+    accountRequested.current = true;
+    void import('./components/CustomerPortalViews').catch(() => {});
+  };
+
+  React.useEffect(() => {
+    if (!fbUser?.emailVerified || auth.currentUser !== fbUser) return;
+    if (authModalOpen && loginRequested.current) {
+      setAuthModalOpen(false);
+      if (accountRequested.current) navigate('dashboard');
+      accountRequested.current = false;
+    }
+  }, [fbUser, authModalOpen]);
+
   const handleGoogleSignIn = async () => {
-    if (signingIn) return;
+    if (!authReady || loginPending.current) return;
+    if (!staffPinModalOpen && auth.currentUser?.emailVerified) {
+      syncSession(auth.currentUser);
+      return;
+    }
+    loginPending.current = true;
     setAuthError(null);
     setSigningIn(true);
     try {
-      await signInWithPopup(auth, googleProvider);
+      const result = await signInWithPopup(auth, googleProvider);
+      if (auth.currentUser !== result.user) return;
+      syncSession(result.user);
       setCachedDriveToken(null);
-      setAuthModalOpen(false);
       setStaffPinModalOpen(false);
     } catch (err) {
+      if (!staffPinModalOpen && auth.currentUser?.emailVerified) {
+        syncSession(auth.currentUser);
+        return;
+      }
       const details = formatFriendlyAuthError(err);
       setAuthError(lang === 'en' ? details.messageEn : details.messageHi);
     } finally {
+      loginPending.current = false;
       setSigningIn(false);
     }
   };
@@ -1737,7 +1804,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
         isLiveAdmin={isLiveAdmin}
         sandboxRole={sandboxRole}
         onSetSandboxRole={setSandboxRole}
-        onOpenAuthModal={openAccount}
+        onOpenAuthModal={openDashboard}
         onOpenBackupModal={() => setBackupModalOpen(true)}
       />
 
@@ -1763,7 +1830,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
           currentView === 'services' ||
           currentView === 'service-detail') && (
           <CatalogViews
-            openAccount={()=>fbUser ? setCurrentView('dashboard') : openAccount()}
+            openAccount={openDashboard}
             quickOrders={quickOrders}
             catalogReady={catalogState === 'ready' || !!path}
             motion={motion}
@@ -1862,6 +1929,10 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
 
         </>}
         {(currentView === 'track-order' || currentView === 'dashboard') && (
+          !authReady || (signingIn && !fbUser?.emailVerified) ?
+          <p role="status" className="route-state route-loading">
+            {lang === 'en' ? 'Checking sign-in…' : 'लॉगिन जाँच रहे हैं…'}
+          </p> :
           <CustomerPortalViews
             key={fbUser?.uid || 'guest'}
             openAccount={openAccount}
@@ -2018,12 +2089,12 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
                   type="button"
                   data-testid="google-signin-btn"
                   onClick={handleGoogleSignIn}
-                  disabled={signingIn}
-                  aria-busy={signingIn}
+                  disabled={!authReady || signingIn}
+                  aria-busy={!authReady || signingIn}
                   className="flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#101014] px-4 py-3 font-bold text-white hover:bg-[#272732] disabled:opacity-60"
                 >
                   <LogIn aria-hidden="true" className="w-4 h-4 text-[#FFB547]" />
-                  {signingIn
+                  {!authReady ? (lang === 'en' ? 'Checking sign-in…' : 'लॉगिन जाँच रहे हैं…') : signingIn
                     ? lang === 'en' ? 'Signing in…' : 'लॉगिन हो रहा है…'
                     : lang === 'en' ? 'Sign in with Google' : 'Google से लॉगिन करें'}
                 </button>
@@ -2151,7 +2222,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
                 type="button"
                 data-testid="staff-pin-submit-btn"
                 onClick={handleGoogleSignIn}
-                disabled={signingIn}
+                disabled={!authReady || signingIn}
                 className="flex-1 min-h-[46px] px-5 py-2.5 bg-[#FF5722] hover:bg-[#E04823] text-white text-xs sm:text-sm font-extrabold rounded-xl flex items-center justify-center gap-2 shadow-[0_8px_20px_-4px_rgba(255,87,34,0.5)] transition-all"
               >
                 <ShieldCheck className="w-4 h-4" />
@@ -2234,8 +2305,8 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
                 data-testid={`dock-shortcut-${item.id}`}
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => {
-                  if (item.id === 'account' && !fbUser) {
-                    openAccount();
+                  if (item.id === 'account') {
+                    openDashboard();
                     return;
                   }
                   if (item.targetView) {
