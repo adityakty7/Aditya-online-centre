@@ -3,6 +3,7 @@
   "cleanUrls": true,
   "crons": [{ "path": "/api/saathi", "schedule": "0 6 * * *" }],
   "functions": {
+    "api/vault.js": { "includeFiles": "{api/_guard.js,api/_firebase.js,api/_vault.js,firebase-applet-config.json}" },
     "api/archive.js": { "includeFiles": "{api/_guard.js,api/_firebase.js,firebase-applet-config.json,private-build/source.zip}" },
     "api/saathi.js": { "includeFiles": "firebase-applet-config.json" },
     "api/wa-file.js": { "includeFiles": "{api/_guard.js,api/_firebase.js,firebase-applet-config.json}" },

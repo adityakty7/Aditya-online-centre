@@ -3,8 +3,30 @@ import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { root, part, digest, dataGroups, fileGroups, queryPage } from '../api/_vault.js';
-import { operate } from '../api/vault.js';
+import handler, { operate } from '../api/vault.js';
 import { recover } from '../backup/recover.mjs';
+const bundle = JSON.parse(readFileSync('vercel.json')).functions['api/vault.js'];
+assert(bundle.includeFiles.includes('firebase-applet-config.json'));
+async function status(token) {
+  const req = {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: token ? 'Bearer ' + token : '' },
+    body: { action: 'status' },
+  };
+  const res = {
+    setHeader() {},
+    status(n) {
+      this.code = n;
+      return this;
+    },
+    json(data) {
+      this.body = data;
+    },
+  };
+  await handler(req, res);
+  return res;
+}
+assert.equal((await status()).code, 403);
 const pair = randomBytes(32).toString('hex');
 const kp = generateKeyPairSync('rsa', { modulusLength: 3072 });
 const key = kp.publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
@@ -154,6 +176,40 @@ if (process.env.FIRESTORE_EMULATOR_HOST) {
   const http = 'http://' + host + '/v1/';
   const original = globalThis.fetch;
   try {
+    // Offline integration fixture. The identity service is a local stub.
+    const identityApp = initializeApp({ projectId: 'demo-centre' }, 'business');
+    try {
+      const user = { localId: 'test-user', emailVerified: true, email: 'demo@example.invalid' };
+      globalThis.fetch = async (url) => {
+        assert(url.startsWith('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='));
+        return Response.json({ users: [user] });
+      };
+      const fixture = () =>
+        'fixture.' +
+        Buffer.from(
+          JSON.stringify({
+            sub: user.localId,
+            email: user.email,
+            email_verified: true,
+            aud: 'gen-lang-client-0774506168',
+            iss: 'https://securetoken.google.com/gen-lang-client-0774506168',
+            auth_time: owner.authTime,
+            exp: owner.authTime + 600,
+          }),
+        ).toString('base64url') +
+        '.fixture';
+      assert.equal((await status(fixture())).body.code, 'owner_only');
+      user.email = 'adityakty77@gmail.com';
+      const result = await status(fixture());
+      assert.equal(result.code, 200);
+      assert.equal(result.body.paired, false);
+      globalThis.fetch = async () => Response.json({}, { status: 400 });
+      assert.equal((await status(fixture())).code, 401);
+      console.log('PASS backup API guest, non-owner, owner status and expired session');
+    } finally {
+      globalThis.fetch = original;
+      await deleteApp(identityApp);
+    }
     await db.doc('orders/O1').set({ name: 'Demo', amount: 77 });
     await db.doc('orders/O1/history/ev').set({ status: 'demo' });
     await db.doc('orders/O1/files/id').set({ file: 'test' });

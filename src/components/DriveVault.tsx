@@ -16,20 +16,88 @@ type State = {
 const hex = (buf: ArrayBuffer) =>
   Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
 const base64 = (buf: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const messages = {
+  sign_in: ['Sign in with the owner Google account.', 'मालिक के Google खाते से लॉगिन करें।'],
+  owner_only: ['Only the centre owner can set up backups.', 'सिर्फ़ सेंटर मालिक बैकअप सेट कर सकते हैं।'],
+  session_expired: [
+    'Sign out and sign in again with Google.',
+    'लॉग आउट करके Google से फिर लॉगिन करें।',
+  ],
+  recent_login: ['Confirm your Google account again.', 'Google खाते की दोबारा पुष्टि करें।'],
+  identity_unavailable: [
+    'Google verification is unavailable. Retry shortly.',
+    'Google सत्यापन उपलब्ध नहीं है। थोड़ी देर बाद कोशिश करें।',
+  ],
+  server_config: ['Backup server configuration needs attention.', 'बैकअप सर्वर का सेटअप जाँचें।'],
+  database: [
+    'Could not access the backup record in Firestore. Retry shortly.',
+    'Firestore में बैकअप रिकॉर्ड नहीं खुला। थोड़ी देर बाद कोशिश करें।',
+  ],
+  request_rejected: [
+    'Refresh the backup status before trying again.',
+    'पहले बैकअप की स्थिति दोबारा जाँचें।',
+  ],
+  limited: ['Too many attempts. Wait a minute.', 'एक मिनट बाद फिर कोशिश करें।'],
+  network: [
+    'Cannot reach the backup service. Check your connection.',
+    'बैकअप सेवा से संपर्क नहीं हुआ। इंटरनेट जाँचें।',
+  ],
+  key_file: [
+    'Choose the recovery JSON downloaded in this step.',
+    'इसी चरण में डाउनलोड की गई रिकवरी JSON चुनें।',
+  ],
+  popup: [
+    'Allow the Google popup and complete sign-in.',
+    'Google पॉपअप की अनुमति देकर लॉगिन पूरा करें।',
+  ],
+  unavailable: [
+    'Backup service unavailable. Retry shortly.',
+    'बैकअप सेवा अभी उपलब्ध नहीं है। फिर प्रयास करें।',
+  ],
+};
+class VaultError extends Error {
+  constructor(readonly code: keyof typeof messages) {
+    super(code);
+  }
+}
 async function request(action: string, data = {}): Promise<State> {
   const owner = auth.currentUser;
-  if (!owner) throw Error();
-  if (action !== 'status') await reauthenticateWithPopup(owner, googleProvider);
-  const token = await owner.getIdToken(action !== 'status');
-  const response = await fetch('/api/vault', {
-    method: 'POST',
-    cache: 'no-store',
-    redirect: 'error',
-    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, ...data }),
-  });
-  if (!response.ok || owner !== auth.currentUser) throw Error();
-  return response.json();
+  if (!owner) throw new VaultError('sign_in');
+  if (action !== 'status') {
+    try {
+      await reauthenticateWithPopup(owner, googleProvider);
+    } catch {
+      throw new VaultError('popup');
+    }
+  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const token = await owner.getIdToken(action !== 'status' || attempt > 0).catch((e) => {
+      throw new VaultError(
+        e?.code === 'auth/network-request-failed' ? 'network' : 'session_expired',
+      );
+    });
+    if (owner !== auth.currentUser) throw new VaultError('session_expired');
+    const res = await fetch('/api/vault', {
+      method: 'POST',
+      cache: 'no-store',
+      redirect: 'error',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ...data }),
+      signal: AbortSignal.timeout(30000),
+    }).catch(() => {
+      throw new VaultError('network');
+    });
+    if (owner !== auth.currentUser) throw new VaultError('session_expired');
+    if (res.status === 401 && action === 'status' && !attempt) continue;
+    const body = await res.json().catch(() => null);
+    if (res.ok && typeof body?.paired === 'boolean') return body;
+    if (typeof body?.code === 'string' && Object.hasOwn(messages, body.code))
+      throw new VaultError(body.code);
+    throw new VaultError(
+      res.status === 429 ? 'limited' : res.status === 403 ? 'owner_only' : 'unavailable',
+    );
+  }
+  throw new VaultError('session_expired');
 }
 function save(file: string, content: string) {
   const a = document.createElement('a');
@@ -66,13 +134,16 @@ export function DriveVault({ en }: { en: boolean }) {
     show('');
     try {
       await job();
-    } catch {
-      show(
-        t(
-          'Could not complete this step. Check your account, file and connection.',
-          'काम पूरा नहीं हुआ। खाता, फ़ाइल और इंटरनेट जाँचें।',
-        ),
-      );
+    } catch (error) {
+      if (error instanceof VaultError)
+        show(messages[error.code][en ? 0 : 1] + ' (' + error.code + ')');
+      else
+        show(
+          t(
+            'This device could not complete the local file or clipboard step.',
+            'डिवाइस पर फ़ाइल या क्लिपबोर्ड का काम पूरा नहीं हुआ।',
+          ),
+        );
     } finally {
       setBusy(false);
     }
@@ -185,7 +256,7 @@ export function DriveVault({ en }: { en: boolean }) {
                               hex(await crypto.subtle.digest('SHA-256', await f.arrayBuffer())) !==
                                 setup.checksum
                             )
-                              throw Error();
+                              throw new VaultError('key_file');
                             verify(true);
                           });
                       }}

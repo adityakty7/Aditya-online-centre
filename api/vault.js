@@ -122,29 +122,47 @@ export default async function handler(req, res) {
   const b = req.body;
   if (!b || typeof b.action !== 'string' || JSON.stringify(b).length > 2500)
     return res.status(400).end();
+  let stage = 'identity';
+  const fail = (status, code) => {
+    // Log diagnostic codes only. Never log the request, identity, token or exception.
+    if (status >= 500) console.warn('Drive backup', code);
+    return res.status(status).json({ code });
+  };
   try {
     let actor;
     if (['status', 'pair', 'disable'].includes(b.action)) {
       const token = /^Bearer (\S+)$/.exec(req.headers.authorization || '')?.[1];
-      if (!token || !(actor = await account(token)).owner) return res.status(403).end();
+      if (!token) return fail(403, 'sign_in');
+      actor = await account(token);
+      if (!actor.owner) return fail(403, 'owner_only');
+      if (b.action !== 'status' && Math.abs(Date.now() / 1000 - actor.authTime) > 300)
+        return fail(403, 'recent_login');
     } else if (
       !['start', 'fail', 'finish', 'part'].includes(b.action) ||
       typeof b.pair !== 'string' ||
       !/^([a-f0-9]{64})$/.test(b.pair)
     )
       return res.status(403).end();
+    stage = 'server_config';
     const app = service(await import('firebase-admin/app'));
+    if (!app) throw Error('config');
     const { getFirestore } = await import('firebase-admin/firestore');
     const ref = getFirestore(app, database).doc('_privateBackup/drive');
     let token;
+    stage = 'database';
     const result = await operate(ref, actor, b, async (...args) => {
       token ||= (await app.options.credential.getAccessToken()).access_token;
       return queryPage(token, ...args);
     });
     return res.status(200).json(result);
   } catch (e) {
-    return res
-      .status(e.message === 'auth' ? 403 : e.message === 'cooldown' ? 429 : 503)
-      .json({ error: 'Backup unavailable' });
+    if (stage === 'identity') {
+      if (e.code === 'MODULE_NOT_FOUND' || e.name === 'TimeoutError' || e instanceof TypeError)
+        return fail(503, 'identity_unavailable');
+      return fail(401, 'session_expired');
+    }
+    if (e.message === 'auth') return fail(403, 'request_rejected');
+    if (e.message === 'cooldown') return fail(429, 'cooldown');
+    return fail(503, stage);
   }
 }

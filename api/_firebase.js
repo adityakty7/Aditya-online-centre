@@ -4,8 +4,7 @@ export const database = 'ai-studio-adityaonlinecent-66ac6c85-22d9-4621-97c1-ac4a
 // Ask Firebase Auth to validate the ID token and return the current account.
 // Use the server response for identity, and check project and revocation too.
 export async function account(token) {
-  const firebase = createRequire(import.meta.url)('../firebase-applet-config.json');
-  const key = process.env.VITE_FIREBASE_API_KEY || firebase.apiKey;
+  const key = process.env.VITE_FIREBASE_API_KEY || createRequire(import.meta.url)('../firebase-applet-config.json').apiKey;
   const reply = await fetch(
     'https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(key),
     {
