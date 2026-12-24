@@ -1,3 +1,4 @@
+import {Scanner} from './Scanner';
 import {question, questionHint} from '../utils/orderQuestions';
 import {autoUpload,uploadProblem} from '../utils/autoUpload';
 import { taskFor } from '../utils/serviceFinder';
@@ -163,7 +164,11 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
   // Hidden file inputs refs map
-  const fileInputRefs = React.useRef<Record<string, HTMLInputElement | null>>({});
+  const savingFile=React.useRef(false);
+  const [scanning,setScanning]=React.useState(false);
+  const [target,setTarget]=React.useState<Record<string,string>>({});
+  const scanActive=(open:boolean)=>{if(!open) revision.current++;setScanning(open)};
+
 
   const stopActiveVoiceRecording = React.useCallback(() => {
     if (recordTimerRef.current) {
@@ -315,7 +320,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
 
   React.useEffect(() => {
     setTried(false);
-    revision.current++;
+    revision.current++;setScanning(false);setTarget({});
     setConsent(false);
     setCustomValues({});
     setUploadsByDocId({});
@@ -621,17 +626,21 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
   }
 
   // Handle file selection for a specific document requirement
-  const handleSlotFileChange = async (req: StructuredDocRequirement | null, original: File) => {
-    if(reading)return;
+  const handleSlotFileChange = async (req: StructuredDocRequirement | null, original: File, prepared=false, replaceId=''):Promise<boolean> => {
+    if(reading||savingFile.current||(scanning&&!prepared))return false;
+    if(original.type==='application/pdf' && req && /digitally signed|digital signature required|डिजिटल हस्ताक्षरित/i.test([req.labelEn,req.labelHi,req.instructionsEn,req.instructionsHi].join(' '))){
+      prepared=true; // Never transform a signed-original slot.
+    }
+    savingFile.current=true;
     const epoch=revision.current;
     setErrorMsg(null);
-    if(req)setSlotErrors(prev=>({...prev,[req.docId]:''}));
+    const slot=req?.docId??'extra';
     setReading(n=>n+1);
     try{
-      const file=await autoUpload(original,req??undefined);
-      if(epoch!==revision.current)return;
+      const file=prepared?original:await autoUpload(original,req??undefined);
+      if(epoch!==revision.current)return false;
       const validation=req ? validateFileForDocumentRequirement(file,req) : validateUploadedFile(file);
-      const problem=(text:string)=>req ? setSlotErrors(prev=>({...prev,[req.docId]:text})) : setErrorMsg(text);
+      const problem=(text:string)=>{setSlotErrors(prev=>({...prev,[slot]:text}));return false};
       if(!validation.valid)return problem((en?validation.errorEn:validation.errorHi)!);
       const dataUrl=await new Promise<string>((resolve,reject)=>{
         const reader=new FileReader();
@@ -639,25 +648,28 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
         reader.onerror=reader.onabort=()=>reject(Error('read'));
         reader.readAsDataURL(file);
       });
-      if(epoch!==revision.current)return;
+      if(epoch!==revision.current)return false;
       const existing=req ? uploadsByDocId[req.docId] || [] : additionalUploads;
       if(allFlattenedUploads.some(item=>item.dataUrl===dataUrl))throw Error('duplicate');
-      if((req?.allowMultiple && existing.length>=3) ||
-         (totalAttachedFilesCount>=12 && (!req || req.allowMultiple || !existing.length)))
+      if(replaceId&&!existing.some(f=>f.id===replaceId))return false;
+      if(!replaceId&&((req?.allowMultiple && existing.length>=3) ||
+         (totalAttachedFilesCount>=12 && (!req || req.allowMultiple || !existing.length))))
         return problem(en?'Remove a file before adding another.':'पहले एक फ़ाइल हटाएँ।');
       const item:PendingUploadItem={
         id:'upload-'+Date.now()+'-'+Math.random().toString(36).slice(2,9),fileName:sanitizeString(file.name,140),mimeType:file.type,
         sizeBytes:file.size,dataUrl,documentTypeId:req?.docId||'doc-additional-supporting',
         documentLabelEn:req?.labelEn||'Additional Supporting Document',documentLabelHi:req?.labelHi||'अतिरिक्त सहायक दस्तावेज़',
       };
-      if(req)setUploadsByDocId(prev=>({...prev,[req.docId]:req.allowMultiple?[...(prev[req.docId]||[]),item]:[item]}));
-      else setAdditionalUploads(prev=>[...prev,item]);
+      const next=replaceId?existing.map(f=>f.id===replaceId?item:f):req&&!req.allowMultiple?[item]:[...existing,item];
+      if(req)setUploadsByDocId(prev=>({...prev,[slot]:next}));
+      else setAdditionalUploads(next);
+      setSlotErrors(prev=>({...prev,[slot]:''}));
+      setTarget(prev=>({...prev,[slot]:''}));
+      return true;
     }catch(err){
-      if(epoch!==revision.current)return;
-      const message=uploadProblem(err,en);
-      if(req)setSlotErrors(prev=>({...prev,[req.docId]:message}));
-      else setErrorMsg(message);
-    }finally{setReading(n=>n-1)}
+      if(epoch===revision.current)setSlotErrors(prev=>({...prev,[slot]:uploadProblem(err,en)}));
+      return false;
+    }finally{savingFile.current=false;setReading(n=>n-1)}
   };
 
   const handleRemoveSlotFile = (docId: string, fileId: string) => {
@@ -671,13 +683,6 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
       }
       return { ...prev, [docId]: updated };
     });
-  };
-
-  const handleTriggerFileInput = (docId: string) => {
-    const input = fileInputRefs.current[docId];
-    if (input) {
-      input.click();
-    }
   };
 
   const errors = orderFieldErrors({
@@ -699,9 +704,26 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
       <AlertCircle size={16} aria-hidden="true" />{errors.get(id)?.[en ? 0 : 1]}
     </p>
   );
+  function picker(doc:StructuredDocRequirement|null,files:PendingUploadItem[],title:string){
+    const id=doc?.docId??'extra';
+    const multi=!doc||doc.allowMultiple;
+    const replaceId=multi?files.find(f=>f.id===target[id])?.id:files[0]?.id;
+    return <>
+      {multi&&files.length>0&&<select className="w-full min-h-[44px] border rounded-lg" aria-label={en?'Add or replace':'जोड़ें या बदलें'} value={replaceId||''} onChange={e=>setTarget({...target,[id]:e.target.value})}>
+        <option value="">{en?'Add another file':'और फ़ाइल जोड़ें'}</option>
+        {files.map((f,i)=><option value={f.id} key={f.id}>{en?'Replace':'बदलें'} {i+1} · {f.fileName}</option>)}
+      </select>}
+      <Scanner key={JSON.stringify([service?.id,task,doc])} en={en} doc={doc} title={title}
+        replace={!!replaceId} active={scanActive} disabled={reading>0}
+        feedback={feedback('attach-'+id)}
+        limit={!replaceId&&(totalAttachedFilesCount>=12||!!doc&&files.length>=3)}
+        accept={doc?getAcceptAttributeForFormats(doc.allowedFormats):'.pdf,.jpg,.jpeg,.png,.webp,.docx'}
+        attach={(file,prepared)=>handleSlotFileChange(doc,file,prepared,replaceId)}/>
+    </>
+  }
   const handleProceedToReview = (e: React.FormEvent) => {
     e.preventDefault();
-    if (reading) return;
+    if (reading||scanning||savingFile.current) return;
     setErrorMsg(null);
     setTried(true);
     if (errors.size) {
@@ -734,6 +756,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
     .join(' | ');
 
   const handleConfirmSubmit = async () => {
+    if(reading||scanning||savingFile.current)return;
     if (!canSubmitOnline) {
       onSignInForOrder();
       return;
@@ -1135,9 +1158,6 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                   const uploadedFiles = uploadsByDocId[req.docId] || [];
                   const isUploaded = uploadedFiles.length > 0;
                   const slotError = slotErrors[req.docId];
-                  const acceptAttr = getAcceptAttributeForFormats(
-                    req.allowedFormats
-                  );
                   const cleanTitle = cleanDocumentLabel(
                     lang === 'en' ? req.labelEn : req.labelHi || req.labelEn
                   );
@@ -1217,60 +1237,14 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                           )}
                         </div>
 
-                        {/* Upload Trigger Button */}
-                        <div className="shrink-0">
-                          <input
-                            type="file"
-                            id={`file-input-${req.docId}`}
-                            ref={(el) => {
-                              fileInputRefs.current[req.docId] = el;
-                            }}
-                            disabled={reading>0}
-                            accept={acceptAttr+(req.allowedFormats.some(x=>x!=='docx')?',image/jpeg,image/png,image/webp':'')}
-                            aria-label={cleanTitle} tabIndex={-1}
-                            onChange={e=>{const file=e.target.files?.[0];if(file)handleSlotFileChange(req,file);e.target.value=''}}
-                            className="sr-only"
-                          />
-                          <button
-                            type="button" disabled={reading>0}
-                            id={'attach-'+req.docId} {...feedback('attach-'+req.docId)}
-                            aria-label={(en?'Choose file for ':'फ़ाइल चुनें — ')+cleanTitle}
-                            onClick={() => handleTriggerFileInput(req.docId)}
-                            className={`min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 whitespace-nowrap ${
-                              isUploaded
-                                ? 'bg-white hover:bg-emerald-50 border border-emerald-600 text-emerald-900 shadow-sm'
-                                : req.required
-                                ? 'bg-gradient-to-r from-[#FF5C35] to-[#E54922] hover:from-[#FF6B47] hover:to-[#FF5C35] text-white shadow-[0_8px_20px_-6px_rgba(255,92,53,0.5)]'
-                                : 'bg-[#101014] hover:bg-[#272732] text-white'
-                            }`}
-                          >
-                            {isUploaded ? (
-                              <>
-                                <RefreshCw className="w-3.5 h-3.5 text-emerald-700" />
-                                <span>
-                                  {lang === 'en' ? 'Replace File' : 'फ़ाइल बदलें'}
-                                </span>
-                              </>
-                            ) : (
-                              <>
-                                <Upload className="w-3.5 h-3.5" />
-                                <span>
-                                  {lang === 'en'
-                                    ? `Upload ${cleanTitle}`
-                                    : `${cleanTitle} अपलोड करें`}
-                                </span>
-                              </>
-                            )}
-                          </button>
-                        </div>
                       </div>
-
+                      {picker(req,uploadedFiles,cleanTitle)}
                       {message('attach-'+req.docId)}
                       <ReduceFile req={req} en={en} attach={file=>handleSlotFileChange(req,file)}/>
                       {canSubmitOnline&&<ReuseFile orders={orders} docId={req.docId} en={en} attach={file=>handleSlotFileChange(req,file)}/>}
                       {/* Slot Error Message */}
                       {slotError && (
-                        <div className="mt-3 p-3 bg-red-50 border border-red-200 text-xs text-red-800 flex items-center gap-2">
+                        <div role="alert" className="mt-3 p-3 bg-red-50 border border-red-200 text-xs text-red-800 flex items-center gap-2">
                           <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
                           <span>{slotError}</span>
                         </div>
@@ -1317,23 +1291,26 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                                   </div>
                                 </div>
 
-                                <div className="flex items-center gap-2 shrink-0">
+                                <div className="flex flex-wrap items-center gap-2 shrink-0">
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      handleTriggerFileInput(req.docId)
+                                      {
+                                        setTarget(prev=>({...prev,[req.docId]:up.id}));
+                                        document.getElementById('attach-'+req.docId)?.focus();
+                                      }
                                     }
-                                    className="min-h-[34px] px-2.5 py-1 text-xs font-semibold text-[#5C5852] hover:text-[#101014] hover:bg-white transition-colors"
+                                    className="min-h-[44px] px-2.5 py-1 text-xs font-semibold text-[#5C5852] hover:text-[#101014] hover:bg-white transition-colors"
                                   >
                                     {lang === 'en' ? 'Replace' : 'बदलें'}
                                   </button>
                                   <button
                                     type="button"
-                                    aria-label={`Remove ${up.fileName}`}
+                                    aria-label={(en?'Remove ':'हटाएँ ')+up.fileName}
                                     onClick={() =>
                                       handleRemoveSlotFile(req.docId, up.id)
                                     }
-                                    className="min-h-[34px] min-w-[34px] flex items-center justify-center text-red-600 hover:bg-red-50 transition-colors"
+                                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-red-600 hover:bg-red-50 transition-colors"
                                   >
                                     <Trash2 className="w-4 h-4" />
                                   </button>
@@ -1342,20 +1319,6 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                             );
                           })}
 
-                          {req.allowMultiple && uploadedFiles.length < 3 && (
-                            <button
-                              type="button"
-                              onClick={() => handleTriggerFileInput(req.docId)}
-                              className="text-xs font-semibold text-[#FF5C35] hover:underline flex items-center gap-1 pt-1"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                              <span>
-                                {lang === 'en'
-                                  ? '+ Add another page / file'
-                                  : '+ दूसरा पृष्ठ या फ़ाइल जोड़ें'}
-                              </span>
-                            </button>
-                          )}
                         </div>
                       )}
                     </div>
@@ -1382,20 +1345,9 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                     </p>
                   </div>
 
-                  <label className="min-h-[40px] px-4 py-2 bg-[#FFFDF9] border border-[#101014] hover:bg-[#101014] hover:text-white text-[#101014] text-xs font-semibold cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap self-start sm:self-auto transition-colors">
-                    <Upload className="w-4 h-4 text-[#FF5C35]" />
-                    <span>
-                      {lang === 'en' ? 'Attach Extra File' : 'फ़ाइल जोड़ें'}
-                    </span>
-                    <input
-                      type="file"
-                      accept=".pdf,.jpg,.jpeg,.png,.webp,.docx"
-                      disabled={reading>0} onChange={e=>{const f=e.target.files?.[0];if(f)handleSlotFileChange(null,f);e.target.value=''}}
-                      className="sr-only"
-                    />
-                  </label>
                 </div>
-
+                {picker(null,additionalUploads,en?'Extra file':'अतिरिक्त फ़ाइल')}
+                {slotErrors.extra&&<p role="alert" className="text-red-800">{slotErrors.extra}</p>}
                 {additionalUploads.length > 0 && (
                   <ul className="space-y-2 pt-2 border-t border-[#DCD4C6]">
                     {additionalUploads.map((up) => (
@@ -1415,13 +1367,13 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                         </div>
                         <button
                           type="button"
-                          aria-label={`Remove ${up.fileName}`}
+                          aria-label={(en?'Remove ':'हटाएँ ')+up.fileName}
                           onClick={() =>
                             setAdditionalUploads((prev) =>
                               prev.filter((item) => item.id !== up.id)
                             )
                           }
-                          className="min-h-[34px] min-w-[34px] flex items-center justify-center text-red-600 hover:bg-red-50"
+                          className="min-h-[44px] min-w-[44px] flex items-center justify-center text-red-600 hover:bg-red-50"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -1592,7 +1544,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
 
               <button
                 type="submit"
-                disabled={isPreparingVoice||reading>0}
+                disabled={isPreparingVoice||reading>0||scanning}
                 className="min-h-[48px] px-7 py-3.5 bg-[#B43617] hover:bg-[#982D11] disabled:opacity-60 text-white font-bold text-sm transition-colors flex items-center gap-2 w-full sm:w-auto justify-center"
               >
                 <span>

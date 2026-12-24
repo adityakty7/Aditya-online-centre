@@ -2,7 +2,7 @@ import { analyse, box, photoPolicy, sizes } from './photoPolicy.js';
 import type { StructuredDocRequirement } from './rules';
 
 type Requirement = Pick<StructuredDocRequirement, 'labelEn' | 'maxSizeKb' | 'allowedFormats'>;
-const blobFor = (canvas: HTMLCanvasElement, mime: string, quality: number) =>
+export const blobFor = (canvas: HTMLCanvasElement, mime: string, quality: number) =>
   new Promise<Blob>((resolve, reject) =>
     canvas.toBlob(
       (blob) => (blob && blob.type === mime ? resolve(blob) : reject(Error('encode'))),

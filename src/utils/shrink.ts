@@ -27,7 +27,6 @@ export async function shrink(file: File, limit: number, automatic = false) {
     pdf.GlobalWorkerOptions.workerSrc = worker.default;
     const original = new Uint8Array(await file.arrayBuffer());
     if (
-      automatic &&
       /\/(ByteRange|DocMDP|AcroForm|Sig)\b/.test(new TextDecoder('latin1').decode(original))
     )
       throw Error('Protected PDF');
