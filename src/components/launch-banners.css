@@ -1,0 +1,215 @@
+.paper-home .lb {
+  margin: 2rem auto 0;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 24px;
+  background-image:
+    linear-gradient(110deg, #020c20bf, transparent 85%),
+    repeating-radial-gradient(circle at 79% 50%, transparent 0 59px, #ffc7761c 60px, transparent 61px);
+  color: #fff3d6;
+  box-shadow:
+    0 12px 30px #09193124,
+    inset 0 0 0 1px #ffffff24;
+}
+.lb-stage {
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+.lb .lb-link {
+  display: block;
+  width: 100%;
+  background: none;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.lb-body {
+  display: flex;
+  align-items: center;
+  min-height: clamp(340px, 32vw, 410px);
+  position: relative;
+}
+.lb-copy {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  width: 60%;
+  padding: 28px 0 64px 5%;
+  z-index: 1;
+}
+.lb-label {
+  color: #ffcd83;
+  letter-spacing: 0.07em;
+  font-size: 14px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.lb-copy strong {
+  font-size: clamp(30px, 4vw, 55px);
+  line-height: 1.18;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.lb-copy strong span {
+  color: #ff9e36;
+}
+.lb-detail {
+  font-size: clamp(15px, 1.4vw, 19px);
+  line-height: 1.5;
+}
+.lb-cta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: linear-gradient(#ffb44f, #ff851c);
+  color: #07162e;
+  border-radius: 32px;
+  font-weight: 800;
+  padding: 12px 22px;
+  min-height: 46px;
+}
+.lb-body img {
+  position: absolute;
+  right: 2%;
+  width: min(40%, clamp(340px, 32vw, 410px));
+  height: auto;
+  object-fit: contain;
+  mask-image:
+    linear-gradient(to right, transparent, #000 12% 92%, transparent),
+    linear-gradient(transparent, #000 6% 94%, transparent);
+  mask-composite: intersect;
+}
+.lb-controls {
+  position: absolute;
+  bottom: 8px;
+  left: 5%;
+  display: flex;
+  align-items: center;
+  z-index: 2;
+}
+.lb-controls button,
+.lb-dialog button {
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  color: #fff;
+  width: 42px;
+  height: 44px;
+  cursor: pointer;
+  padding: 0;
+}
+.lb-controls button:has(span) {
+  width: 28px;
+}
+.lb-controls span {
+  background: #fff9;
+  height: 7px;
+  width: 7px;
+  border-radius: 10px;
+}
+.lb-controls [aria-current] span {
+  background: #ff9426;
+  width: 22px;
+}
+.lb button:focus-visible,
+.lb a:focus-visible {
+  outline: 3px solid #ffcd83;
+  outline-offset: -4px;
+}
+.lb-dialog {
+  margin: auto;
+  padding: 28px;
+  border-radius: 20px;
+  background: #081c34;
+  color: #fff5e2;
+  width: min(90%, 440px);
+  line-height: 1.55;
+}
+.lb-dialog::backdrop {
+  background: #06122bbb;
+}
+.lb-dialog button {
+  float: right;
+  margin: -10px;
+}
+.lb-dialog strong {
+  color: #ffbc65;
+}
+.lb-dialog p {
+  margin: 18px 0;
+}
+@media (max-width: 720px) {
+  .lb-body {
+    min-height: 348px;
+    align-items: flex-start;
+  }
+  .lb-copy {
+    width: 100%;
+    padding: 22px 16px 64px;
+    gap: 14px;
+  }
+  .lb-copy strong {
+    font-size: clamp(24px, 6.8vw, 34px);
+  }
+  .lb-label {
+    font-size: 12px;
+  }
+  .lb-detail {
+    width: 53%;
+    font-size: 14px;
+    min-height: 48px;
+  }
+  .lb-body img {
+    right: 0;
+    width: min(45%, 156px);
+    height: auto;
+    top: 40%;
+  }
+  .lb-cta {
+    font-size: 13px;
+    gap: 5px;
+    padding: 10px 12px;
+  }
+  .lb-controls {
+    left: 0;
+    width: 100%;
+    justify-content: center;
+  }
+  .lb-controls button:has(span) {
+    width: clamp(24px, 7vw, 30px);
+  }
+  .lb-controls button {
+    width: clamp(36px, 11vw, 46px);
+  }
+}
+@media (min-width: 480px) and (max-width: 720px) {
+  .lb-body img {
+    top: 18%;
+    width: min(40%, 228px);
+  }
+  .lb-copy strong {
+    font-size: 5.2vw;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .paper-home[data-motion='on'] .lb-body {
+    animation: lb-in 0.5s ease-out;
+  }
+  .paper-home[data-motion='on'] .lb-link:hover .lb-cta svg {
+    transform: translateX(4px);
+  }
+  .paper-home[data-motion='on'] .lb-cta svg {
+    transition: transform 0.25s;
+  }
+}
+@keyframes lb-in {
+  from {
+    opacity: 0.25;
+    transform: translateX(12px);
+  }
+}

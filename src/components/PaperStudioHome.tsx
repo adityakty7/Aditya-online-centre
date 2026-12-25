@@ -1,3 +1,4 @@
+import { LaunchBanners } from './LaunchBanners';
 import { FinderButton } from './SmartFinder';
 import { conversational } from '../utils/serviceFinder';
 import { CinematicMark } from './CinematicMark';
@@ -99,6 +100,7 @@ export function PaperStudioHome({ openAccount, find, catalogReady, lang, service
       </nav>
       <UpdateStrip en={en} notices={notices} motionOff={motionOff}/>
       <div className="paper-wrap">
+        <LaunchBanners en={en} motionOff={motionOff} />
         <PopularServices en={en} catalogReady={catalogReady} browse={browse}/>
         <button className="studio-forms" onClick={() => browse('online_forms')}>
           {en ? 'All online forms' : 'सभी ऑनलाइन फ़ॉर्म'} <ArrowRight size={17}/>

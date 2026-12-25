@@ -14,6 +14,7 @@ import './home.css';
 import './centre.css';
 import './motion.css';
 import './studio.css';
+import './components/launch-banners.css';
 
 const root = createRoot(document.getElementById('root')!);
 const verification = /^#bill=([a-f0-9]{48})$/.exec(location.hash);
