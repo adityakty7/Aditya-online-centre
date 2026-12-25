@@ -213,3 +213,15 @@
     transform: translateX(12px);
   }
 }
+@media (max-width: 374px) {
+  .lb-body img {
+    width: 40%;
+    top: 45%;
+  }
+  .lb-cta {
+    padding-inline: 10px;
+  }
+  .lb-cta svg {
+    display: none;
+  }
+}
