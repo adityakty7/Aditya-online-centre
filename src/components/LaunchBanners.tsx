@@ -1,10 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play,
+  X,
+  Store,
+  Gift,
+  ScrollText,
+  GraduationCap,
+  Wheat,
+  Laptop,
+  PackageSearch,
+} from 'lucide-react';
 import { routeUrl } from '../utils/routes';
 
 const slides = [
   {
     art: 'launch',
+    icon: Store,
     target: 'all',
     tone: '#00424a',
     en: [
@@ -12,16 +27,17 @@ const slides = [
       'Our website',
       'is live!',
       'Choose a service and order from home.',
-      'Browse services',
+      'See services',
     ],
     hi: ['आदित्य ऑनलाइन सेंटर', 'हमारी वेबसाइट', 'अब लाइव है!', 'घर बैठे सेवा चुनें और ऑर्डर करें।', 'सेवाएँ देखें'],
   },
   {
     art: 'offer',
+    icon: Gift,
     target: 'terms',
     tone: '#102044',
     en: [
-      'Coming soon · Launch offer',
+      'Coming soon · Offer',
       'First 20 customers',
       'Up to ₹99 off',
       'Centre fees only. Government charges apply.',
@@ -37,14 +53,15 @@ const slides = [
   },
   {
     art: 'certificate',
+    icon: ScrollText,
     target: 'bihar_certificates_ration',
     tone: '#0a3374',
     en: [
       'Bihar certificates',
-      'Apply for certificates',
+      'Certificates',
       'from home',
-      'Get help with income, caste and residence forms.',
-      'View certificates',
+      'Income, caste and residence form assistance.',
+      'Get help',
     ],
     hi: [
       'बिहार प्रमाणपत्र',
@@ -56,12 +73,13 @@ const slides = [
   },
   {
     art: 'student',
+    icon: GraduationCap,
     target: 'jobs_and_scholarships',
     tone: '#48175c',
     en: [
       'Student desk',
-      'Your next exam',
-      'starts here',
+      'Exam forms',
+      'made easy',
       'Find forms for exams, admissions and scholarships.',
       'Find forms',
     ],
@@ -69,14 +87,15 @@ const slides = [
   },
   {
     art: 'farmer',
+    icon: Wheat,
     target: 'kisan_agriculture',
     tone: '#00412d',
     en: [
       'Bihar agriculture',
-      'Farmer services',
-      'at your fingertips',
+      'Farm support',
+      'in one place',
       'Get help with Farmer ID, PM-KISAN and DBT.',
-      'Farmer services',
+      'Farm services',
     ],
     hi: [
       'बिहार कृषि सेवाएँ',
@@ -88,28 +107,24 @@ const slides = [
   },
   {
     art: 'business',
+    icon: Laptop,
     target: 'business_web_apps',
     tone: '#342620',
     en: [
       'Local business',
-      'Bring your shop',
+      'Take your shop',
       'online',
-      'Reach customers with Google Maps, websites and apps.',
+      'Get found with Google Maps, websites and apps.',
       'Explore options',
     ],
     hi: ['स्थानीय व्यापार', 'अपनी दुकान को', 'ऑनलाइन लाएँ', 'गूगल मैप्स, वेबसाइट और ऐप से ग्राहकों तक पहुँचें।', 'विकल्प देखें'],
   },
   {
     art: 'track',
+    icon: PackageSearch,
     target: 'track-order',
     tone: '#004451',
-    en: [
-      'Order tracking',
-      'Where’s',
-      'my order?',
-      'Check the latest update on your application.',
-      'Track order',
-    ],
+    en: ['Order tracking', 'Where’s', 'my order?', 'See your latest application status.', 'Track order'],
     hi: ['ऑर्डर ट्रैकिंग', 'आपका ऑर्डर', 'कहाँ पहुँचा?', 'अपने आवेदन की ताज़ा स्थिति जानें।', 'ऑर्डर ट्रैक करें'],
   },
 ];
@@ -125,6 +140,7 @@ export function LaunchBanners({ en, motionOff }: { en: boolean; motionOff: boole
   const start = useRef<[number, number] | null>(null);
   const swipe = useRef(false);
   const slide = slides[index];
+  const Icon = slide.icon;
   const [label, title, accent, detail, cta] = slide[lang];
   const playing = visible && !paused && !hover;
   const href =
@@ -163,7 +179,13 @@ export function LaunchBanners({ en, motionOff }: { en: boolean; motionOff: boole
   const content = (
     <span className="lb-body" key={slide.art}>
       <span className="lb-copy">
-        <span className="lb-label">{label}</span>
+        <span className="lb-label">
+          <Icon size={17} aria-hidden="true" />
+          {label}
+        </span>
+        <span aria-hidden="true" className="lb-index">
+          <b>{String(index + 1).padStart(2, '0')}</b> / {String(slides.length).padStart(2, '0')}
+        </span>
         <strong>
           {title}
           <br />
@@ -175,6 +197,16 @@ export function LaunchBanners({ en, motionOff }: { en: boolean; motionOff: boole
           <ArrowRight size={18} />
         </span>
       </span>
+      <svg className="lb-ribbon" aria-hidden="true" viewBox="0 0 520 360" preserveAspectRatio="none">
+        {Array.from({ length: 13 }, (_, i) => (
+          <path
+            key={i}
+            d={`M0 ${325 + i * 4} C210 ${227 + i * 15} 246 ${150 + i * 17} 344 ${83 + i * 10} S475 ${40 + i * 10} 540 ${-5 + i * 6}`}
+          />
+        ))}
+        <path className="lb-trail" d="M45 314 C220 261 242 128 344 75 S455 75 524 3" />
+        <path className="lb-star" d="M340 75 Q344 74 344 66 Q345 74 352 75 Q345 76 344 84 Q343 76 336 75 Z" />
+      </svg>
       <img
         src={'/assets/banners/' + slide.art + '.webp'}
         width="508"
@@ -251,7 +283,7 @@ export function LaunchBanners({ en, motionOff }: { en: boolean; motionOff: boole
           </a>
         )}
       </div>
-      <div className="lb-controls">
+      <div className="lb-controls" data-playing={playing}>
         <button aria-label={en ? 'Previous banner' : 'पिछला बैनर'} onClick={() => select(index - 1)}>
           <ChevronLeft />
         </button>
@@ -262,7 +294,7 @@ export function LaunchBanners({ en, motionOff }: { en: boolean; motionOff: boole
             aria-current={i === index ? true : undefined}
             onClick={() => select(i)}
           >
-            <span />
+            <span key={String(playing)} />
           </button>
         ))}
         <button aria-label={en ? 'Next banner' : 'अगला बैनर'} onClick={() => select(index + 1)}>
