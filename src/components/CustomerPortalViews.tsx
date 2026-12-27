@@ -1068,11 +1068,12 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                         className="block font-mono-tabular text-xs font-bold uppercase tracking-wider text-[#101014] mb-1.5"
                       >
                         {lang === 'en'
-                          ? '12-Digit UPI UTR / Transaction Reference Number *'
-                          : '12-अंकों का UPI UTR / ट्रांजेक्शन रेफरेंस नंबर *'}
+                          ? 'UPI transaction ID / UTR *'
+                          : 'UPI ट्रांजेक्शन आईडी / UTR *'}
                       </label>
+                      <p id="upi-help" className="text-sm my-2">{en?'Open the payment in your UPI app history. Copy the transaction ID or UTR (6–36 characters). Never enter your PIN. A receipt alone is not enough.':'UPI ऐप की हिस्ट्री में यह भुगतान खोलें। ट्रांजेक्शन आईडी या UTR (6–36 अक्षर या अंक) कॉपी करें। PIN न लिखें। सिर्फ़ रसीद से काम नहीं चलेगा।'}</p>
                       <input
-                        id="upi-utr-input"
+                        aria-describedby="upi-help" id="upi-utr-input"
                         type="text"
                         value={utrInput}
                         onChange={(e) => setUtrInput(e.target.value)}

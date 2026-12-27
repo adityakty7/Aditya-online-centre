@@ -1,5 +1,10 @@
 import type { ServiceCustomField } from '../types';
 
+export function intakeFields(fields: ServiceCustomField[]) {
+  return fields.map(field => /^(Family reference if available|Licence reference if available|Application or roll reference, if issued|OTR or prior application reference, if issued|Target portal or form if applicable|Registration or licence category if known)$/i.test(field.labelEn.trim())
+    ? {...field,required:false} : field);
+}
+
 // Display copy only. Keep catalogue keys and the staff summary unchanged.
 const questions = new Map<string, [string,string]>([
   ["Institution and course", ["Which school or college and course?","किस स्कूल या कॉलेज में कौन सा कोर्स?"]],

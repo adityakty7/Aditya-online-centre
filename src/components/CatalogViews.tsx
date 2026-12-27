@@ -1,6 +1,7 @@
 import { label as totalLabel, needsQuote, rates } from '../../api/_pricing.js';
 import { guides, guidePath } from '../data/guides';
 import { popularGroups } from '../data/popularServices';
+import { intakeFields, question as intakeQuestion } from '../utils/orderQuestions';
 import { FinderButton, SmartFinder } from './SmartFinder';
 import { conversational } from '../utils/serviceFinder';
 import {ProjectPreview, CategoryHint} from './ProjectPreview';
@@ -738,7 +739,14 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
       const rank = catalogueCategoryPriority.indexOf(key);
       return rank === -1 ? catalogueCategoryPriority.length : rank;
     };
-    return [...entries.values()].sort((a, b) => priority(a.key) - priority(b.key));
+    const labels: Record<string,[string,string]> = {
+      voter_id:['Voter ID','वोटर कार्ड'], pan:['PAN Card','पैन कार्ड'],
+      driving_licence_vehicle_rc:['Driving licence & vehicle RC','ड्राइविंग लाइसेंस और गाड़ी की आरसी']
+    };
+    return [...entries.values()].map(c=>{
+      const label=labels[c.key] || labels[c.labelEn.toLowerCase().replaceAll(' ','_')];
+      return label ? {...c,labelEn:label[0],labelHi:label[1]} : c;
+    }).sort((a, b) => priority(a.key) - priority(b.key));
   }, [categories, activeServices]);
 
   const score=(s:DigitalService)=>{
@@ -768,7 +776,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
       try {
         const tasks=choices[selectedService.id];
         const fields=JSON.parse(selectedService.customFieldsJson || '[]');
-        if(!tasks)return fields;
+        if(!tasks)return intakeFields(fields);
         return [{id:'request',type:'select',required:true,labelEn:tasks.map(t=>t[1]).join(' / '),labelHi:tasks.map(t=>t[2]).join(' / ')},
           ...fieldsFor(selectedService.id,tasks[0][0],fields)];
       } catch {
@@ -890,6 +898,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                     </span>
                     <ArrowRight className="w-4 h-4" />
                   </button>}
+                  {!quickOrder && <p className="text-sm">{en?'You’ll need your Google account to send and track this order.':'ऑर्डर भेजने और उसकी स्थिति देखने के लिए अपना Google खाता चाहिए।'}</p>}
                   <CategoryHint id={browseCategory(selectedService)} en={en}/>
                   {!portal && <ServicePolicy en={en}/>}
                   <a
@@ -901,8 +910,8 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                     <MessageCircle className="w-4 h-4 text-emerald-400" />
                     <span>
                       {portal ? (en ? 'Official portal' : 'आधिकारिक पोर्टल') : lang === 'en'
-                        ? 'Order on WhatsApp (6206800799)'
-                        : 'WhatsApp पर ऑर्डर करें (6206800799)'}
+                        ? 'Order on WhatsApp'
+                        : 'WhatsApp पर ऑर्डर करें'}
                     </span>
                   </a>
                 </div>
@@ -1026,7 +1035,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                             0{idx + 1}.
                           </span>
                           <span className="font-semibold text-[#101014]">
-                            {lang === 'en' ? field.labelEn : field.labelHi}
+                            {intakeQuestion(field,en)}
                           </span>
                         </div>
                         <span className="font-mono-tabular text-xs text-[#5C5852] uppercase">
@@ -1083,8 +1092,8 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                     </span>
                     <span>
                       {lang === 'en'
-                        ? 'Pay via UPI and submit your 12-digit UTR number. An admin manually verifies bank credit before marking paid.'
-                        : 'UPI द्वारा शुल्क का भुगतान करें और सत्यापन के लिए 12-अंकों का UTR नंबर दर्ज करें।'}
+                        ? 'For UPI, open Track order and enter your transaction ID after paying. We check the bank credit manually.'
+                        : 'UPI से भुगतान के बाद ऑर्डर ट्रैक करें और ट्रांजेक्शन आईडी लिखें। हम बैंक में पैसे आने की जाँच करेंगे।'}
                     </span>
                   </li>
                   <li className="flex items-start gap-3">
@@ -1354,7 +1363,7 @@ function ServiceSheet({service,lang,library,motionOff,checkoutReady,quickOrder,c
     if (!quickOrder) return [];
     try {
       const items = JSON.parse(service.customFieldsJson || '[]');
-      return Array.isArray(items) ? items : [];
+      return Array.isArray(items) ? intakeFields(items) : [];
     } catch { return []; }
   }, [service.customFieldsJson, quickOrder]);
   React.useLayoutEffect(()=>{
@@ -1397,7 +1406,7 @@ function ServiceSheet({service,lang,library,motionOff,checkoutReady,quickOrder,c
         </li>)}</ul> : <p>{en?'No uploads listed.':'कोई फ़ाइल सूचीबद्ध नहीं है।'}</p>}
         {fields.length > 0 && <>
           <h3>{en ? 'Information to have ready' : 'ये जानकारी तैयार रखें'}</h3>
-          <ul>{fields.map(field => <li key={field.id}>{en ? field.labelEn : field.labelHi}</li>)}</ul>
+          <ul>{fields.map(field => <li key={field.id}>{intakeQuestion(field,en)}{!field.required && (en?' (optional)':' (छोड़ सकते हैं)')}</li>)}</ul>
         </>}
         {quickOrder && <p>{en ? service.instructionsEn : service.instructionsHi}</p>}
       </div>
@@ -1468,15 +1477,15 @@ const questions = [
   num: '01.',
   qEn: 'How do I submit documents from my phone in Kateya?',
   qHi: 'मैं कटेया में अपने मोबाइल से दस्तावेज़ कैसे भेजूं?',
-  aEn: 'Select any service above and open the Order Form. You will see one dedicated upload button for each required document (PDF, JPG, PNG, or DOCX, up to 500 KB per file).',
+  aEn: 'Open the order form and choose a file for each document. We try to resize photos on your device. Check the final size and format shown for each document.',
   aHi: 'कोई भी सेवा चुनें और "आवेदन शुरू करें" पर क्लिक करें। आपको प्रत्येक आवश्यक दस्तावेज़ के लिए अलग अपलोड बटन मिलेगा जहाँ आप साफ फोटो या PDF जोड़ सकते हैं।',
 },
 {
   num: '02.',
   qEn: 'Does uploading a payment screenshot mark my order as paid?',
   qHi: 'क्या भुगतान का स्क्रीनशॉट अपलोड करने से भुगतान तुरंत सफल मान लिया जाता है?',
-  aEn: 'No. For security, submitting a 12-digit UPI UTR or receipt sets your payment status to "Pending Verification". Only an authorized administrator can mark it "Verified" after checking the bank statement.',
-  aHi: 'नहीं। सुरक्षा नियमों के अनुसार, UTR या स्क्रीनशॉट भेजने पर भुगतान "सत्यापन लंबित" रहता है। एडमिन द्वारा बैंक स्टेटमेंट की जांच के बाद ही इसे सत्यापित किया जाता है।',
+  aEn: 'No. Enter the UPI transaction ID in Track order. A receipt is optional. We verify the bank credit before marking the order paid.',
+  aHi: 'नहीं। ऑर्डर ट्रैक करें में UPI ट्रांजेक्शन आईडी लिखें। रसीद जोड़ना ज़रूरी नहीं है। बैंक में पैसे आने की जाँच के बाद ही भुगतान की पुष्टि होगी।',
 },
 {
   num: '03.',

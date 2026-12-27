@@ -1,4 +1,4 @@
-import {question, questionHint} from '../utils/orderQuestions';
+import {question, questionHint, intakeFields} from '../utils/orderQuestions';
 import {autoUpload,uploadProblem} from '../utils/autoUpload';
 import { taskFor } from '../utils/serviceFinder';
 import {CheckoutOffer} from './Rewards';
@@ -287,6 +287,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
     }
   }, [userProfile]);
 
+  const [previewPhoto,setPreviewPhoto]=React.useState('');
   const [tried,setTried] = React.useState(false);
   const en=lang==='en';
   const options=choices[service?.id||'']||[];
@@ -300,7 +301,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
   const customFields: ServiceCustomField[] = React.useMemo(() => {
     if (!service) return [];
     try {
-      return fieldsFor(service.id,task,JSON.parse(service.customFieldsJson || '[]'));
+      return intakeFields(fieldsFor(service.id,task,JSON.parse(service.customFieldsJson || '[]')));
     } catch {
       return [];
     }
@@ -903,7 +904,18 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
             className="space-y-12"
             noValidate
           >
-            {/* 01 // CUSTOMER CONTACT INFORMATION */}
+            {previewPhoto && <dialog ref={node=>{if(node&&!node.open)node.showModal()}} onClose={()=>setPreviewPhoto('')} className="max-w-[95vw] rounded-xl p-3 m-auto">
+              <button className="font-bold min-h-[44px]" type="button" onClick={()=>setPreviewPhoto('')}>{en?'Close photo':'फोटो बंद करें'}</button>
+              <img src={previewPhoto} className="max-h-[70vh] max-w-full object-contain" alt={en?'Selected photo':'चुनी हुई फोटो'}/>
+            </dialog>}
+            {!canSubmitOnline && <aside className="rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-slate-900">
+              <p>{en?'Use your Google account to send this order and get your files. Sign in now or at review.':'ऑर्डर भेजने और फ़ाइलें पाने के लिए अपने Google खाते से अभी या आखिरी चरण में लॉगिन करें।'}</p>
+              <button type="button" className="min-h-[44px] font-bold underline" onClick={()=>onSignInForOrder()}>{en?'Sign in with Google':'Google से लॉगिन करें'}</button>
+            </aside>}
+            <nav className="flex flex-wrap gap-2" aria-label={en?'Form sections':'फ़ॉर्म के भाग'}>
+              {[['order-customer-name','Your details','आपकी जानकारी'],...(customFields.length || options.length ? [['request-start','Service questions','काम की जानकारी']]:[]),['order-docs','Files & notes','फ़ाइलें और संदेश']].map(([id,a,b])=>
+                <button type="button" key={id} className="rounded-xl px-3 min-h-[44px] text-sm bg-slate-100 text-slate-900 font-bold" onClick={()=>{const el=document.getElementById(id);el?.scrollIntoView({block:'center'});el?.focus({preventScroll:true})}}>{en?a:b}</button>)}
+            </nav>
             <div className="space-y-6">
               <div className="flex items-baseline justify-between border-b-2 border-[#101014] pb-3">
                 <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#101014] flex items-center gap-2.5">
@@ -997,7 +1009,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
               </div>
             </div>
 
-            {/* 02 // SERVICE-SPECIFIC DYNAMIC PARAMETERS */}
+            <div id="request-start" tabIndex={-1} style={{margin:0}}/>
             {options.length>0&&<fieldset className="order-options">
               <legend>{en?'What do you need?':'आपको कौन सी सहायता चाहिए?'}</legend>
               {options.map(([id,label,hi])=><label key={id}><input type="radio" name="task" value={id} checked={task===id}
@@ -1063,7 +1075,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
               </div>
             )}
 
-            {/* 03 // DYNAMIC DOCUMENT CHECKLIST UPLOADS (Per-Document Slots) */}
+            <div id="order-docs" tabIndex={-1} style={{margin:0}}/>
             {!docRequirements.length?<p className="doc-policy">{en?"No files to upload at this step.":"इस कदम पर फ़ाइल जोड़ने की ज़रूरत नहीं है।"}</p>:<div key={task} className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b-2 border-[#101014] pb-3">
                 <div>
@@ -1265,6 +1277,10 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                         </div>
                       </div>
 
+                      {req.allowedFormats.some(format=>format!=='docx') && <label className="inline-flex relative min-h-[44px] items-center rounded-xl border border-orange-300 px-4 mt-2 text-sm font-bold text-slate-900 bg-white cursor-pointer focus-within:ring-2">
+                        {en?'Take a photo':'कैमरे से फोटो लें'}
+                        <input type="file" accept="image/*" capture="environment" disabled={reading>0} className="absolute inset-0 opacity-0 w-full cursor-pointer" onChange={e=>{const photo=e.target.files?.[0];if(photo)handleSlotFileChange(req,photo);e.target.value=''}}/>
+                      </label>}
                       {message('attach-'+req.docId)}
                       <ReduceFile req={req} en={en} attach={file=>handleSlotFileChange(req,file)}/>
                       {canSubmitOnline&&<ReuseFile orders={orders} docId={req.docId} en={en} attach={file=>handleSlotFileChange(req,file)}/>}
@@ -1312,7 +1328,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                                       )}{' '}
                                       KB ·{' '}
                                       {up.mimeType.split('/')[1]?.toUpperCase()}
-                                      <a download={up.fileName} className="block underline text-emerald-900" href={up.dataUrl}>{en?'Check copy':'कॉपी जाँचें'}</a>
+                                      {up.dataUrl.startsWith('data:image/') && <button type="button" className="text-sm underline min-h-[44px]" onClick={()=>setPreviewPhoto(up.dataUrl)}>{en?'View photo':'फोटो देखें'}</button>}
+                                  <a download={up.fileName} className="block underline text-emerald-900" href={up.dataUrl}>{en?'Check copy':'कॉपी जाँचें'}</a>
                                     </div>
                                   </div>
                                 </div>
