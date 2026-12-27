@@ -1,3 +1,4 @@
+import {ownRecords} from './utils/orderCare';
 import { publicService, needsQuote, rates } from '../api/_pricing.js';
 import { biharServices, withBiharServices } from './data/biharServices';
 import {business,referralCode,type Offer} from './utils/business';
@@ -1938,9 +1939,19 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
             openAccount={openAccount}
             mode={currentView}
             lang={lang}
-            orders={orders}
-            orderFiles={orderFiles}
-            orderHistory={orderHistory}
+            orders={ownRecords(orders,fbUser?.emailVerified?fbUser.uid:undefined)}
+            orderFiles={ownRecords(orderFiles,fbUser?.emailVerified?fbUser.uid:undefined)}
+            orderHistory={ownRecords(orderHistory,fbUser?.emailVerified?fbUser.uid:undefined)}
+            onReorder={id=>{
+              const service=displayedServices.find(s=>s.id===id && s.isActive);
+              if(!service){navigate('services');return;}
+              setOrderTask('');
+              const detail=routeUrl('service-detail',id,'all',lang);
+              if(!detail.startsWith('/?')){window.location.assign(detail);return;}
+              setServiceId(id);
+              setCurrentView('service-detail');
+              window.scrollTo(0,0);
+            }}
             selectedOrderNumber={selectedOrderNumber}
             onSelectOrderNumber={setSelectedOrderNumber}
             userProfile={userProfile}

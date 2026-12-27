@@ -1375,3 +1375,28 @@ test('order form reports all missing answers in order, skipping optional answers
       customerLocation:'कटेया',customFieldValues:{purpose:'छात्रवृत्ति'}}).size,0);
   }
 });
+
+import {attention,guidance,matchesOrder,ownRecords} from './orderCare';
+test('Personal portal only receives the verified customer records',()=>{
+  const rows=[{customerId:'one'},{customerId:'two'}];
+  assert.deepEqual(ownRecords(rows),[]);
+  assert.deepEqual(ownRecords(rows,'two'),[rows[1]]);
+});
+test('Customer next steps respect payment verification, missing details and closure',()=>{
+  const order={status:'Submitted',paymentStatus:'Unpaid',priceInr:50} as const;
+  assert.equal(attention(order),'fee');
+  assert.equal(attention({...order,priceInr:0}),'');
+  assert.match(guidance(order,true,true),/discounted/);
+  const reviewing={...order,paymentStatus:'Pending Verification'} as const;
+  assert.equal(attention(reviewing),'');
+  assert.match(guidance(reviewing,false),/दोबारा/);
+  assert.equal(attention({...reviewing,status:'Needs Customer Information'}),'reply');
+  assert.equal(attention({...order,paymentStatus:'Rejected'}),'review');
+  assert.equal(attention({...order,status:'Cancelled'}),'');
+  assert.match(guidance({...order,paymentStatus:'Verified'},true),/verified/);
+});
+test('Service and reference search in both languages',()=>{
+  const o={orderNumber:'AOC-42',serviceTitleHi:'निवास प्रमाण पत्र',serviceTitleEn:'Residence'};
+  for(const q of [' aoc-42 ','निवास','RESI']) assert.ok(matchesOrder(o,q));
+  assert.equal(matchesOrder(o,'PAN'),false);
+});

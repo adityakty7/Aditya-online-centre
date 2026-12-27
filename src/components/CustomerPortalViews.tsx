@@ -1,3 +1,4 @@
+import {attention,guidance,matchesOrder} from '../utils/orderCare';
 import {autoUpload,uploadProblem} from '../utils/autoUpload';
 import {business,type Offer} from '../utils/business'
 import {Rewards} from './Rewards';
@@ -93,6 +94,7 @@ interface CustomerPortalViewsProps {
   mode: 'track-order' | 'dashboard';
   lang: Language;
   orders: ServiceOrder[];
+  onReorder:(id:string)=>void;
   orderFiles: Record<string, OrderFile[]>;
   orderHistory: Record<string, OrderStatusEvent[]>;
   selectedOrderNumber: string;
@@ -135,7 +137,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   orderFiles,
   orderHistory,
   selectedOrderNumber,
-  onSelectOrderNumber,
+  onSelectOrderNumber, onReorder,
   userProfile,
   verifiedCustomerId,
   openAccount,
@@ -164,6 +166,9 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   } | null>(null);
 
   const [panel,setPanel] = React.useState('profile');
+  const [filter,setFilter]=React.useState('all');
+  const [query,setQuery]=React.useState('');
+  const [bill,setBill]=React.useState('');
   const [saving,setSaving] = React.useState(false);
   const [leaving,setLeaving] = React.useState(false);
   const [logoutError,setLogoutError] = React.useState(false);
@@ -345,6 +350,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
           <button className="paper-btn primary" onClick={openAccount}>
             {en ? 'Sign in to your account' : 'खाते में लॉगिन करें'} <ArrowUpRight size={18}/>
           </button>
+          <a className="paper-btn" href="https://wa.me/918092176216?text=Hi">{en?'Ordered on WhatsApp? Open Saathi':'WhatsApp से ऑर्डर किया? साथी खोलें'}</a>
           {mode === 'track-order' && <button className="paper-btn" data-testid="track-sample-order-chip" onClick={() => {
             onSelectOrderNumber(DEMO_SAMPLE_ORDERS[0].orderNumber);
             setShowSample(true);
@@ -360,6 +366,10 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   }
 
   if (mode === 'dashboard') {
+    const pending=orders.filter(o=>attention(o));
+    const visible=orders.filter(o=>matchesOrder(o,query)&&(filter==='all'||(filter==='action'&&attention(o))||(filter==='files'&&o.hasDeliverable)||filter==='bill'));
+    const filters=[['all',en?'All':'सभी'],['action',en?'Needs you':'आपका काम'],['files',en?'Files':'फ़ाइलें'],['bill',en?'Bills':'बिल']];
+    const actionLabels={reply:en?'Reply to the centre':'केंद्र को जवाब दें',review:en?'Check payment reference':'लेनदेन नंबर जाँचें',fee:en?'Review fee':'शुल्क देखें','':''};
     const name = userProfile?.displayName || accountName || (en ? 'My account' : 'मेरा खाता');
     const tabs = [
       { id: 'profile', title: en ? 'Profile' : 'प्रोफ़ाइल', Icon: User },
@@ -439,6 +449,9 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
               </button>
             ))}
           </div>
+          {panel!=='orders'&&pending.length>0&&<button type="button" className="w-full text-left rounded-2xl p-4 bg-amber-50 text-amber-950 font-bold" onClick={()=>{setQuery('');setFilter('action');setPanel('orders')}}>
+            {en?'Orders needing your attention':'इन ऑर्डर पर ध्यान दें'} ({pending.length}) →
+          </button>}
           {panel === 'rewards' && <Rewards en={en} />}
           {panel === 'profile' && (
             <form
@@ -557,7 +570,12 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                 {en ? 'My orders' : 'मेरे ऑर्डर'} ({orders.length})
               </h2>
               {!orders.length && <p>{en ? 'No orders yet.' : 'अभी कोई ऑर्डर नहीं है।'}</p>}
-              {orders.map((ord) => (
+              {orders.length>0&&<>
+                <input type="search" className="w-full rounded-xl p-3 border bg-white text-slate-900" aria-label={en?'Search orders':'ऑर्डर खोजें'} placeholder={en?'Service or order number':'सेवा या ऑर्डर नंबर'} value={query} onChange={e=>setQuery(e.target.value)}/>
+                <div className="flex flex-wrap gap-2">{filters.map(([id,label])=><button type="button" key={id} aria-pressed={filter===id} onClick={()=>setFilter(id)} className="rounded-full border px-4 py-3 text-sm aria-pressed:bg-slate-900 aria-pressed:text-white">{label}</button>)}</div>
+                {!visible.length&&<p role="status">{en?'No matching orders.':'ऐसा कोई ऑर्डर नहीं मिला।'} <button className="underline" onClick={()=>{setFilter('all');setQuery('')}}>{en?'Show all':'सभी देखें'}</button></p>}
+              </>}
+              {visible.map((ord) => (
                 <article
                   key={ord.id}
                   className="bg-white border border-stone-200 rounded-2xl p-4 space-y-2"
@@ -572,6 +590,11 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                     {en ? ord.status : trackingCopy[ord.status]?.[0] || ord.status} ·{' '}
                     {ord.paymentStatus}
                   </p>
+                  {attention(ord)&&<p className="font-bold text-amber-900">{actionLabels[attention(ord)]}</p>}
+                  {filter==='bill'?<>
+                    <button type="button" className="paper-btn" aria-expanded={bill===ord.id} onClick={()=>setBill(bill===ord.id?'':ord.id)}>{en?'Invoice / receipt':'बिल / रसीद'}</button>
+                    {bill===ord.id&&<OrderBill key={ord.id} en={en} order={ord}/>}
+                  </>:<>
                   <button
                     className="inline-flex items-center gap-2 font-bold text-orange-800"
                     onClick={() => {
@@ -582,6 +605,8 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                     {en ? 'Track / Download' : 'ट्रैक / डाउनलोड'}
                     <ArrowUpRight size={16} />
                   </button>
+                  {['Completed','Delivered','Cancelled'].includes(ord.status)&&<button type="button" className="paper-btn" onClick={()=>onReorder(ord.serviceId)}>{en?'Order again · review price':'फिर से आवेदन · शुल्क देखें'}</button>}
+                  </>}
                 </article>
               ))}
             </section>
@@ -784,6 +809,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                     <button
                       type="button"
                       onClick={async () => {
+                        if(!window.confirm(en?'Cancel order '+activeOrder.orderNumber+'?':'ऑर्डर '+activeOrder.orderNumber+' रद्द करें?')) return;
                         await onCancelOrder(activeOrder);
                         setFeedbackMsg({
                           type: 'success',
@@ -809,9 +835,12 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                 <p>{lang === 'en' ? 'Current status' : 'मौजूदा स्थिति'}</p>
                 <h3>{lang === 'hi' ? trackingCopy[activeOrder.status]?.[0] || activeOrder.status : activeOrder.status}</h3>
                 <strong>{lang === 'en' ? 'Next step' : 'अगला कदम'}</strong>
-                <div>{activeOrder.status==='Submitted'&&activeOrder.paymentStatus==='Verified'
-                  ?(en?'Payment verified. The centre will review your request.':'भुगतान की पुष्टि हो गई। केंद्र अब आवेदन जाँचेगा।')
-                  :trackingCopy[activeOrder.status]?.[lang === 'en' ? 1 : 2]}</div>
+                <div>{guidance(activeOrder,en,held)||(activeOrder.paymentMode==='Pay at Shop Counter'&&attention(activeOrder)==='fee'?(en?'Pay at the centre counter.':'केंद्र के काउंटर पर भुगतान करें।'):trackingCopy[activeOrder.status]?.[en?1:2])}</div>
+                {activeOrder.status==='Needs Customer Information'&&<button className="paper-btn" type="button" onClick={()=>document.getElementById('centre-request')?.focus()}>{en?'Read request and reply':'संदेश पढ़ें और जवाब दें'} ↓</button>}
+                {activeOrder.estimatedCompletion&&!['Completed','Delivered','Cancelled'].includes(activeOrder.status)&&<p>{en?'Estimated time':'अनुमानित समय'} · {activeOrder.estimatedCompletion}</p>}
+                {Number.isFinite(Date.parse(activeOrder.updatedAt))&&<p className="text-sm">{en?'Updated':'अपडेट'} · {new Date(activeOrder.updatedAt).toLocaleString(en?'en-IN':'hi-IN',{dateStyle:'medium',timeStyle:'short'})}</p>
+
+
                 {readyToDownload.length > 0 && <div className="tracking-primary-action">
                   {readyToDownload.length === 1 ? (
                     <a className="paper-btn primary" href={readyToDownload[0].dataUrl} download={readyToDownload[0].fileName} target="_blank" rel="noopener noreferrer">
@@ -843,7 +872,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
               {activeOrder.adminNote&&<p className="doc-policy"><strong>{en?'Centre note':'सेंटर का संदेश'} · </strong>{activeOrder.adminNote}</p>}
               {/* Action Alert when Status is "Needs Customer Information" */}
               {activeOrder.status === 'Needs Customer Information' && (
-                <div className="bg-amber-50 border-l-4 border-amber-600 p-5 space-y-4">
+                <div id="centre-request" tabIndex={-1} className="bg-amber-50 border-l-4 border-amber-600 p-5 space-y-4">
                   <div className="flex items-start gap-3">
                     <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
                     <div>
