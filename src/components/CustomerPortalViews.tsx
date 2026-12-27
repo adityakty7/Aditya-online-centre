@@ -619,7 +619,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   // ============================================================================
   // MODE: TRACK ORDER STATUS, UPI VERIFICATION & DELIVERABLE VAULT
   // ============================================================================
-  const filesForActiveOrder = activeOrder
+  const fileRows = activeOrder
     ? orderFiles[activeOrder.orderNumber] ||
       orderFiles[activeOrder.id] ||
       (mode === 'track-order' && !verifiedCustomerId
@@ -627,6 +627,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
         : undefined) ||
       []
     : [];
+  const filesForActiveOrder = verifiedCustomerId ? fileRows.filter(f=>f.customerId===verifiedCustomerId) : fileRows;
   const deliverables = filesForActiveOrder.filter(
     (f) => f.fileCategory === 'final_deliverable'
   );
@@ -636,7 +637,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   const customerUploadedDocs = filesForActiveOrder.filter(
     (f) => f.fileCategory !== 'final_deliverable'
   );
-  const historyForActiveOrder = activeOrder
+  const eventRows = activeOrder
     ? orderHistory[activeOrder.orderNumber] ||
       orderHistory[activeOrder.id] ||
       (mode === 'track-order' && !verifiedCustomerId
@@ -645,6 +646,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
       []
     : [];
 
+  const historyForActiveOrder = verifiedCustomerId ? eventRows.filter(e=>e.customerId===verifiedCustomerId) : eventRows;
   return (
     <div className="bg-[#F7F3EA] min-h-screen">
       {/* Dark Charcoal Command Masthead with Glassmorphic Order Search */}
@@ -838,9 +840,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                 <div>{guidance(activeOrder,en,held)||(activeOrder.paymentMode==='Pay at Shop Counter'&&attention(activeOrder)==='fee'?(en?'Pay at the centre counter.':'केंद्र के काउंटर पर भुगतान करें।'):trackingCopy[activeOrder.status]?.[en?1:2])}</div>
                 {activeOrder.status==='Needs Customer Information'&&<button className="paper-btn" type="button" onClick={()=>document.getElementById('centre-request')?.focus()}>{en?'Read request and reply':'संदेश पढ़ें और जवाब दें'} ↓</button>}
                 {activeOrder.estimatedCompletion&&!['Completed','Delivered','Cancelled'].includes(activeOrder.status)&&<p>{en?'Estimated time':'अनुमानित समय'} · {activeOrder.estimatedCompletion}</p>}
-                {Number.isFinite(Date.parse(activeOrder.updatedAt))&&<p className="text-sm">{en?'Updated':'अपडेट'} · {new Date(activeOrder.updatedAt).toLocaleString(en?'en-IN':'hi-IN',{dateStyle:'medium',timeStyle:'short'})}</p>
-
-
+                {Number.isFinite(Date.parse(activeOrder.updatedAt))&&<p className="text-sm">{en?'Updated':'अपडेट'} · {new Date(activeOrder.updatedAt).toLocaleString(en?'en-IN':'hi-IN',{dateStyle:'medium',timeStyle:'short'})}</p>}
                 {readyToDownload.length > 0 && <div className="tracking-primary-action">
                   {readyToDownload.length === 1 ? (
                     <a className="paper-btn primary" href={readyToDownload[0].dataUrl} download={readyToDownload[0].fileName} target="_blank" rel="noopener noreferrer">

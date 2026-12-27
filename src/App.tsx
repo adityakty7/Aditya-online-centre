@@ -1940,8 +1940,8 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
             mode={currentView}
             lang={lang}
             orders={ownRecords(orders,fbUser?.emailVerified?fbUser.uid:undefined)}
-            orderFiles={ownRecords(orderFiles,fbUser?.emailVerified?fbUser.uid:undefined)}
-            orderHistory={ownRecords(orderHistory,fbUser?.emailVerified?fbUser.uid:undefined)}
+            orderFiles={orderFiles}
+            orderHistory={orderHistory}
             onReorder={id=>{
               const service=displayedServices.find(s=>s.id===id && s.isActive);
               if(!service){navigate('services');return;}
