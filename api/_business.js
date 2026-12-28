@@ -337,7 +337,7 @@ export async function business(db, actor, b) {
       check(
         f.dataUrl.startsWith(prefix) &&
           /^[A-Za-z0-9+/]+={0,2}$/.test(payload) &&
-          Buffer.from(payload, 'base64').length === integer(f.sizeBytes, 524000, 1),
+          Buffer.from(payload, 'base64').length === integer(f.sizeBytes, 524288, 1),
       );
     }
     const order = db.collection('orders').doc(id);

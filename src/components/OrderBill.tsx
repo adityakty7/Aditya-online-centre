@@ -332,7 +332,10 @@ export function OrderBill({ order, en }: { order: ServiceOrder; en: boolean }) {
   );
 }
 
-export function VerifyInvoice({ token }: { token: string }) {
+export function VerifyInvoice({token}:{token:string}) {
+  return <InvoiceSession key={token} token={token}/>;
+}
+function InvoiceSession({ token }: { token: string }) {
   const [result, set] = React.useState<{
     id: string;
     total: number;
@@ -348,15 +351,11 @@ export function VerifyInvoice({ token }: { token: string }) {
   const [utr, setUtr] = React.useState('');
   const [copied, copy] = React.useState(false);
   const [failed, fail] = React.useState(false);
-  React.useEffect(() => {
-    business<NonNullable<typeof result>>('verify', { token })
-      .then(set)
-      .catch(() => fail(true));
-  }, [token]);
+  const [checkingLive,checkLive]=React.useState(true);
   const config = result?.settings;
   const payable = !!(
     result &&
-    result.wa &&
+    result.wa && !checkingLive && !failed &&
     !result.voided &&
     !result.paid &&
     !result.checking &&
@@ -375,15 +374,26 @@ export function VerifyInvoice({ token }: { token: string }) {
   const message = 'UTR ' + result?.id + ' ' + utr;
   const [locked, lock] = React.useState(false);
   React.useEffect(() => {
-    const refresh = () => {
-      if (result?.wa && document.visibilityState === 'visible')
-        business<NonNullable<typeof result>>('verify', { token })
-          .then(set)
-          .catch(() => lock(true));
-    };
-    document.addEventListener('visibilitychange', refresh);
-    return () => document.removeEventListener('visibilitychange', refresh);
-  }, [result?.wa]);
+    let active=true, sequence=0;
+    async function refresh(){
+      const request=++sequence;
+      checkLive(true);
+      try {
+        const data=await business<NonNullable<typeof result>>('verify',{token});
+        if(active && request===sequence){ set(data); fail(false); }
+      } catch {
+        if(active && request===sequence){fail(true); set(undefined);lock(true);}
+      } finally {
+        if(active && request===sequence)checkLive(false);
+      }
+    }
+    const visible=()=>{if(document.visibilityState==='visible')void refresh()};
+    void refresh();
+    document.addEventListener('visibilitychange',visible);
+    return ()=>{active=false;document.removeEventListener('visibilitychange',visible)};
+  }, [token]);
+  if(checkingLive) return <main className="biz panel verify-bill"><p role="status">Checking invoice… · बिल जाँच रहे हैं…</p></main>;
+  if(failed) return <main className="biz panel verify-bill"><p role="alert">Cannot verify bill. Do not pay again. · बिल की पुष्टि नहीं हुई। दोबारा भुगतान न करें।</p><button onClick={()=>location.reload()}>Retry · फिर कोशिश करें</button></main>;
   if (result?.wa) {
     const paid = result.total > 0 && result.total === result.paid;
     const status = result.voided

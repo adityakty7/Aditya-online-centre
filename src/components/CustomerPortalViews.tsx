@@ -199,7 +199,6 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   const activeOrder = verifiedCustomerId
     ? selectedRecord(orders,selectedOrderNumber,verifiedCustomerId)
     : DEMO_SAMPLE_ORDERS.find(o=>o.orderNumber===selectedOrderNumber.trim().toUpperCase());
-  const [saving,setSaving]=React.useState(false);
   const actionLock=React.useRef(false);
   const orderVersion=React.useRef(0);
   React.useEffect(()=>{orderVersion.current++;},[activeOrder?.id]);
@@ -324,8 +323,8 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
       let replacement
       if(upload){
         const valid=validateUploadedFile({name:upload.name,type:upload.type,size:upload.size})
-        if(!valid.valid||upload.size>524000)throw Error(valid.errorEn||'Maximum 524 KB')
-        const dataUrl=await new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=()=>reject(Error('Cannot read file'));r.readAsDataURL(upload)})
+        if(!valid.valid||upload.size>524288)throw Error(valid.errorEn||'Maximum 512 KB')
+        const dataUrl=await new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=r.onabort=()=>reject(Error('Cannot read file'));r.readAsDataURL(upload)})
         replacement={fileName:sanitizeString(upload.name,140),sizeBytes:upload.size,mimeType:upload.type,dataUrl}
       }
       await onSubmitCustomerInfoReply(activeOrder, cleanReply,replacement);
@@ -697,7 +696,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
               <div className="relative rounded-xl glass-ember-search transition-all focus-within:ring-2 focus-within:ring-[#FF5C35]/50 focus-within:shadow-[0_0_24px_-4px_rgba(255,92,53,0.4)]">
                 <Search className="w-4 h-4 text-[#FF5C35] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
-                  id="track-order-id-input"
+                  id="track-order-id-input" aria-label={en?"Order number":"ऑर्डर नंबर"}
                   type="text"
                   value={lookupInput}
                   onChange={(e) => {
@@ -1158,7 +1157,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                       </label>
 
                       <button
-                        type="submit" disabled={processing||saving||sending}
+                        type="submit" disabled={processing||saving||sending} aria-busy={saving}
                         className="min-h-[42px] px-5 py-2 bg-[#FF5C35] hover:bg-[#E54922] text-white text-xs font-bold transition-colors whitespace-nowrap"
                       >
                         {saving?(en?'Submitting…':'भेज रहे हैं…'):lang === 'en'

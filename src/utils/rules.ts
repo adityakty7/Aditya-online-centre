@@ -121,8 +121,8 @@ export function validateUploadedFile(file: {
   if (file.size <= 0 || file.size > MAX_FILE_SIZE_BYTES) {
     return {
       valid: false,
-      errorEn: 'File size must be between 1 byte and 500 KB for secure private storage.',
-      errorHi: 'सुरक्षित स्टोरेज के लिए फ़ाइल का आकार 500 KB से कम होना चाहिए।',
+      errorEn: 'File size must be between 1 byte and 512 KB for secure private storage.',
+      errorHi: 'सुरक्षित स्टोरेज के लिए फ़ाइल का आकार 512 KB या कम होना चाहिए।',
     };
   }
   return { valid: true };
