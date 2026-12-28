@@ -466,7 +466,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                 className="w-40 h-40"
                 shapeRendering="crispEdges"
                 role="img"
-                aria-label={`Dynamic UPI QR for ₹${confirmedOrder.priceInr}`}
+                aria-label={en?`UPI QR for ₹${confirmedOrder.priceInr}`:`₹${confirmedOrder.priceInr} के भुगतान का UPI क्यूआर कोड`}
               >
                 {confirmQrMatrix.map((row, rIdx) =>
                   row.map((cell, cIdx) =>
@@ -584,8 +584,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
             >
               <span>
                 {lang === 'en'
-                  ? 'Track Order & UPI Payment'
-                  : 'ऑर्डर ट्रैक करें और UPI भुगतान देखें'}
+                  ? 'Track order'
+                  : 'ऑर्डर ट्रैक करें'}
               </span>
               <ArrowRight className="w-4 h-4" />
             </button>
@@ -1755,7 +1755,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                   ? 'Submit your order first. Payment options appear after the centre receives your order and gives you an Order ID.'
                   : 'पहले ऑर्डर भेजें। सेंटर को ऑर्डर मिलने और ऑर्डर आईडी बनने के बाद भुगतान विकल्प दिखेंगे।'}
               </p>
-              <fieldset className="mt-4">
+              <fieldset disabled={isSubmitting} className="mt-4">
                 <legend className="mb-2 text-xs font-bold text-[#FFB547]">
                   {lang === 'en' ? 'Preferred payment method' : 'पसंदीदा भुगतान माध्यम'}
                 </legend>
