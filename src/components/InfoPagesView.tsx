@@ -146,6 +146,9 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({
                 {lang === 'en'
                   ? '1. Purpose of Data Collection: Aditya Online Centre (Kateya, Gopalganj, Bihar, India) collects only the information and supporting documents strictly required to prepare your requested resume, biodata, PDF formatting, or online form application.'
                   : '1. डेटा संग्रह का उद्देश्य: आदित्य ऑनलाइन सेंटर (कटेया, गोपालगंज, बिहार, भारत) केवल वही जानकारी और दस्तावेज़ एकत्र करता है जो आपके द्वारा मांगे गए रिज्यूमे, बायोडाटा, PDF या ऑनलाइन फॉर्म को तैयार करने के लिए आवश्यक हैं।'}
+                <p className="mt-3">{lang==='en'
+                  ? 'If you request WhatsApp confirmation, we share your phone number and order ID with WhatsApp (Meta) to send that message. No documents are attached.'
+                  : 'आपके अनुरोध पर पुष्टि भेजने के लिए आपका मोबाइल नंबर और ऑर्डर आईडी WhatsApp (Meta) को दिए जाते हैं। इस संदेश में दस्तावेज़ नहीं भेजे जाते।'}</p>
               </div>
             </div>
 

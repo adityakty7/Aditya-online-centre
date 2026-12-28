@@ -1,5 +1,6 @@
 import { account, database, service } from './_firebase.js';
-import { allowPost } from './_guard.js';
+import { notify } from './_orderNotice.js';
+import { allowPost, withinLimit } from './_guard.js';
 import { sendWhatsApp } from './whatsapp-webhook.js';
 import { getFirestore } from 'firebase-admin/firestore';
 import { statusCard, site } from './_saathi.js';
@@ -204,6 +205,29 @@ export default async function handler(req, res) {
   if (!allowPost(req, res, 'saathi', 35)) return;
   const token = /^Bearer (\S+)$/.exec(req.headers.authorization || '')?.[1];
   const actor = token && (await account(token).catch(() => null));
+  if (req.body?.action === 'webReceipt') {
+    if (!actor || !withinLimit('web-notice',actor.uid,10)) return res.status(403).end();
+    if (process.env.VERCEL_ENV !== 'production') return res.status(503).end();
+    const {id,consent,lang}=req.body;
+    if (consent!==true || typeof id!=='string' || id.length>32) return res.status(400).end();
+    try {
+      if (process.env.WHATSAPP_BOT_ENABLED !== 'true') {
+        if (req.headers['x-aoc-relay'] || (process.env.VERCEL_PROJECT_ID!=='prj_LEBEHYNWOw4DHDFt4nQUaBW9UMPv' && !['aditya-online-centre-jk87.vercel.app','adityaonlinecentre.dpdns.org'].includes(req.headers.host)))
+          return res.status(503).end();
+        const response=await fetch('https://aditya-online-centre.vercel.app/api/saathi',{
+          method:'POST',redirect:'error',signal:AbortSignal.timeout(22000),
+          headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','X-AOC-Relay':'1'},
+          body:JSON.stringify({action:'webReceipt',id,consent,lang:lang==='hi'?'hi':'en'}),
+        });
+        const accepted=response.ok && (await response.json()).state==='accepted';
+        return res.status(200).json({state:accepted?'accepted':'unavailable'});
+      }
+      const app=service(await import('firebase-admin/app'));
+      if (!app) return res.status(503).end();
+      const state=await notify(getFirestore(app,database),actor,req.body,sendWhatsApp);
+      return res.status(200).json({state});
+    } catch {return res.status(503).end()}
+  }
   if (!actor?.owner) return res.status(403).end();
   try {
     if (process.env.WHATSAPP_BOT_ENABLED !== 'true') {

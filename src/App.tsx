@@ -317,6 +317,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
     const timer=window.setTimeout(()=>setCatalogState('error'),25000);
     return ()=>clearTimeout(timer);
   },[catalogState]);
+  const [receipt, setReceipt] = React.useState<{id:string;state:'pending'|'accepted'|'unavailable'}>();
   const [confirmedOrder, setConfirmedOrder] =
     React.useState<ServiceOrder | null>(null);
   const [selectedOrderNumber, setSelectedOrderNumber] = React.useState<string>(
@@ -971,6 +972,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
     offer?:Offer;
     uploads: PendingUploadItem[];
     consent?:boolean;
+    whatsappReceipt?:boolean;
     voiceNoteDataUrl?: string;
     paymentMode?: string;
   }) => {
@@ -1094,6 +1096,24 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
       // Wait for Firestore to acknowledge the complete order before offering payment.
       await batch.commit();
       if (auth.currentUser?.uid !== customer.uid) return;
+
+      // Confirmation is independent of pricing and must never turn a saved order into a failed order.
+      if (payload.whatsappReceipt) {
+        setReceipt({id:orderNumber,state:'pending'});
+        const send = async () => {
+          const token = await customer.getIdToken();
+          if (auth.currentUser?.uid !== customer.uid) return false;
+          const res = await fetch('/api/saathi', {
+            method:'POST', cache:'no-store', keepalive:true, signal:AbortSignal.timeout(32000),
+            headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+            body:JSON.stringify({action:'webReceipt',id:orderNumber,lang,consent:true}),
+          });
+          return res.ok && (await res.json()).state==='accepted';
+        };
+        void send().catch(()=>false).then(accepted=>{
+          setReceipt(prev=>prev?.id===orderNumber ? {id:orderNumber,state:accepted?'accepted':'unavailable'} : prev);
+        });
+      } else setReceipt(undefined);
 
       if (payload.offer) {
         try {
@@ -1928,6 +1948,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
             initialTask={orderTask}
             documentLibrary={documentLibrary}
             userProfile={userProfile}
+            receiptState={receipt && receipt.id===confirmedOrder?.id ? receipt.state : undefined}
             confirmedOrder={orders.find(o=>o.id===confirmedOrder?.id)??confirmedOrder}
             isSubmitting={isSubmittingOrder}
             canSubmitOnline={Boolean(fbUser?.emailVerified)}

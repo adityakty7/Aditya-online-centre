@@ -1,3 +1,4 @@
+import { mobile, received } from './_orderNotice.js';
 import { docsFor } from './_guide.js';
 import { payable, paymentConfig } from './_waPay.js';
 import { screen } from './_screen.js';
@@ -41,6 +42,12 @@ export async function sendWhatsApp(to, message) {
       to,
       type: 'text',
       text: { body: typeof message === 'string' ? message : message.text },
+    };
+  } else if (message.kind === 'order-template') {
+    payload = {
+      messaging_product:'whatsapp',to,type:'template',
+      template:{name:message.name,language:{code:message.language},
+        components:[{type:'body',parameters:[{type:'text',text:message.id}]}]},
     };
   } else if (message.kind === 'url') {
     payload = {
@@ -535,7 +542,7 @@ export default async function handler(req, res) {
           // Check before counting. Keep no unsubmitted file bytes in storage.
           // On Done the worker re-fetches and verifies the exact same digest.
           if (
-            (input.document || input.audio || (process.env.SAATHI_AI_KEY && input.text)) &&
+            (input.document || input.audio || (process.env.SAATHI_AI_KEY && input.text && !/^AOC RECEIPT /i.test(input.text.trim()))) &&
             !(await eventRef(database, msg.id).get()).exists
           ) {
             const session = (await database.doc('whatsappSessions/' + from).get()).data();
@@ -641,6 +648,19 @@ export async function processMessage(database, { from, input, profileName, catal
           ref: null,
           name: '',
         };
+    // A customer can request a copy without a template. Preserve the current bot draft.
+    const request = /^AOC RECEIPT (AOC-\d{8}-[A-Z0-9]{4}) (HI|EN)$/i.exec(input.text?.trim() || '');
+    if (request) {
+      const orderId=request[1].toUpperCase(), hi=request[2].toUpperCase()==='HI';
+      const order=(await tx.get(database.doc('orders/'+orderId))).data();
+      const matches=order?.orderNumber===orderId && mobile(order.customerPhone)===from &&
+        order.status==='Submitted' && !order.customerId?.startsWith('whatsapp-');
+      if (Number.isFinite(sentAt) && sentAt>0)
+        tx.set(sessionRef,{...session,lastInbound:Math.max(session.lastInbound||0,Math.min(Date.now(),sentAt)),updatedAt:FieldValue.serverTimestamp()});
+      return finish([[from,matches ? received(orderId,hi) : (hi
+        ? 'इस नंबर से पुष्टि नहीं हो सकी। वेबसाइट पर ऑर्डर की स्थिति देखें।'
+        : 'Unable to confirm with this number. Check Track order on the website.')]]);
+    }
     // Browsing is anonymous. Registration begins only after an explicit choice.
     if (!session.registered) {
       const profSnap = await tx.get(database.doc(`whatsappCustomers/${from}`));

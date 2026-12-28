@@ -78,6 +78,7 @@ interface OrderFlowViewsProps {
   initialTask?: string;
   documentLibrary?: DocumentLibraryItem[];
   userProfile: UserProfile | null;
+  receiptState?:'pending'|'accepted'|'unavailable';
   confirmedOrder: ServiceOrder | null;
   isSubmitting: boolean;
   canSubmitOnline: boolean;
@@ -94,6 +95,7 @@ interface OrderFlowViewsProps {
     offer?:Offer;
     uploads: PendingUploadItem[];
     consent?:boolean;
+    whatsappReceipt?:boolean;
     voiceNoteDataUrl?: string;
     paymentMode?: string;
   }) => Promise<void>;
@@ -107,7 +109,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
   service,
   documentLibrary = [],
   userProfile,
-  confirmedOrder,
+  confirmedOrder, receiptState,
   isSubmitting,
   canSubmitOnline,
   settings,
@@ -300,6 +302,9 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
   const fee=tariff?.portal?(en?'Free':'मुफ़्त'):selectedPlan?'₹'+selectedPlan[2]:deferred?(en?'After review':'जाँच के बाद'):'₹'+(service?.priceInr||0);
   const options=choices[service?.id||'']||[];
   const [task,setTask]=React.useState(()=>service ? taskFor(service,initialTask) : '');
+  const [receiptPhone,setReceiptPhone]=React.useState('');
+  const receiptOptIn=!!customerPhone && customerPhone===receiptPhone;
+  React.useEffect(()=>setReceiptPhone(''),[customerPhone,userProfile?.uid,service?.id]);
   const [consent,setConsent]=React.useState(false);
   const revision=React.useRef(0);
   const [reading,setReading]=React.useState(0);
@@ -433,6 +438,15 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                 : 'आदित्य ऑनलाइन सेंटर को आपका ऑर्डर और दस्तावेज़ मिल गए हैं। स्थिति देखने या सेंटर से संपर्क करने के लिए ऑर्डर नंबर का उपयोग करें।'}
             </p>
 
+            {receiptState && <div role="status" className="rounded-xl border border-white/30 p-4 text-sm text-white">
+              {receiptState==='pending' ? (en?'Requesting WhatsApp confirmation…':'WhatsApp पर पुष्टि भेजने की कोशिश जारी है…') :
+               receiptState==='accepted' ? (en?'WhatsApp accepted the message for sending.':'WhatsApp ने संदेश भेजने का अनुरोध स्वीकार किया है।') :
+               <><p>{en?'Order saved. For a WhatsApp copy, send the prefilled message from your order number ending in ':'ऑर्डर सुरक्षित है। WhatsApp पर पुष्टि पाने के लिए इसी नंबर से पहले से लिखा संदेश भेजें। अंतिम अंक '}{confirmedOrder.customerPhone.replace(/\D/g,'').slice(-4)}</p>
+                 <a className="mt-2 inline-flex min-h-[44px] items-center rounded-lg bg-white px-4 font-bold text-emerald-900"
+                    href={'https://wa.me/918092176216?text='+encodeURIComponent('AOC RECEIPT '+confirmedOrder.orderNumber+(en?' EN':' HI'))}>
+                   {en?'Get confirmation on WhatsApp':'WhatsApp पर पुष्टि लें'}
+                 </a></>}
+            </div>}
             {/* Glassmorphic Architectural Order Number Monolith */}
             <div className="glass-obsidian-panel p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
               <div>
@@ -772,6 +786,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
         customerNotes: sanitizeString(customerNotes, 950),
         offer,
         uploads: allFlattenedUploads,
+        whatsappReceipt:receiptOptIn,
         consent:consent&&allFlattenedUploads.some(f=>f.documentTypeId!=='doc-additional-supporting'),
         voiceNoteDataUrl: voiceNoteDataUrl || undefined,
         paymentMode: settings.isUpiConfigured ? paymentMode : 'Pay at Shop Counter',
@@ -1755,6 +1770,13 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
             </div>
 
             <ServicePolicy en={en}/>
+            <div className="doc-policy">
+              <label><input type="checkbox" checked={receiptOptIn} disabled={isSubmitting}
+                onChange={e=>setReceiptPhone(e.target.checked?customerPhone:'')}/>{' '}
+                {en ? 'Send my order ID on WhatsApp to ' : 'मुझे इस नंबर पर WhatsApp से ऑर्डर आईडी भेजें — '}
+                <strong>{customerPhone}</strong> {en?'(optional)':'(वैकल्पिक)'}</label>
+              <p>{en?'Use your own number. If automatic confirmation is unavailable, you can request it after ordering.':'अपना नंबर ही चुनें। अपने आप संदेश न आए तो ऑर्डर के बाद WhatsApp पर पुष्टि माँग सकते हैं।'}</p>
+            </div>
             {allFlattenedUploads.some(f=>f.documentTypeId!=='doc-additional-supporting')&&<div className="doc-policy">
               <p>{en?'Staff use files through application completion. Removal afterwards is manual.':'आवेदन पूरा होने तक कर्मचारी फ़ाइलें इस्तेमाल करेंगे। इसके बाद इन्हें कर्मचारी हटाते हैं।'}</p>
               <label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> {en?'Optional — Keep my supporting documents for future orders until I withdraw permission in order tracking.':'छोड़ सकते हैं — ट्रैकिंग में अनुमति वापस लेने तक मेरे सहायक दस्तावेज़ आगे के ऑर्डर के लिए रखें।'}</label>
