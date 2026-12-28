@@ -152,7 +152,10 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   const [lookupInput, setLookupInput] = React.useState(
     selectedOrderNumber || (orders[0]?.orderNumber ?? '')
   );
+  const [utrInvalid,setUtrInvalid]=React.useState(false);
+  const utrRef=React.useRef<HTMLInputElement>(null);
   const [utrInput, setUtrInput] = React.useState('');
+  const utrCheck=validateUpiUtr(utrInput);
   const [receiptUpload, setReceiptUpload] = React.useState<{
     fileName: string;
     mimeType: string;
@@ -226,7 +229,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   const isDemoOrder = DEMO_SAMPLE_ORDERS.some((order) => order.orderNumber === activeOrder?.orderNumber);
 
   React.useEffect(() => {
-    attach(undefined);setInfoReplyInput('');setUtrInput('');
+    attach(undefined);setInfoReplyInput('');setUtrInput('');setUtrInvalid(false);
     setReceiptUpload(null);
     setFeedbackMsg(null);
   }, [activeOrder?.id]);
@@ -237,6 +240,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   async function prepareUpload(e: React.ChangeEvent<HTMLInputElement>,receipt:boolean){
     const raw=e.target.files?.[0];
     if(!raw)return;
+    if(receipt)e.currentTarget.value='';
     const version=++uploadsVersion.current;
     setProcessing(true);setFeedbackMsg(null);
     if(receipt)setReceiptUpload(null);else attach(undefined);
@@ -263,12 +267,9 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
     e.preventDefault();
     if(processing||actionLock.current||!activeOrder||!canPayOrder||!canCustomerSubmitUtr(activeOrder.status,activeOrder.paymentStatus))return;
     setFeedbackMsg(null);
-    const check = validateUpiUtr(utrInput);
-    if (!check.valid) {
-      setFeedbackMsg({
-        type: 'error',
-        text: lang === 'en' ? check.errorEn! : check.errorHi!,
-      });
+    if (!utrCheck.valid) {
+      setUtrInvalid(true);
+      utrRef.current?.focus();
       return;
     }
     actionLock.current=true;setSaving(true);
@@ -1019,7 +1020,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                               className="w-28 h-28"
                               shapeRendering="crispEdges"
                               role="img"
-                              aria-label={`Dynamic UPI QR for Order ${activeOrder.orderNumber}`}
+                              aria-label={en?`UPI QR for ₹${activeOrder.priceInr}, order ${activeOrder.orderNumber}`:`ऑर्डर ${activeOrder.orderNumber} के लिए ₹${activeOrder.priceInr} का UPI क्यूआर कोड`}
                             >
                               {trackQrMatrix.map((row, rIdx) =>
                                 row.map((cell, cIdx) =>
@@ -1074,11 +1075,11 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                     );
                   })()}
 
-                  <p className="text-xs text-[#4A463E] leading-relaxed">
-                    {lang === 'en'
-                      ? settings.paymentInstructionsEn
-                      : settings.paymentInstructionsHi}
-                  </p>
+                  {canPayOrder && showPayment(activeOrder) && (
+                    <p className="text-xs text-[#4A463E] leading-relaxed">
+                      {en ? settings.paymentInstructionsEn : settings.paymentInstructionsHi}
+                    </p>
+                  )}
                 </div>
 
                 {activeOrder.paymentStatus === 'Verified' ? (
@@ -1127,19 +1128,21 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                       </label>
                       <p id="upi-help" className="text-sm my-2">{en?'Open the payment in your UPI app history. Copy the transaction ID or UTR (6–36 characters). Never enter your PIN. A receipt alone is not enough.':'UPI ऐप की हिस्ट्री में यह भुगतान खोलें। ट्रांजेक्शन आईडी या UTR (6–36 अक्षर या अंक) कॉपी करें। PIN न लिखें। सिर्फ़ रसीद से काम नहीं चलेगा।'}</p>
                       <input
-                        aria-describedby="upi-help" id="upi-utr-input"
+                        ref={utrRef} aria-invalid={utrInvalid} aria-required="true"
+                        aria-describedby={utrInvalid?'utr-error upi-help':'upi-help'} id="upi-utr-input"
+                        disabled={saving||sending} autoCapitalize="none" spellCheck={false}
+                        style={utrInvalid?{border:'2px solid #b91c1c'}:undefined}
                         type="text"
                         value={utrInput}
-                        onChange={(e) => setUtrInput(e.target.value)}
-                        placeholder={
-                          activeOrder.paymentUtr || 'e.g., 429183746512'
-                        }
+                        onChange={(e) => {setUtrInput(e.target.value);setUtrInvalid(false)}}
+                        placeholder={en?'e.g. 429183746512':'उदाहरण 429183746512'}
                         className="w-full min-h-[44px] px-3.5 py-2 bg-[#F7F3EA] border border-[#101014] text-sm font-mono-tabular text-[#101014] focus:border-[#FF5C35] focus:outline-none"
                       />
+                      {utrInvalid&&<p role="alert" id="utr-error" className="mt-2 text-sm font-semibold text-red-800">{en?utrCheck.errorEn:utrCheck.errorHi}</p>}
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <label className="min-h-[42px] px-3.5 py-2 bg-[#EFE9DC] hover:bg-[#DCD4C6] border border-[#101014] text-[#101014] text-xs font-semibold cursor-pointer flex items-center gap-1.5">
+                      <label className="focus-within:ring-2 focus-within:ring-blue-700 break-all min-h-[44px] px-3.5 py-2 bg-[#EFE9DC] hover:bg-[#DCD4C6] border border-[#101014] text-[#101014] text-xs font-semibold cursor-pointer flex items-center gap-1.5">
                         <Upload className="w-3.5 h-3.5 text-[#FF5C35]" />
                         <span>
                           {processing ? (en?'Preparing file…':'फ़ाइल तैयार हो रही है…') : receiptUpload
@@ -1156,6 +1159,10 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                         />
                       </label>
 
+                      {receiptUpload&&<button type="button" disabled={processing||saving||sending}
+                        className="min-h-[44px] underline text-red-800" onClick={()=>setReceiptUpload(null)}>
+                        {en?'Remove receipt':'रसीद हटाएँ'}
+                      </button>}
                       <button
                         type="submit" disabled={processing||saving||sending} aria-busy={saving}
                         className="min-h-[42px] px-5 py-2 bg-[#FF5C35] hover:bg-[#E54922] text-white text-xs font-bold transition-colors whitespace-nowrap"

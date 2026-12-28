@@ -14,6 +14,7 @@ import {
   updateDoc,
   setDoc,
   writeBatch,
+  runTransaction,
   collection,
   getDocs,
   deleteDoc,
@@ -151,37 +152,41 @@ try {
     }),
   );
   await getDoc(doc(admin, 'orders', number, 'files', 'file-test'));
-  const payment = writeBatch(user);
-  payment.update(doc(user, 'orders', number), {
-    status: 'Payment Verification',
-    paymentStatus: 'Pending Verification',
-    paymentUtr: '123456789012',
-    updatedAt: serverTimestamp(),
+  await runTransaction(user, async (payment) => {
+    const orderRef = doc(user, 'orders', number);
+    const current = (await payment.get(orderRef)).data();
+    assert.equal(current.customerId, 'aoc-customer');
+    assert.equal(current.paymentStatus, 'Unpaid');
+    payment.update(doc(user, 'orders', number), {
+      status: 'Payment Verification',
+      paymentStatus: 'Pending Verification',
+      paymentUtr: '123456789012',
+      updatedAt: serverTimestamp(),
+    });
+    payment.set(doc(user, 'orders', number, 'files', 'receipt-test'), {
+      fileId: 'receipt-test',
+      orderId: number,
+      customerId: 'aoc-customer',
+      uploadedByRole: 'customer',
+      fileCategory: 'payment_receipt',
+      fileName: 'receipt.pdf',
+      mimeType: 'application/pdf',
+      sizeBytes: 12,
+      dataUrl: 'data:application/pdf;base64,JVBERi0xLjQKJQ==',
+      createdAt: serverTimestamp(),
+    });
+    payment.set(doc(user, 'orders', number, 'history', 'history-payment'), {
+      historyId: 'history-payment',
+      orderId: number,
+      customerId: 'aoc-customer',
+      status: 'Payment Verification',
+      note: 'QA reference',
+      actorUid: 'aoc-customer',
+      actorRole: 'customer',
+      actorName: 'QA Customer',
+      createdAt: serverTimestamp(),
+    });
   });
-  payment.set(doc(user, 'orders', number, 'files', 'receipt-test'), {
-    fileId: 'receipt-test',
-    orderId: number,
-    customerId: 'aoc-customer',
-    uploadedByRole: 'customer',
-    fileCategory: 'payment_receipt',
-    fileName: 'receipt.pdf',
-    mimeType: 'application/pdf',
-    sizeBytes: 12,
-    dataUrl: 'data:application/pdf;base64,JVBERi0xLjQKJQ==',
-    createdAt: serverTimestamp(),
-  });
-  payment.set(doc(user, 'orders', number, 'history', 'history-payment'), {
-    historyId: 'history-payment',
-    orderId: number,
-    customerId: 'aoc-customer',
-    status: 'Payment Verification',
-    note: 'QA reference',
-    actorUid: 'aoc-customer',
-    actorRole: 'customer',
-    actorName: 'QA Customer',
-    createdAt: serverTimestamp(),
-  });
-  await payment.commit();
   assert.equal(
     (await getDoc(doc(admin, 'orders', number))).data().paymentStatus,
     'Pending Verification',
