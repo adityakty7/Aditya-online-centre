@@ -813,7 +813,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
               >
                 <ArrowLeft className="w-3.5 h-3.5 text-[#FF5C35]" />
                 <span>
-                  {lang === 'en' ? 'All services' : 'सभी सेवाओं पर वापस जाएं'}
+                  {lang === 'en' ? 'All services' : 'सभी सेवाएँ'}
                 </span>
               </a>
 
@@ -821,7 +821,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                 try {await navigator.clipboard.writeText(location.href);setCopied(true);setTimeout(()=>setCopied(false),2000);}
                 catch { window.prompt(en?'Copy link':'लिंक कॉपी करें',location.href); }
               }}>{copied?(en?'Copied':'कॉपी हो गया'):(en?'Copy link':'लिंक कॉपी करें')}</button>
-              <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 font-mono-tabular text-xs text-[#D8D3C8]">
+              <div className="detail-category flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 font-mono-tabular text-xs text-[#D8D3C8]">
                 <span>
                   {lang === 'en'
                     ? categoryMeta?.labelEn || selectedService.category
@@ -832,7 +832,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
 
             {/* Asymmetric Monograph Title & Glass Price Block */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-8 items-center">
-              <div className="lg:col-span-8 space-y-4">
+              <div className="detail-summary lg:col-span-8 space-y-4">
                 <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight leading-[1.06]">
                   {lang === 'en'
                     ? selectedService.titleEn
@@ -857,7 +857,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                   isDarkCard
                 />
                 </div>
-                <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-white/15 pb-4">
+                <div className="detail-total flex flex-wrap items-baseline justify-between gap-3 border-b border-white/15 pb-4">
                   <div>
                     <div className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#D8D3C8]">
                       {lang === 'en' ? 'TOTAL' : 'कुल शुल्क'}
@@ -881,7 +881,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                   </div>
                 </div>
 
-                <div className="space-y-2.5 w-full">
+                <div className="detail-options space-y-2.5 w-full">
                   {needsQuote(selectedService.id) && <p className="text-sm">{feeMessage(selectedService.id,en)}</p>}
                   {option && <label className="block text-sm text-white">
                     {en ? 'Application type' : 'आवेदन का प्रकार'}
@@ -889,21 +889,21 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                       value={index} onChange={e=>setSelection({id:selectedService.id,index:Number(e.target.value)})}>
                       {rule.choices?.map((entry, i)=><option key={i} value={i}>{entry[en ? 0 : 1]}</option>)}
                     </select>
-                    <span className="mt-2 block">{en ? 'For a different category or exemption, confirm your total before payment.' : 'दूसरी श्रेणी या छूट होने पर भुगतान से पहले कुल राशि पूछें।'}</span>
                   </label>}
-                  {rule?.standard && <p className="text-sm">{en ? 'Standard application total. If your case needs a different process, confirm the total before ordering.' : 'सामान्य आवेदन की कुल राशि। अलग प्रक्रिया होने पर ऑर्डर से पहले कुल शुल्क पूछें।'}</p>}
+                  {rule?.standard && <p className="text-sm">{en ? 'Standard fee. For special cases, check the total before ordering.' : 'सामान्य आवेदन की कुल राशि। अलग प्रक्रिया होने पर ऑर्डर से पहले कुल शुल्क पूछें।'}</p>}
                   <button
                     type="button"
                     onClick={() => onStartOrder(selectedService,option ? String(index) : undefined)}
-                    className="w-full min-h-[48px] px-6 py-3 rounded-xl bg-gradient-to-r from-[#FF5C35] to-[#E54922] hover:from-[#FF6B47] hover:to-[#FF5C35] text-white font-bold text-sm shadow-[0_8px_28px_rgba(255,92,53,0.4)] transition-all flex items-center justify-center gap-2"
+                    className="detail-start w-full min-h-[48px] px-6 py-3 rounded-xl bg-gradient-to-r from-[#FF5C35] to-[#E54922] hover:from-[#FF6B47] hover:to-[#FF5C35] text-white font-bold text-sm shadow-[0_8px_28px_rgba(255,92,53,0.4)] transition-all flex items-center justify-center gap-2"
                   >
                     <span>
                       {lang === 'en'
                         ? (portal?'Request free guidance':'Start order')
-                        : (portal?'मुफ़्त सहायता लें':'ऑर्डर शुरू करें और दस्तावेज़ जोड़ें')}
+                        : (portal?'मुफ़्त सहायता लें':'ऑर्डर शुरू करें')}
                     </span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
+                  {option && <p>{en ? 'For another category or exemption, confirm the fee before paying.' : 'दूसरी श्रेणी या छूट के लिए भुगतान से पहले शुल्क पूछें।'}</p>}
                   <p className="text-sm">{en?'You’ll need your Google account to send and track this order.':'ऑर्डर भेजने और उसकी स्थिति देखने के लिए अपना Google खाता चाहिए।'}</p>
                   <CategoryHint id={browseCategory(selectedService)} en={en}/>
                   {!portal && <ServicePolicy en={en}/>}

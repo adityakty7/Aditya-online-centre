@@ -3,7 +3,7 @@ import { advice, renderGuide, guideStyle } from './guidePage';
 // Pre-render the same public React views for visitors, crawlers and link previews.
 // Private views never enter this generator. Checkout still waits for live data.
 import React from 'react';
-import { renderToReadableStream } from 'react-dom/server';
+import { prerender } from 'react-dom/static';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { withBiharServices } from '../src/data/biharServices';
@@ -93,15 +93,16 @@ for (const url of urls) {
     continue;
   }
   let failed = false;
-  const stream = await renderToReadableStream(<App path={path} seed={services} />, {
+  const { prelude } = await prerender(<App path={path} seed={services} />, {
+    // Keep static routes visible on first paint without a streamed fallback swap.
+    progressiveChunkSize: 1024 * 1024,
     onError(err) {
       console.error(err);
       failed = true;
     },
   });
-  await stream.allReady;
-  const markup = await new Response(stream).text();
-  if (failed || (markup.match(/<h1\b/g) || []).length !== 1 || markup.includes('<!--$!-->'))
+  const markup = await new Response(prelude).text();
+  if (failed || markup.includes('<!--$?-->') || (markup.match(/<h1\b/g) || []).length !== 1 || markup.includes('<!--$!-->'))
     throw Error('Incomplete HTML ' + path);
   // A small first-paint snapshot keeps the service readable while Firestore connects.
   const seed = service

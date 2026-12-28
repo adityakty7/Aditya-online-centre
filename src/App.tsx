@@ -324,18 +324,24 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
   );
   const [isSubmittingOrder, setIsSubmittingOrder] = React.useState(false);
 
-  const [checkoutReady, setCheckoutReady] = React.useState(false);
+  const [checkoutStatus, setCheckoutStatus] = React.useState<'pending'|'ready'|'failed'>('pending');
+  const [checkoutAttempt, retryCheckout] = React.useReducer((attempt:number) => attempt + 1, 0);
+  const checkoutReady = checkoutStatus === 'ready';
 
   React.useEffect(() => {
     let active = true;
-    // Only the launch rules permit this server read. The document need not exist.
+    setCheckoutStatus('pending');
+    const timeout = window.setTimeout(() => {
+      if (active) setCheckoutStatus('failed');
+    }, 15000);
+    // Late success is valid only for the latest attempt. Never bypass the server check.
     getDocFromServer(doc(db, 'settings', 'checkout_v1')).then(() => {
-      if (active) setCheckoutReady(true);
+      if (active) setCheckoutStatus('ready');
     }).catch(() => {
-      if (active) setCheckoutReady(false);
-    });
-    return () => { active = false; };
-  }, []);
+      if (active) setCheckoutStatus('failed');
+    }).finally(() => window.clearTimeout(timeout));
+    return () => { active = false; window.clearTimeout(timeout); };
+  }, [checkoutAttempt]);
 
   React.useEffect(() => {
     return onSnapshot(
@@ -1897,12 +1903,16 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
 
         {currentView === 'order-form' && !checkoutReady && (
           <section className="paper-wrap paper-catalog">
-            <h1>{lang === 'en' ? 'Checking online ordering…' : 'ऑनलाइन ऑर्डर की जाँच जारी है…'}</h1>
-            <p className="mt-4">{lang === 'en'
-              ? 'If the form does not open, retry your connection.'
-              : 'फॉर्म न खुले तो इंटरनेट कनेक्शन जाँचकर दोबारा कोशिश करें।'}</p>
+            <div role="status">
+              <h1>{checkoutStatus === 'failed'
+                ? (lang === 'en' ? 'Could not open the order form' : 'ऑर्डर फ़ॉर्म नहीं खुल सका')
+                : (lang === 'en' ? 'Checking online ordering…' : 'ऑनलाइन ऑर्डर की जाँच जारी है…')}</h1>
+              <p className="mt-4">{checkoutStatus === 'failed'
+                ? (lang === 'en' ? 'Check your connection and try again. No order was sent.' : 'इंटरनेट जाँचकर फिर कोशिश करें। अभी कोई ऑर्डर नहीं भेजा गया है।')
+                : (lang === 'en' ? 'The form will open automatically.' : 'जाँच पूरी होते ही फ़ॉर्म अपने आप खुलेगा।')}</p>
+            </div>
             <div className="paper-actions">
-              <button className="paper-btn primary" onClick={()=>location.reload()}>{lang==='en'?'Retry':'फिर कोशिश करें'}</button>
+              {checkoutStatus === 'failed' && <button className="paper-btn primary" onClick={retryCheckout}>{lang==='en'?'Retry':'फिर कोशिश करें'}</button>}
               <a className="paper-btn" href={selectedService ? serviceOrderUrl(selectedService, lang === 'en') : buildServiceWhatsAppUrl('Service enquiry')}>{rates[serviceId]?.portal ? (lang==='en'?'Official portal':'आधिकारिक पोर्टल') : 'WhatsApp'}</a>
               <button className="paper-btn" onClick={() => navigate('services')}>{lang === 'en' ? 'Browse services' : 'सेवाएँ देखें'}</button>
             </div>
@@ -2286,10 +2296,10 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
                   href={BUSINESS_INFO.whatsappUrl}
                   rel="noopener noreferrer"
                   data-testid="dock-shortcut-whatsapp"
-                  className="min-h-[46px] px-0.5 py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9.5px] sm:text-[11px] tracking-tight font-bold text-[#4ADE80] hover:bg-white/[0.08] transition-colors"
+                  className="min-h-[46px] px-0.5 py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-xs sm:text-sm tracking-tight font-bold text-[#4ADE80] hover:bg-white/[0.08] transition-colors"
                 >
-                  <MessageCircle className="w-4 h-4 text-[#4ADE80]" />
-                  <span className="whitespace-nowrap leading-tight">
+                  <MessageCircle className="w-5 h-5 text-[#4ADE80]" />
+                  <span className="leading-tight">
                     {lang === 'en' ? item.labelEn : item.labelHi}
                   </span>
                 </a>
@@ -2318,6 +2328,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
               <button
                 key={item.id}
                 type="button"
+                aria-label={lang === 'en' ? item.labelEn : item.id === 'track-order' ? 'ऑर्डर ट्रैक करें' : item.labelHi}
                 data-testid={`dock-shortcut-${item.id}`}
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => {
@@ -2329,7 +2340,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
                     navigate(item.targetView);
                   }
                 }}
-                className={`min-h-[46px] px-0.5 py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9.5px] sm:text-[11px] tracking-tight font-bold transition-all ${
+                className={`min-h-[46px] px-0.5 py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-xs sm:text-sm tracking-tight font-bold transition-all ${
                   isActive
                     ? theme === 'royal'
                       ? 'bg-[#2563EB] text-white shadow-[0_0_14px_rgba(37,99,235,0.5)]'
@@ -2337,8 +2348,8 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
                     : 'text-[#D8D3C8] hover:text-white hover:bg-white/[0.06]'
                 }`}
               >
-                <IconComponent className="w-4 h-4" />
-                <span className="whitespace-nowrap leading-tight">
+                <IconComponent className="w-5 h-5" />
+                <span className="leading-tight">
                   {lang === 'en' ? item.labelEn : item.labelHi}
                 </span>
               </button>
