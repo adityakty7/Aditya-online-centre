@@ -836,7 +836,7 @@ export const Service3DVisualStage: React.FC<Service3DVisualStageProps> = ({
       ? 'service-3d-float-stage'
       : '';
 
-  const illustration = showCustomImage ? null : catalogIcon(service.id) ??
+  const illustration = showCustomImage ? null : catalogIcon(service.id, undefined, variant !== 'card') ??
     (isDarkCard && variant === 'detail' ? serviceObject(browseCategory(service)) : null);
   const coverAlt = lang === 'en'
     ? service.titleEn + ' at Aditya Online Centre, Kateya'

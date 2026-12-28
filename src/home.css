@@ -38,12 +38,9 @@
   bottom: -5%;
   right: 0;
   z-index: -1;
-  background: url('/assets/paper-studio/explore.webp') no-repeat;
-  background-size: 302% 202%;
   mask-image: radial-gradient(ellipse, black 52%, transparent 74%);
 }
-.explore-grid button:nth-child(7) i { background-image: url('/assets/paper-studio/service-art.webp'); }
-.explore-grid button:nth-child(8) i { background-image: url('/assets/paper-studio/identity-development.webp'); background-size: 202% 202%; }
+.explore-grid i img { width: 100%; height: 100%; }
 .home-finder, .founder, .compare-work, .web-showcase .paper-wrap {
   display: grid;
   grid-template-columns: 1fr 1.13fr;

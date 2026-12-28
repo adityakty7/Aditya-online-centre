@@ -34,16 +34,13 @@ for (const [sheet, ids] of Object.entries(sheets)) {
   ids.forEach((id, index) => tiles.set(id, { sheet, index }));
 }
 
-// Slightly inset each square to keep neighbouring tiles out at fractional widths.
-const offset = (n: number) => (2 + n * 100) / 304 * 100 + '%';
-
-export function catalogIcon(id: string, size?: number) {
+export function catalogIcon(id: string, size?: number, detail = false) {
   const tile = tiles.get(normalizeServiceId(id));
   if (!tile) return null;
-  const { sheet, index } = tile;
-  return <span aria-hidden="true" className="catalog-icon" style={{
-    width: size,
-    backgroundImage: `url(/assets/paper-studio/${sheet}.webp)`,
-    backgroundPosition: offset(index % 4) + ' ' + offset(Math.floor(index / 4)),
-  }}/>;
+  const src = '/assets/tiles/' + tile.sheet + '-' + tile.index;
+  return <span aria-hidden="true" className="catalog-icon" style={{width:size}}>
+    <img alt="" width="310" height="310" decoding="async"
+      loading={detail ? 'eager' : 'lazy'} fetchPriority={detail ? 'high' : 'auto'}
+      src={src + (detail ? '.webp' : '-small.webp')}/>
+  </span>;
 }

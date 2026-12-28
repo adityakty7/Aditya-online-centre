@@ -298,8 +298,7 @@
   display: block;
   width: 100%;
   aspect-ratio: 1;
-  background: url('/assets/paper-studio/service-art.webp') no-repeat;
-  background-size: 301% 201%;
+  height: auto;
   mask-image: linear-gradient(black 85%, transparent);
 }
 .studio-controls { display: flex; justify-content: center; align-items: center; }
@@ -415,12 +414,8 @@
 @keyframes fan-reveal { from { translate: 0 12%; scale: .87; } }
 @keyframes studio-show { from { opacity: .2; transform: translateY(1rem); } }
 
-.studio-cover[data-identity-art] {
-  background-image: url('/assets/paper-studio/identity-development.webp');
-  background-size: 201% 201%;
-}
 .studio-enquiry .studio-cover { mask-image: none; margin: 0; order: 0; }
-.studio-enquiry > img { width: 100%; aspect-ratio: 2; object-fit: cover; }
+.studio-enquiry > img:not(.studio-cover) { width: 100%; aspect-ratio: 2; object-fit: cover; }
 .studio-enquiry .paper-service-body { justify-content: center; }
 .studio-enquiry .paper-service-actions { margin-top: 0; }
 .studio-enquiry:only-child { grid-column: 1 / -1; }
@@ -469,7 +464,8 @@
 .paper-orderable-card > [data-visual-mode], .studio-enquiry:not(:only-child) .catalog-icon {
   width: 100%; height: auto; aspect-ratio: 1; border-radius: .7rem; align-self: start;
 }
-.catalog-icon { display: block; width: 100%; aspect-ratio: 1; background-repeat: no-repeat; background-size: 404% 404%; }
+.catalog-icon { display: block; width: 100%; aspect-ratio: 1; }
+.catalog-icon img { display:block; width:100%; height:100%; border-radius:inherit; }
 .service-artwork-detail:has(.catalog-icon) { aspect-ratio: 1; width: min(100%, 10rem); margin-inline: auto; }
 .paper-orderable-card .service-art-icon { display: none; }
 .paper-orderable-card .paper-service-body, .studio-enquiry:not(:only-child) .paper-service-body { padding: 0; }

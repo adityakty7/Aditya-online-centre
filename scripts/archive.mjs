@@ -33,6 +33,7 @@ for (const dir of ['src', 'api', 'public', 'scripts']) {
     )
       continue;
     const path = name.parentPath + '/' + name.name;
+    if (path.startsWith('public/assets/tiles/')) continue;
     if (path.split('/').some((s) => s.startsWith('.'))) continue;
     add(path);
   }

@@ -208,6 +208,7 @@ export function LaunchBanners({ en, motionOff }: { en: boolean; motionOff: boole
         <path className="lb-star" d="M340 75 Q344 74 344 66 Q345 74 352 75 Q345 76 344 84 Q343 76 336 75 Z" />
       </svg>
       <img
+        loading="lazy"
         src={'/assets/banners/' + slide.art + '.webp'}
         width="508"
         height="508"

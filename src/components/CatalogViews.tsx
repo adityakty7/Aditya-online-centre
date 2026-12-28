@@ -1447,7 +1447,8 @@ function EnquiryCard({ item, en }: { item: Enquiry; en: boolean }) {
     : 'नमस्ते आदित्य, मुझे ' + title + ' के लिए शुल्क और प्रक्रिया की जानकारी चाहिए।';
   return <article className="paper-service studio-enquiry" data-enquiry={item.id}>
     {item.artworkPosition
-      ? <div className="studio-cover" data-identity-art="true" style={{ backgroundPosition: item.artworkPosition }} aria-hidden="true"/>
+      ? <img className="studio-cover" loading="lazy" decoding="async" width="448" height="448" alt=""
+          src={'/assets/tiles/identity-development-' + (item.artworkPosition === '0 100%' ? 2 : 3) + '.webp'}/>
       : catalogIcon(item.id)}
     <div className="paper-service-body">
       <h3>{title}</h3>

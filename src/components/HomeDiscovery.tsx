@@ -88,7 +88,8 @@ export function Explore({ en, services, browse, inspect }: HomeProps) {
         finder.current?.scrollIntoView({ block: 'start' });
       }}>
         <span>{path.title[i]} <ArrowUpRight size={21}/></span>
-        <i aria-hidden="true" style={{backgroundPosition: n < 6 ? (n % 3 * 50) + '% ' + Math.floor(n / 3) * 100 + '%' : n === 6 ? '0 0' : '0 100%'}}/>
+        <i aria-hidden="true"><img alt="" loading="lazy" decoding="async" width="320" height="320"
+          src={'/assets/tiles/' + (n < 6 ? 'explore-' + n : n === 6 ? 'service-art-0' : 'identity-development-2') + '.webp'}/></i>
       </button>
     ))}</div>
     <div ref={finder} tabIndex={-1} className="home-finder">

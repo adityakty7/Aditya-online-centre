@@ -12,12 +12,14 @@ assert.equal(urls.length, 2 * (count + guides.length + 5));
 const icons = new Map();
 function verifyIcons(html, expectedCount, path) {
   const seen = new Set();
-  const stages = html.matchAll(/data-testid="service-3d-stage-([^"]+)"[^>]*><span [^>]*class="catalog-icon" style="([^"]+)"/g);
-  for (const [, id, style] of stages) {
-    const sheet = /background-image:url\(([^)]+)\)/.exec(style)?.[1];
-    const position = /background-position:([^;]+)/.exec(style)?.[1];
-    assert.ok(sheet && fs.existsSync('dist' + sheet) && position, 'Missing icon for ' + id);
-    const tile = sheet + '#' + position;
+  const stages = html.matchAll(/data-testid="service-3d-stage-([^"]+)"[^>]*><span [^>]*class="catalog-icon"[^>]*><img ([^>]+)>/g);
+  for (const [, id, attrs] of stages) {
+    const src = /src="(\/assets\/tiles\/catalog-[a-z]+-\d+(?:-small)?\.webp)"/.exec(attrs)?.[1];
+    assert.ok(src && fs.existsSync('dist' + src), 'Missing icon for ' + id);
+    const detail = path.includes('/services/');
+    assert.equal(src.endsWith('-small.webp'), !detail, 'Wrong icon size for ' + id);
+    assert.ok(attrs.includes(detail ? 'loading="eager"' : 'loading="lazy"'));
+    const tile = src.replace('-small.webp','.webp');
     assert.ok(indexed.has(id), id);
     if (path.includes('/services/')) assert.ok(path.endsWith('/' + indexed.get(id)), path);
     if (icons.has(id)) assert.equal(icons.get(id), tile, 'Inconsistent icon for ' + id);
