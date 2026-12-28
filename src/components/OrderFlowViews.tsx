@@ -302,9 +302,11 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
   const fee=tariff?.portal?(en?'Free':'मुफ़्त'):selectedPlan?'₹'+selectedPlan[2]:deferred?(en?'After review':'जाँच के बाद'):'₹'+(service?.priceInr||0);
   const options=choices[service?.id||'']||[];
   const [task,setTask]=React.useState(()=>service ? taskFor(service,initialTask) : '');
-  const [receiptPhone,setReceiptPhone]=React.useState('');
-  const receiptOptIn=!!customerPhone && customerPhone===receiptPhone;
-  React.useEffect(()=>setReceiptPhone(''),[customerPhone,userProfile?.uid,service?.id]);
+  // Keep the customer's choice across edits and sign-in during this order.
+  const [whatsappReceipt,setWhatsappReceipt]=React.useState(true);
+  React.useEffect(()=>{
+    if (mode==='order-form') setWhatsappReceipt(true);
+  },[mode,service?.id]);
   const [consent,setConsent]=React.useState(false);
   const revision=React.useRef(0);
   const [reading,setReading]=React.useState(0);
@@ -786,7 +788,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
         customerNotes: sanitizeString(customerNotes, 950),
         offer,
         uploads: allFlattenedUploads,
-        whatsappReceipt:receiptOptIn,
+        whatsappReceipt,
         consent:consent&&allFlattenedUploads.some(f=>f.documentTypeId!=='doc-additional-supporting'),
         voiceNoteDataUrl: voiceNoteDataUrl || undefined,
         paymentMode: settings.isUpiConfigured ? paymentMode : 'Pay at Shop Counter',
@@ -1770,13 +1772,6 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
             </div>
 
             <ServicePolicy en={en}/>
-            <div className="doc-policy">
-              <label><input type="checkbox" checked={receiptOptIn} disabled={isSubmitting}
-                onChange={e=>setReceiptPhone(e.target.checked?customerPhone:'')}/>{' '}
-                {en ? 'Send my order ID on WhatsApp to ' : 'मुझे इस नंबर पर WhatsApp से ऑर्डर आईडी भेजें — '}
-                <strong>{customerPhone}</strong> {en?'(optional)':'(वैकल्पिक)'}</label>
-              <p>{en?'Use your own number. If automatic confirmation is unavailable, you can request it after ordering.':'अपना नंबर ही चुनें। अपने आप संदेश न आए तो ऑर्डर के बाद WhatsApp पर पुष्टि माँग सकते हैं।'}</p>
-            </div>
             {allFlattenedUploads.some(f=>f.documentTypeId!=='doc-additional-supporting')&&<div className="doc-policy">
               <p>{en?'Staff use files through application completion. Removal afterwards is manual.':'आवेदन पूरा होने तक कर्मचारी फ़ाइलें इस्तेमाल करेंगे। इसके बाद इन्हें कर्मचारी हटाते हैं।'}</p>
               <label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> {en?'Optional — Keep my supporting documents for future orders until I withdraw permission in order tracking.':'छोड़ सकते हैं — ट्रैकिंग में अनुमति वापस लेने तक मेरे सहायक दस्तावेज़ आगे के ऑर्डर के लिए रखें।'}</label>
@@ -1821,6 +1816,14 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
               </p>
             )}
 
+            <div className="doc-policy">
+              <label><input type="checkbox" className="size-5 align-middle" checked={whatsappReceipt} disabled={isSubmitting}
+                onChange={e=>setWhatsappReceipt(e.target.checked)}/>{' '}
+                {en ? 'Send my order ID on WhatsApp to ' : 'इस नंबर पर WhatsApp से ऑर्डर आईडी भेजें — '}
+                <strong>{customerPhone}</strong></label>
+              <p>{en ? 'Check your number. Untick to order without a WhatsApp message.' : 'अपना नंबर जाँच लें। WhatsApp संदेश नहीं चाहिए तो टिक हटा दें।'}</p>
+            </div>
+
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <button
                 type="button"
@@ -1848,6 +1851,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                       : 'ऑर्डर सबमिट हो रहा है...'
                     : !canSubmitOnline
                     ? lang === 'en' ? 'Sign in to send order' : 'ऑर्डर भेजने के लिए लॉगिन करें'
+                    : whatsappReceipt
+                    ? (en ? 'Place order & request WhatsApp confirmation' : 'ऑर्डर भेजें और WhatsApp पर पुष्टि माँगें')
                     : lang === 'en'
                     ? 'Confirm & Place Order'
                     : 'पुष्टि करें और ऑर्डर सबमिट करें'}
