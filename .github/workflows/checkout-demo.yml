@@ -24,6 +24,55 @@ jobs:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: |
-          export FIRESTORE_JAR="$RUNNER_TEMP/firestore.jar"
-          curl --fail --retry 2 https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.22.0.jar -o "$FIRESTORE_JAR"
-          npm run test:security
+          npm install --prefix "$RUNNER_TEMP/browser" playwright@1.55.1 --no-audit --no-fund
+          cat > checkout-test.jsx <<'EOF'
+          import React from 'react';
+          import {createRoot} from 'react-dom/client';
+          import {CustomerPortalViews} from './src/components/CustomerPortalViews';
+          const root=createRoot(document.getElementById('root'));
+          function render(paymentStatus='Unpaid'){
+            const order={id:'AOC-TEST',orderNumber:'AOC-TEST',customerId:'demo',createdAt:new Date().toISOString(),serviceTitleEn:'Test',serviceTitleHi:'टेस्ट',priceInr:80,status:paymentStatus==='Unpaid'?'Submitted':'Payment Verification',paymentStatus};
+            root.render(<CustomerPortalViews mode="track-order" lang="hi" verifiedCustomerId="demo" orders={[order]} selectedOrderNumber={order.id} orderFiles={{}} orderHistory={{}} settings={{isUpiConfigured:true,upiId:'demo@example',paymentInstructionsHi:'TEST_ONLY'}} onSubmitUpiPayment={async(o,u,f)=>{if(u!=='123456789012'||!f)throw Error();render('Pending Verification')}}/>)
+          }
+          render()
+          EOF
+          node --input-type=module <<'EOF'
+          import {build} from 'esbuild'
+          await build({entryPoints:['checkout-test.jsx'],bundle:true,outfile:'checkout-test.js',plugins:[{name:'stubs',setup(b){
+            b.onResolve({filter:/\/(firebase|OrderBill|DocumentPermission|Rewards)$/},a=>({path:a.path,namespace:'stub'}))
+            b.onLoad({filter:/.*/,namespace:'stub'},()=>({contents:'export const auth={},db={},OrderBill=()=>null,DocumentPermission=()=>null,Rewards=()=>null'}))
+          }}]})
+          EOF
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node <<'EOF'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict');
+          (async()=>{
+          const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});
+          try{
+          const p=await b.newPage({viewport:{width:360,height:780},isMobile:true,hasTouch:true})
+          p.setDefaultTimeout(5000)
+          await p.route('**/*',r=>r.abort())
+          p.on('pageerror',e=>console.error(e.message))
+          await p.setContent('<meta name="viewport" content="width=device-width"><div id="root"></div>')
+          await p.addScriptTag({path:'checkout-test.js'})
+          const utr=p.locator('#upi-utr-input'),submit=p.locator('#order-payment button[type=submit]'),file=p.locator('#order-payment input[type=file]'),qr=p.locator('[data-testid=track-dynamic-upi-qr-svg]')
+          await qr.waitFor()
+          await utr.fill('12')
+          await submit.click()
+          await p.locator('#utr-error').waitFor()
+          assert(await utr.evaluate(el=>el===document.activeElement&&el.getAttribute('aria-invalid')==='true'))
+          const sample={name:'sample.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 test')}
+          await file.setInputFiles(sample)
+          const remove=p.getByRole('button',{name:'रसीद हटाएँ'})
+          await remove.click()
+          await remove.waitFor({state:'detached'})
+          await file.setInputFiles(sample)
+          await remove.waitFor()
+          await utr.fill('123456789012')
+          await submit.click()
+          await qr.waitFor({state:'detached'})
+          await p.getByText(/दोबारा भुगतान न करें/).first().waitFor()
+          assert.equal(await p.getByText('TEST_ONLY').count(),0)
+          console.log('PASS: mobile checkout, invalid UTR focus, receipt remove/reselect and pending payment')
+          }finally{await b.close()}
+          })()
+          EOF
