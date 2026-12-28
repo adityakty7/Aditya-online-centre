@@ -1,3 +1,4 @@
+import {feePending} from './_pricing.js';
 import {payable,paymentConfig} from './_waPay.js';
 import { randomBytes, createHash } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -162,7 +163,7 @@ async function applyOffer(db, tx, uid, b, config, now) {
     return { net: order.priceInr };
   }
   check(
-    config.enabled &&
+    config.enabled && !feePending(order) &&
       order.status === 'Submitted' &&
       order.paymentStatus === 'Unpaid' &&
       !order.paymentUtr,
@@ -281,6 +282,7 @@ export async function business(db, actor, b) {
     return db.runTransaction(async (tx) => {
       const o = (await tx.get(db.collection('orders').doc(id))).data();
       check(o && (o.customerId === uid || admin), 'Order unavailable');
+      check(!feePending(o) && o.paymentMode!=='Free guidance','Fee not confirmed');
       const meta = db.collection('onlineInvoices').doc(id);
       const saved = (await tx.get(meta)).data();
       const deal = (await tx.get(offers.doc(id))).data();
@@ -355,7 +357,7 @@ export async function business(db, actor, b) {
       const file = order.collection('files').doc(),
         event = order.collection('history').doc();
       const status =
-        o.paymentStatus === 'Verified' || !o.priceInr
+        feePending(o) ? 'Under Review' : o.paymentStatus === 'Verified' || !o.priceInr
           ? 'In Progress'
           : o.paymentStatus === 'Pending Verification'
             ? 'Payment Verification'
@@ -565,6 +567,7 @@ async function manageOrder(db, uid, b) {
       });
     };
     if (action === 'settle') {
+      check(!feePending(order) && order.paymentMode!=='Free guidance','Confirm the fee first');
       const utr = (order.paymentUtr || '').trim().toUpperCase();
       check(
         open &&

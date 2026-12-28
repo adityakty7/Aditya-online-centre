@@ -103,7 +103,7 @@ test('Each new listing has bilingual requirements, time, copy and a correct cont
     const fields = JSON.parse(s.customFieldsJson);
     assert.ok(docs.length + fields.length > 0, s.id);
     for (const row of [...docs, ...fields]) {
-      assert.ok(row.required && row.labelEn && /[अ-ह]/.test(row.labelHi), s.id);
+      assert.ok(typeof row.required==='boolean' && row.labelEn && /[अ-ह]/.test(row.labelHi), s.id);
     }
     for (const value of [s.titleHi, s.estimatedTimeHi, s.descHi]) assert.match(value, /[अ-ह]/);
     for (const en of [true, false]) {

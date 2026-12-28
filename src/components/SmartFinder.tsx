@@ -1,4 +1,5 @@
-import { label as totalLabel, rates } from '../../api/_pricing.js';
+import {Preparation,orderAction} from './Preparation';
+import { label as totalLabel } from '../../api/_pricing.js';
 import React from 'react';
 import { withBiharServices } from '../data/biharServices';
 import {
@@ -56,8 +57,6 @@ interface Props {
   initial: string;
   services: DigitalService[];
   catalogReady: boolean;
-  checkoutReady: boolean;
-  quickOrders: ReadonlySet<string>;
   library: DocumentLibraryItem[];
   close: () => void;
   browse: () => void;
@@ -74,8 +73,6 @@ export function SmartFinder({
   initial,
   services,
   catalogReady,
-  checkoutReady,
-  quickOrders,
   library,
   close,
   browse,
@@ -352,6 +349,7 @@ export function SmartFinder({
                 <FileCheck2 size={17} />
                 {en ? 'Documents' : 'दस्तावेज़'}
               </h4>
+              <Preparation id={service.id} en={en}/>
               {docs.length ? (
                 <ul>
                   {docs.map((d) => (
@@ -414,7 +412,7 @@ export function SmartFinder({
             </a>
             {catalogReady && (
               <button className="sf-cta" onClick={() => leave(() => start(service, currentTask))}>
-                {rates[service.id]?.portal ? (en?'Official portal':'आधिकारिक पोर्टल') : quickOrders.has(service.id) ? 'WhatsApp' : checkoutReady ? (en ? 'Apply now' : 'आवेदन करें') : en ? 'Request service' : 'संपर्क करें'}
+                {orderAction(service.id,en)}
                 <ArrowRight size={17} />
               </button>
             )}

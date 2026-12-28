@@ -1,3 +1,4 @@
+import {feePending} from '../../api/_pricing.js';
 const india = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Kolkata',
   day: '2-digit',
@@ -40,7 +41,7 @@ export const displayName = (o) =>
 
 export const closed = (o) => ['Cancelled', 'Delivered'].includes(o.status);
 export const pending = (o) =>
-  !closed(o) &&
+  !closed(o) && !feePending(o) &&
   o.status !== 'Completed' &&
   o.priceInr > 0 &&
   ['Unpaid', 'Rejected'].includes(o.paymentStatus);

@@ -1,4 +1,4 @@
-import {attention,guidance,matchesOrder,selectedRecord,paymentNote,showPayment} from '../utils/orderCare';
+import {displayFee,feePending,attention,guidance,matchesOrder,selectedRecord,paymentNote,showPayment} from '../utils/orderCare';
 import {autoUpload,uploadProblem} from '../utils/autoUpload';
 import {business,type Offer} from '../utils/business'
 import {Rewards} from './Rewards';
@@ -223,7 +223,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
   try{offer=JSON.parse(sessionStorage.getItem(retryKey)||'null')}catch{}
   const held=!!offer&&activeOrder?.customerId===verifiedCustomerId&&activeOrder?.status==='Submitted'&&activeOrder?.paymentStatus==='Unpaid'&&activeOrder.priceInr===offer.price
   const canPayOrder = Boolean(!held && settings.isUpiConfigured && verifiedCustomerId && activeOrder &&
-    activeOrder.customerId === verifiedCustomerId &&
+    activeOrder.customerId === verifiedCustomerId && !feePending(activeOrder) &&
     activeOrder.paymentMode !== 'Pay at Shop Counter' &&
     activeOrder.priceInr > 0);
   const isDemoOrder = DEMO_SAMPLE_ORDERS.some((order) => order.orderNumber === activeOrder?.orderNumber);
@@ -599,14 +599,14 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                     {ord.orderNumber} · {ord.createdAt.slice(0, 10)}
                   </p>
                   <h3 className="font-bold">
-                    {en ? ord.serviceTitleEn : ord.serviceTitleHi} · ₹{ord.priceInr}
+                    {en ? ord.serviceTitleEn : ord.serviceTitleHi} · {displayFee(ord,en)}
                   </h3>
                   <p className="text-sm">
                     {en ? ord.status : trackingCopy[ord.status]?.[0] || ord.status} ·{' '}
-                    {ord.paymentStatus}
+                    {feePending(ord)||ord.paymentMode==='Free guidance'?'':ord.paymentStatus}
                   </p>
                   {attention(ord)&&<p className="font-bold text-amber-900">{actionLabels[attention(ord)]}</p>}
-                  {filter==='bill'?<>
+                  {filter==='bill'&&!feePending(ord)&&ord.paymentMode!=='Free guidance'?<>
                     <button type="button" className="paper-btn" aria-expanded={bill===ord.id} onClick={()=>setBill(bill===ord.id?'':ord.id)}>{en?'Invoice / receipt':'बिल / रसीद'}</button>
                     {bill===ord.id&&<OrderBill key={ord.id} en={en} order={ord}/>}
                   </>:<>
@@ -818,7 +818,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                         : 'निर्धारित शुल्क · भुगतान स्थिति'}
                     </div>
                     <div className="text-lg sm:text-xl font-extrabold text-[#101014] font-mono-tabular mt-0.5">
-                      ₹{activeOrder.priceInr} · {activeOrder.paymentStatus}
+                      {displayFee(activeOrder,en)}{activeOrder.priceInr>0&&!feePending(activeOrder)?' · '+activeOrder.paymentStatus:''}
                     </div>
                   </div>
 
@@ -880,7 +880,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                     </div>
                   )}
               </section>
-              {!isDemoOrder&&verifiedCustomerId===activeOrder.customerId&&<OrderBill en={en} order={activeOrder}/>}
+              {!isDemoOrder&&!feePending(activeOrder)&&activeOrder.paymentMode!=='Free guidance'&&verifiedCustomerId===activeOrder.customerId&&<OrderBill en={en} order={activeOrder}/>}
               {!isDemoOrder&&<DocumentPermission key={activeOrder.id} order={activeOrder} events={historyForActiveOrder} en={en}/>}
               {!isDemoOrder&&<ServicePolicy en={en} orderId={activeOrder.orderNumber}/>}
               {historyForActiveOrder.length > 0 && <details className="tracking-history">
@@ -968,7 +968,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                       </h3>
                     </div>
                     <span className="font-mono-tabular text-xs font-bold text-[#C83713]">
-                      {activeOrder.paymentStatus}
+                      {feePending(activeOrder)||activeOrder.paymentMode==='Free guidance'?displayFee(activeOrder,en):activeOrder.paymentStatus}
                     </span>
                   </div>
 

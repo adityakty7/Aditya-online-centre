@@ -1,8 +1,8 @@
 import {ModalSurface} from './components/ModalSurface';
 import {canCustomerCancelOrder,canCustomerSubmitUtr,validateUpiUtr} from './utils/rules';
-import {ownRecords,selectedRecord} from './utils/orderCare';
+import {feePending,ownRecords,selectedRecord} from './utils/orderCare';
 import { publicService, needsQuote, rates } from '../api/_pricing.js';
-import { biharServices, withBiharServices } from './data/biharServices';
+import { withBiharServices } from './data/biharServices';
 import {business,referralCode,type Offer} from './utils/business';
 import { allowReuse, needsVerification } from './utils/orderOptions';
 import {readRoute,routeUrl,pageMeta} from './utils/routes';
@@ -269,19 +269,10 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
   const hasListSnapshot = entry.view === 'services' && !!seed?.length;
   const useSnapshot = !!seed?.length && catalogState !== 'ready' && currentView === entry.view &&
     (currentView === 'services' || (currentView === 'service-detail' && serviceId === entry.serviceId));
-  // Public additions stay out of admin data and checkout until an active record exists.
-  const catalogue = React.useMemo(() => withBiharServices(services).map(publicService), [services]);
-  const quickOrders = React.useMemo(() => {
-    const live = new Set(catalogState === 'ready' ? services.map(s => s.id) : []);
-    const quick = new Set(biharServices.filter(s => !live.has(s.id)).map(s => s.id));
-    for (const id of Object.keys(rates)) if (needsQuote(id)) quick.add(id);
-    for (const s of services) {
-      if (publicService(s).priceInr !== s.priceInr) quick.add(s.id);
-    }
-    return quick;
-  }, [services, catalogState]);
+  // Once Firestore responds, never re-add a service the owner has disabled.
+  const catalogue = React.useMemo(() => (catalogState==='ready' ? services : withBiharServices(services)).map(publicService), [services,catalogState]);
   const displayedServices = useSnapshot ? seed : catalogue;
-  const localDetail = currentView === 'service-detail' && quickOrders.has(serviceId);
+
   const selectedService=displayedServices.find(item=>item.isActive&&item.id===serviceId)??null;
   const historyKey=React.useRef('');
   const previousView=React.useRef(currentView);
@@ -1012,7 +1003,10 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
       });
 
       const catalogService = (await getDocFromServer(doc(db, 'services', payload.service.id))).data();
-      if (needsQuote(payload.service.id) || !catalogService?.isActive || catalogService.priceInr !== payload.service.priceInr) {
+      const deferred=needsQuote(payload.service.id);
+      if (!catalogService?.isActive || !Number.isFinite(catalogService.priceInr) ||
+          (deferred ? !!payload.offer || (rates[payload.service.id]?.portal && catalogService.priceInr!==0)
+                    : catalogService.priceInr !== payload.service.priceInr)) {
         throw new Error('Service or price changed before submission');
       }
 
@@ -1030,7 +1024,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
         serviceTitleEn: sanitizeString(payload.service.titleEn, 120),
         serviceTitleHi: sanitizeString(payload.service.titleHi, 120),
         serviceCategory: payload.service.category,
-        priceInr: Number(payload.service.priceInr) || 0,
+        priceInr: catalogService.priceInr as number,
         estimatedCompletion: sanitizeString(payload.service.estimatedTimeEn, 80),
         formResponsesSummary: sanitizeString(payload.formResponsesSummary, 2500),
         customerNotes: sanitizeString(payload.customerNotes, 1000),
@@ -1043,7 +1037,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
         uploadedFileCount: payload.uploads.length,
         hasDeliverable: false,
         ...(payload.voiceNoteDataUrl && { voiceNoteDataUrl: payload.voiceNoteDataUrl }),
-        ...(payload.paymentMode && { paymentMode: payload.paymentMode }),
+        paymentMode: deferred ? (rates[payload.service.id]?.portal ? 'Free guidance' : 'Fee review') : payload.paymentMode || 'UPI QR Instant Scan',
       };
 
       const batch = writeBatch(db);
@@ -1079,7 +1073,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
         orderId: orderNumber,
         customerId: customer.uid,
         status: 'Submitted' as const,
-        note: 'Order and supporting documents received by the centre.',
+        note: deferred ? (rates[payload.service.id]?.portal ? 'Free guidance requested.' : 'Fee review requested. Wait for the confirmed amount before paying.') : 'Order and supporting documents received by the centre.',
         actorUid: customer.uid,
         actorRole: 'customer' as const,
         actorName: orderFields.customerName,
@@ -1187,7 +1181,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
     try {
       await runTransaction(db, async batch=>{
       const live=(await batch.get(orderRef)).data();
-      if(!live || live.customerId!==customer.uid || live.priceInr!==order.priceInr ||
+      if(!live || feePending(live) || live.customerId!==customer.uid || live.priceInr!==order.priceInr ||
          live.paymentMode==='Pay at Shop Counter' || !(live.priceInr>0) ||
          !validateUpiUtr(cleanUtr).valid || !canCustomerSubmitUtr(live.status,live.paymentStatus) ||
          live.paymentStatus!==order.paymentStatus || (live.paymentUtr||'')!==(order.paymentUtr||'')){
@@ -1828,7 +1822,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
       <main id="main-content" tabIndex={-1} className="flex-1">
         <React.Suspense fallback={<p role="status" className="route-state route-loading">{lang==='en'?'Loading…':'लोड हो रहा है…'}</p>}>
         {((needsService && !selectedService)||((needsService||currentView==='services')&&catalogState!=='ready'&&
-          !useSnapshot && !localDetail)) ?
+          !useSnapshot)) ?
           <section className={'paper-wrap route-state' + (catalogState === 'loading' ? ' route-loading' : '')} role="status">
             <h1>{catalogState==='loading'?(lang==='en'?'Loading service…':'सेवा लोड हो रही है…'):
               catalogState==='error'?(lang==='en'?'Could not load the catalogue':'सेवाएँ लोड नहीं हो सकीं'):
@@ -1848,7 +1842,6 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
           currentView === 'service-detail') && (
           <CatalogViews
             openAccount={openDashboard}
-            quickOrders={quickOrders}
             catalogReady={catalogState === 'ready' || !!path}
             motion={motion}
             mode={currentView}
@@ -1866,7 +1859,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
             onChangeSearch={setSearchQuery}
             selectedService={selectedService}
             onInspectService={(srv) => {
-              if (catalogState !== 'ready' && !quickOrders.has(srv.id)) {
+              if (catalogState !== 'ready') {
                 const detail = routeUrl('service-detail', srv.id, 'all', lang);
                 if (!detail.startsWith('/?')) {
                   window.location.assign(detail);
@@ -1878,10 +1871,6 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
               window.scrollTo({ top: 0, behavior: 'instant' });
             }}
             onStartOrder={(srv, task='') => {
-              if (quickOrders.has(srv.id) || needsQuote(srv.id)) {
-                window.location.assign(serviceOrderUrl(srv, lang === 'en'));
-                return;
-              }
               setOrderTask(task);
               setServiceId(srv.id);
               setCurrentView('order-form');
@@ -1902,25 +1891,25 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
             settings={settings}
             categories={categories}
             documentLibrary={documentLibrary}
-            checkoutReady={checkoutReady && catalogState==='ready'}
             examRadarItems={examRadarItems}
           />
         )}
 
-        {currentView === 'order-form' && (!checkoutReady || quickOrders.has(serviceId)) && (
+        {currentView === 'order-form' && !checkoutReady && (
           <section className="paper-wrap paper-catalog">
-            <h1>{lang === 'en' ? 'Order assistance' : 'ऑर्डर सहायता'}</h1>
+            <h1>{lang === 'en' ? 'Checking online ordering…' : 'ऑनलाइन ऑर्डर की जाँच जारी है…'}</h1>
             <p className="mt-4">{lang === 'en'
-              ? 'Contact the centre to confirm the service, fee and delivery time.'
-              : 'सेवा, शुल्क और डिलीवरी का समय तय करने के लिए केंद्र से संपर्क करें।'}</p>
+              ? 'If the form does not open, retry your connection.'
+              : 'फॉर्म न खुले तो इंटरनेट कनेक्शन जाँचकर दोबारा कोशिश करें।'}</p>
             <div className="paper-actions">
-              <a className="paper-btn primary" href={selectedService ? serviceOrderUrl(selectedService, lang === 'en') : buildServiceWhatsAppUrl('Service enquiry')}>{rates[serviceId]?.portal ? (lang==='en'?'Official portal':'आधिकारिक पोर्टल') : 'WhatsApp'}</a>
+              <button className="paper-btn primary" onClick={()=>location.reload()}>{lang==='en'?'Retry':'फिर कोशिश करें'}</button>
+              <a className="paper-btn" href={selectedService ? serviceOrderUrl(selectedService, lang === 'en') : buildServiceWhatsAppUrl('Service enquiry')}>{rates[serviceId]?.portal ? (lang==='en'?'Official portal':'आधिकारिक पोर्टल') : 'WhatsApp'}</a>
               <button className="paper-btn" onClick={() => navigate('services')}>{lang === 'en' ? 'Browse services' : 'सेवाएँ देखें'}</button>
             </div>
           </section>
         )}
 
-        {checkoutReady && ((currentView === 'order-form' && !quickOrders.has(serviceId)) ||
+        {checkoutReady && ((currentView === 'order-form') ||
           (currentView === 'order-confirmation' && confirmedOrder)) && (
           <OrderFlowViews key={selectedService?.id} orders={ownRecords(orders,fbUser?.emailVerified?fbUser.uid:undefined)}
             mode={currentView}

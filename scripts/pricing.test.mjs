@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import {preparation} from '../src/data/preparation.ts';
 import {rates,publicService,needsQuote,label} from '../api/_pricing.js';
 import {withBiharServices} from '../src/data/biharServices.ts';
 import {serviceOrderUrl} from '../src/utils/rules.ts';
@@ -9,6 +10,8 @@ import {syncTotals} from './release-prices.mjs';
 const rows = withBiharServices(JSON.parse(readFileSync('scripts/public-catalogue.json')));
 assert.deepEqual(new Set(rows.map(s=>s.id)), new Set(Object.keys(rates)));
 assert.equal(rows.length,62);
+assert.deepEqual(new Set(Object.keys(preparation)),new Set(Object.keys(rates)));
+for(const [en,hi] of Object.values(preparation))assert(en.length>20 && /[अ-ह]/.test(hi));
 assert.equal(enquiries.length,6);
 for(const item of rows) {
   const row=publicService(item);

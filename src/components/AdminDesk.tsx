@@ -1,3 +1,4 @@
+import {feePending,displayFee} from '../utils/orderCare';
 import {displayName,closed,pending} from '../utils/waOrder.js';
 import React, { useEffect, useState } from 'react';
 import {
@@ -170,7 +171,7 @@ export function Overview({
   const largest = Math.max(1, ...days.map((d) => Math.abs(d.value)));
   const active = orders.filter((o) => !closed(o));
   const openDue =
-    active.filter((o) => o.paymentStatus !== 'Verified').reduce((s, o) => s + o.priceInr, 0) +
+    active.filter((o) => !feePending(o) && o.paymentStatus !== 'Verified').reduce((s, o) => s + o.priceInr, 0) +
     (cash?.bills || []).reduce((s, b) => s + (b.voided ? 0 : b.total - b.paid), 0);
   const demand = new Map<string, number>();
   orders
@@ -370,7 +371,7 @@ export function Overview({
                 </small>
               </span>
               <span>
-                {money(o.priceInr)}
+                {displayFee(o,en)}
                 <small>{o.status}</small>
               </span>
             </button>

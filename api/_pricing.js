@@ -96,3 +96,10 @@ export function publicService(row) {
     instructionsHi: row.instructionsHi?.replace(' लागू सरकारी शुल्क अलग है।', ''),
   };
 }
+
+// Legacy catalogue amounts for variable services are not payable totals.
+// The owner publishes a final amount by moving the order to Awaiting Payment.
+export function feePending(order) {
+  return order.paymentMode === 'Fee review' && order.paymentStatus === 'Unpaid' &&
+    !['Awaiting Payment','Cancelled','Delivered','Completed'].includes(order.status);
+}

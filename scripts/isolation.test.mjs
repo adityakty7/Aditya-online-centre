@@ -45,7 +45,7 @@ try {
   await getDoc(doc(guest, 'settings/checkout_v1'));
   await fixtures.doc('users/aoc-customer').set({ uid: 'aoc-customer' });
   await fixtures.doc('services/srv-test').set({ isActive: true, priceInr: 80 });
-  function create(number, price = 80) {
+  function create(number, price = 80, serviceId = 'srv-test', paymentMode = 'Pay at Shop Counter') {
     const batch = writeBatch(user);
     batch.set(doc(user, 'orders', number), {
       orderNumber: number,
@@ -54,7 +54,7 @@ try {
       customerPhone: '9876500123',
       customerEmail: 'customer@example.com',
       customerLocation: 'Kateya',
-      serviceId: 'srv-test',
+      serviceId,
       serviceTitleEn: 'Test service',
       serviceTitleHi: 'Test service',
       serviceCategory: 'resume_biodata',
@@ -70,7 +70,7 @@ try {
       customerInfoReply: '',
       uploadedFileCount: 1,
       hasDeliverable: false,
-      paymentMode: 'Pay at Shop Counter',
+      paymentMode,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -132,6 +132,29 @@ try {
   );
   const ownerEmail = 'adityakty77@gmail.com';
   const admin = client('owner-qa', ownerEmail);
+  const {publishServices}=await import('./publish-services.mjs');
+  const {rates,needsQuote}=await import('../api/_pricing.js');
+  const {readFileSync}=await import('node:fs');
+  const original=JSON.parse(readFileSync('scripts/public-catalogue.json'));
+  for(const row of original) await fixtures.doc('services/'+row.id).set(row);
+  const created=await publishServices(fixtures);
+  assert.equal(created,62-original.length);
+  assert.equal(await publishServices(fixtures),'already applied');
+  for(const [i,id] of Object.keys(rates).entries()){
+    const row=(await getDoc(doc(user,'services',id))).data();
+    assert.equal(row.isActive,true,id);
+    const key='AOC-20261213-T'+String(i).padStart(3,'0');
+    const mode=rates[id].portal?'Free guidance':needsQuote(id)?'Fee review':'UPI QR Instant Scan';
+    await create(key,row.priceInr,id,mode);
+    const saved=(await getDoc(doc(admin,'orders',key))).data();
+    assert.equal(saved.serviceId,id);
+    assert.equal(saved.paymentMode,mode);
+    if(mode==='Fee review'){
+      await updateDoc(doc(admin,'orders',key),{status:'Awaiting Payment',priceInr:145,updatedAt:serverTimestamp()});
+      assert.equal((await getDoc(doc(user,'orders',key))).data().priceInr,145);
+    }
+  }
+  console.log('PASS: all 62 customer orders and admin fee review');
   const unverified = client('pending-qa', ownerEmail, false);
   assert.equal(
     (await getDoc(doc(user, 'orders', number))).data().customerId,

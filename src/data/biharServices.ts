@@ -31,8 +31,13 @@ function service(
   slug: string, category: string, priceInr: number, [estimatedTimeEn, estimatedTimeHi]: Pair,
   [titleEn, titleHi]: Pair, [descEn, descHi]: Pair, docs: Item[], fields: Item[] = [],
 ): DigitalService {
+  // These are assistance requests. Originals stay with the applicant.
+  docs=docs.filter(([key])=>!['aadhaar-card','couple-aadhaar','linked-aadhaar','bank-passbook',
+    'bank-cheque','dbt-bank','pan-card','witness-ids','pmjay-family','medical-proof'].includes(key));
   const documentRequirementsJson = JSON.stringify(docs.map(([key, labelEn, labelHi]) => ({
-    docId: 'doc-' + key, labelEn, labelHi, required: true,
+    docId: 'doc-' + key, labelEn, labelHi, required: false,
+    instructionsEn:'Optional for initial guidance. Cover private numbers before uploading.',
+    instructionsHi:'पहली सहायता के लिए वैकल्पिक। निजी नंबर ढककर ही फ़ाइल जोड़ें।',
     allowedFormats: ['pdf', 'jpg', 'png'], maxSizeKb: 500,
   })));
   const customFieldsJson = JSON.stringify(fields.map(([id, labelEn, labelHi]) => ({
@@ -65,11 +70,12 @@ export const biharServices: DigitalService[] = [
      ['couple-photos', 'Passport-size photos of both', 'दोनों की पासपोर्ट आकार की फोटो'],
      ['wedding', 'Wedding proof or affidavit', 'विवाह का प्रमाण या शपथ पत्र'],
      ['witness-ids', 'IDs of 2 witnesses', '2 गवाहों के पहचान पत्र']]),
-  service('disability-udid', certificates, 99, ['15–30 Working Days', '15–30 कार्यदिवस'],
+  service('disability-udid', certificates, 99, ['Depends on medical assessment', 'चिकित्सा जाँच पर निर्भर'],
     ['Disability Certificate & UDID Card', 'दिव्यांगता प्रमाण पत्र और यूडीआईडी कार्ड'],
-    ['Apply for a disability certificate and a Unique Disability ID using your medical records.',
-     'चिकित्सा दस्तावेज़ों के आधार पर दिव्यांगता प्रमाण पत्र और विशिष्ट दिव्यांगता पहचान पत्र के लिए आवेदन करें।'],
-    [aadhaar, photo, ['medical-proof', 'Medical or hospital proof of disability', 'दिव्यांगता का चिकित्सा या अस्पताल से जारी प्रमाण']]),
+    ['Get help with the UDID application. The medical authority decides eligibility.',
+     'UDID आवेदन में सहायता लें। पात्रता का निर्णय चिकित्सा प्राधिकारी करते हैं।'],
+    [['recent-photo','Photo taken within six months','छह महीने के अंदर की फोटो']],
+    [['request','New certificate, renewal or update?','नया प्रमाण पत्र, नवीनीकरण या सुधार?']]),
   service('bihar-bhu-lagan', records, 49, quick,
     ['Online Bhu-Lagan (Zameen Rasid)', 'ऑनलाइन भू-लगान (ज़मीन की रसीद)'],
     ['Check land rent dues and get a receipt after payment. Confirm the total after checking your dues.',
@@ -104,7 +110,7 @@ export const biharServices: DigitalService[] = [
     ['DigiLocker & APAAR ID Setup', 'डिजिलॉकर और अपार आईडी बनवाएँ'],
     ['Set up DigiLocker and get help linking your APAAR student ID. Enter the OTP yourself.',
      'डिजिलॉकर खाता बनाने और अपार विद्यार्थी आईडी जोड़ने में सहायता लें। ओटीपी खुद भरें।'],
-    [linked], [['roll_code', 'Roll code', 'रोल कोड'], ['roll_number', 'Roll number', 'रोल नंबर']]),
+    [linked], [['request','DigiLocker or APAAR help?','डिजिलॉकर या अपार सहायता?']]),
   service('bihar-farmer-id', 'kisan_agriculture', 149, ['30–60 Mins (Enrolment)', '30–60 मिनट (नामांकन में)'],
     ['Bihar Farmer ID / Kisan Pehchaan Patra (AgriStack)', 'बिहार किसान पहचान पत्र (एग्रीस्टैक किसान आईडी)'],
     ['Enrol for a Bihar Farmer ID in AgriStack using your land details.',
@@ -130,8 +136,7 @@ export const biharServices: DigitalService[] = [
     ['NBPDCL Bihar Electricity Bill, New Connection & Name Change', 'एनबीपीडीसीएल बिहार बिजली बिल, नया कनेक्शन और नाम परिवर्तन'],
     ['Check your NBPDCL bill or apply for a new connection or name change. Confirm the total against your bill or application.',
      'एनबीपीडीसीएल का बिल जाँचें या नए कनेक्शन या नाम परिवर्तन के लिए आवेदन करें। बिल या आवेदन देखकर कुल राशि तय होगी।'], [],
-    [['consumer', 'CA / consumer number or, for a new connection, Aadhaar and property/house proof',
-      'सीए या उपभोक्ता नंबर अथवा नए कनेक्शन के लिए आधार और मकान या संपत्ति का प्रमाण']]),
+    [['request','Bill, new connection or name change?','बिल, नया कनेक्शन या नाम बदलना है?']]),
   service('travel-ticket', 'passport_utilities', 49, quick,
     ['Train, Bus & Flight Ticket Booking Assistance', 'ट्रेन, बस और हवाई टिकट बुकिंग में सहायता'],
     ['Get booking assistance for your route and travel date. Ask for the total for your journey.',
@@ -143,12 +148,12 @@ export const biharServices: DigitalService[] = [
     ['Get help with a PF claim, KYC update or UAN activation on the EPFO portal.',
      'ईपीएफओ पोर्टल पर पीएफ निकासी का दावा करने, केवाईसी अपडेट करने या यूएएन सक्रिय करने में मदद लें।'],
     [linked, pan, ['bank-cheque', 'Bank passbook or cancelled cheque', 'बैंक पासबुक या रद्द किया हुआ चेक']],
-    [['uan', 'UAN number', 'यूएएन नंबर']]),
+    [['request','PF claim, KYC or UAN help?','पीएफ दावा, KYC या UAN सहायता?']]),
   service('ayushman-pmjay', 'worker_welfare', 49, short,
     ['Ayushman Bharat Card (PM-JAY) Check & Download', 'आयुष्मान भारत कार्ड (पीएम-जय) की जाँच और डाउनलोड'],
     ['Check eligibility and download your available Ayushman card. Enter the mobile OTP yourself.',
      'पात्रता जाँचें और उपलब्ध आयुष्मान कार्ड डाउनलोड करें। मोबाइल पर आया ओटीपी खुद भरें।'],
-    [aadhaar, ['pmjay-family', 'Ration card or PM-JAY family ID', 'राशन कार्ड या पीएम-जय परिवार आईडी']]),
+    [], [['request','Eligibility or download help?','पात्रता या डाउनलोड सहायता?']]),
   service('e-shram', 'worker_welfare', 0, short,
     ['e-Shram Card Registration & Update', 'ई-श्रम कार्ड पंजीकरण और अपडेट'],
     ['Register or update your details for free on the official e-Shram portal.',
@@ -158,8 +163,7 @@ export const biharServices: DigitalService[] = [
     ['Udyam (MSME) Registration', 'उद्यम (एमएसएमई) पंजीकरण'],
     ['Register your business for free on the official Udyam portal.',
      'आधिकारिक उद्यम पोर्टल पर अपने व्यवसाय का निःशुल्क पंजीकरण करें।'],
-    [aadhaar, pan], [['business', 'Business name and address', 'व्यवसाय का नाम और पता'],
-      ['account', 'Bank account details (enter only on the official portal)', 'बैंक खाते का विवरण (केवल आधिकारिक पोर्टल पर भरें)']]),
+    [], [['request','What guidance do you need?','आपको किस बात में सहायता चाहिए?']]),
   service('google-business-profile', 'business_growth', 499, ['1–2 Days', '1–2 दिन'],
     ['Google Business Profile (Google Maps) Shop Setup', 'गूगल बिज़नेस प्रोफ़ाइल (गूगल मैप्स) पर दुकान जोड़ें'],
     ['Set up your shop profile with photos and opening hours. Google handles verification separately.',
@@ -174,7 +178,7 @@ export const biharServices: DigitalService[] = [
     [shop, ['products', 'List of services or products', 'सेवाओं या उत्पादों की सूची'], ['contact', 'Contact details', 'संपर्क विवरण']]),
 ];
 
-// These are catalogue listings only. A matching database record owns pricing and checkout.
+// Supplement the initial snapshot only. The live catalogue owns checkout and availability.
 export function withBiharServices(rows: DigitalService[]) {
   const ids = new Set(rows.map(row => row.id));
   return [...rows, ...biharServices.filter(row => !ids.has(row.id))];

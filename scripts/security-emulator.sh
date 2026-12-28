@@ -15,5 +15,5 @@ for i in {1..60}; do
   sleep 1
 done
 grep -q 'Dev App Server is now running' "$log" || { tail "$log"; exit 1; }
-node scripts/isolation.test.mjs
+node --import tsx scripts/isolation.test.mjs
 npm test

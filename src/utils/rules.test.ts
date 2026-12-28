@@ -1437,3 +1437,12 @@ test('QR only appears when an online payment is due',()=>{
   assert.match(paymentNote({...order,paymentStatus:'Pending Verification'},true),/Do not pay again/);
   assert.match(paymentNote({...order,status:'Cancelled'},false),/भुगतान न करें/);
 });
+
+test('Fee review orders wait for the centre before payment',()=>{
+  const item={status:'Submitted',paymentStatus:'Unpaid',priceInr:70,paymentMode:'Fee review'} as const;
+  assert.equal(showPayment(item),false);
+  assert.match(paymentNote(item,true),/Do not pay/);
+  assert.equal(attention(item),'');
+  assert.equal(showPayment({...item,status:'Awaiting Payment'}),true);
+  assert.equal(showPayment({...item,status:'Awaiting Payment',priceInr:0}),false);
+});

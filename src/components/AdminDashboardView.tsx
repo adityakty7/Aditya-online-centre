@@ -1,3 +1,4 @@
+import {feePending,displayFee} from '../utils/orderCare';
 import {SaathiInbox,notifyOrder} from './SaathiInbox';
 import {exactOrder,indiaTime, waSummary, displayName, isWhatsApp as isWA} from '../utils/waOrder.js';
 import '../admin.css';
@@ -2632,7 +2633,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                 </div>
                               </td>
                               <td className="py-3.5 px-3.5 text-right font-mono-tabular font-semibold text-[#101014] whitespace-nowrap">
-                                ₹{ord.priceInr}
+                                {displayFee(ord,en)}
                               </td>
                               <td className="py-3.5 px-3.5 text-xs">
                                 <div className="font-semibold text-[#101014]">
@@ -2733,10 +2734,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                 htmlFor="admin-edit-price"
                                 className="block text-[11px] font-semibold text-[#4A463E] mb-1"
                               >
-                                Price (₹ INR)
+                                {feePending(selectedOrder)?'Confirm full total (₹) and select Awaiting Payment. Current value is provisional.':'Price (₹ INR)'}
                               </label>
                               <input
-                                id="admin-edit-price" disabled={selectedOrder.paymentStatus==='Verified'||selectedOrder.paymentStatus==='Pending Verification'||(isLiveAdmin&&!owner)}
+                                id="admin-edit-price" disabled={selectedOrder.paymentMode==='Free guidance'||selectedOrder.paymentStatus==='Verified'||selectedOrder.paymentStatus==='Pending Verification'||(isLiveAdmin&&!owner)}
                                 type="number"
                                 value={Number.isFinite(editPrice)?editPrice:''}
                                 onChange={(e) =>
@@ -2850,6 +2851,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             type="button"
                             data-testid="admin-save-order-status-btn" disabled={busy||!selectedOrder}
                             onClick={async () => {
+                              if(selectedOrder.paymentMode==='Fee review'&&editStatus==='Awaiting Payment'&&!(editPrice>0)){
+                                setStatusMessage({type:'error',text:'Enter the confirmed total first.'});return;
+                              }
                               if(needsVerification(editStatus,editPrice,selectedOrder.paymentStatus)){
                                 setStatusMessage({type:'error',text:'Verify the payment first.'});return;
                               }
@@ -2880,7 +2884,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           <div className="text-xs font-bold text-[#101014]">
                             Order files and final delivery
                           </div>
-                          {owner&&<OrderBill key={selectedOrder.id} order={selectedOrder} en={lang==='en'}/>}
+                          {owner&&!feePending(selectedOrder)&&selectedOrder.paymentMode!=='Free guidance'&&<OrderBill key={selectedOrder.id} order={selectedOrder} en={lang==='en'}/>}
                           {owner&&<CloseFiles key={selectedOrder.id} order={selectedOrder} history={orderHistory[selectedOrder.orderNumber]}/>}
 
                           <p className="doc-policy">
@@ -3560,7 +3564,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           </div>
                         </td>
                         <td className="py-3.5 px-3.5 text-right font-mono-tabular font-bold text-[#101014]">
-                          ₹{ord.priceInr}
+                          {displayFee(ord,en)}
                         </td>
                         <td className="py-3.5 px-3.5 font-mono-tabular text-xs">
                           {ord.paymentUtr ? (

@@ -1,18 +1,27 @@
 import type {ServiceOrder} from '../types';
+import {feePending} from '../../api/_pricing.js';
+export {feePending};
+export function displayFee(o:State,en:boolean) {
+  if(o.paymentMode==='Free guidance')return en?'Free guidance':'मुफ़्त सहायता';
+  if(o.paymentMode==='Fee review' && o.status==='Cancelled')return en?'Cancelled':'रद्द';
+  return feePending(o) ? (en?'Fee pending':'शुल्क की पुष्टि बाकी है') : '₹'+o.priceInr;
+}
 
 export function ownRecords<T extends {customerId:string}>(rows:T[], uid?:string) {
   return uid ? rows.filter(row=>row.customerId===uid) : [];
 }
-type State=Pick<ServiceOrder,'status'|'paymentStatus'|'priceInr'>;
+type State={paymentMode?:string} & Pick<ServiceOrder,'status'|'paymentStatus'|'priceInr'>;
 export function attention(o:State) {
   if(o.status==='Needs Customer Information') return 'reply';
   if(o.status==='Cancelled'||o.status==='Completed'||o.status==='Delivered') return '';
+  if(feePending(o))return '';
   if(o.paymentStatus==='Rejected') return 'review';
   if(o.paymentStatus==='Unpaid' && o.priceInr>0 && (o.status==='Submitted'||o.status==='Awaiting Payment')) return 'fee';
   return '';
 }
 export function guidance(o:State,en:boolean,held=false) {
   if(['Cancelled','Completed','Delivered','Needs Customer Information'].includes(o.status)) return '';
+  if(feePending(o)||o.paymentMode==='Free guidance')return paymentNote(o,en);
   if(held) return en?'Wait for the final discounted fee before paying.':'छूट के बाद की राशि तय होने तक भुगतान न करें।';
   if(o.paymentStatus==='Pending Verification') return en?'Payment under review. Do not pay again.':'भुगतान की जाँच जारी है। दोबारा भुगतान न करें।';
   if(o.paymentStatus==='Rejected') return en?'Check your payment reference with the centre before paying again.':'दोबारा भुगतान से पहले केंद्र से लेनदेन नंबर की जाँच कराएँ।';
@@ -34,11 +43,13 @@ export function selectedRecord<T extends OrderKey>(rows:T[],input:string,uid?:st
   return rows.find(o=>eligible(o)&&(o.orderNumber.toUpperCase()===key || o.id===input.trim()));
 }
 export function showPayment(o:State & Pick<ServiceOrder,'paymentMode'>) {
-  return o.priceInr>0 && o.paymentStatus==='Unpaid' && o.paymentMode!=='Pay at Shop Counter'
+  return !feePending(o) && o.priceInr>0 && o.paymentStatus==='Unpaid' && o.paymentMode!=='Pay at Shop Counter'
     && ['Submitted','Awaiting Payment','Under Review'].includes(o.status);
 }
 export function paymentNote(o:State & Pick<ServiceOrder,'paymentMode'>,en:boolean) {
   if(o.status==='Cancelled')return en?'Cancelled. Do not pay.':'ऑर्डर रद्द है। भुगतान न करें।';
+  if(feePending(o))return en?'The centre will confirm the total in Track order. Do not pay yet.':'केंद्र कुल शुल्क ट्रैक ऑर्डर में बताएगा। अभी भुगतान न करें।';
+  if(o.paymentMode==='Free guidance')return en?'Free guidance only. Complete registration on the official portal.':'सहायता मुफ़्त है। पंजीकरण आधिकारिक पोर्टल पर खुद करें।';
   if(o.paymentStatus==='Verified')return en?'Payment verified.':'भुगतान की पुष्टि हो गई।';
   if(o.paymentStatus==='Pending Verification')return en?'Checking your payment. Do not pay again.':'भुगतान की जाँच जारी है। दोबारा भुगतान न करें।';
   if(!o.priceInr)return en?'No amount due right now.':'अभी कोई राशि देय नहीं है।';

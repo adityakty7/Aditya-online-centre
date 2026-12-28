@@ -1,4 +1,6 @@
-import {paymentNote,showPayment} from '../utils/orderCare';
+import {rates,needsQuote} from '../../api/_pricing.js';
+import {feeMessage,Preparation} from './Preparation';
+import {displayFee,feePending,paymentNote,showPayment} from '../utils/orderCare';
 import {question, questionHint, intakeFields} from '../utils/orderQuestions';
 import {autoUpload,uploadProblem} from '../utils/autoUpload';
 import { taskFor } from '../utils/serviceFinder';
@@ -291,6 +293,11 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
   const [previewPhoto,setPreviewPhoto]=React.useState('');
   const [tried,setTried] = React.useState(false);
   const en=lang==='en';
+  const tariff=service ? rates[service.id] : undefined;
+  const deferred=!!service && needsQuote(service.id);
+  const [plan,setPlan]=React.useState(Number(initialTask)||0);
+  const selectedPlan=tariff?.choices?.[plan] ?? tariff?.choices?.[0];
+  const fee=tariff?.portal?(en?'Free':'मुफ़्त'):selectedPlan?'₹'+selectedPlan[2]:deferred?(en?'After review':'जाँच के बाद'):'₹'+(service?.priceInr||0);
   const options=choices[service?.id||'']||[];
   const [task,setTask]=React.useState(()=>service ? taskFor(service,initialTask) : '');
   const [consent,setConsent]=React.useState(false);
@@ -445,7 +452,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                   {lang === 'en' ? 'TARIFF & STATUS' : 'सेवा शुल्क और स्थिति'}
                 </div>
                 <div className="text-lg font-bold text-[#F7F3EA] font-mono-tabular mt-1">
-                  ₹{confirmedOrder.priceInr} · {confirmedOrder.status}
+                  {displayFee(confirmedOrder,en)} · {confirmedOrder.status}
                 </div>
               </div>
               {showUpi && <a className="paper-btn primary" href={confirmUpiUri}>
@@ -456,7 +463,8 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
         </section>
 
         <section className="max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-8">
-          <OrderBill en={en} order={confirmedOrder}/>
+          {!feePending(confirmedOrder)&&confirmedOrder.paymentMode!=='Free guidance'&&<OrderBill en={en} order={confirmedOrder}/>}
+          {rates[confirmedOrder.serviceId]?.portal&&<a className="paper-btn primary" href={rates[confirmedOrder.serviceId].portal}>{en?'Open official portal':'आधिकारिक पोर्टल खोलें'}</a>}
           {/* Dynamic UPI QR + WhatsApp Dispatch Card on Confirmation */}
           <div className="rounded-2xl bg-[#101014] text-[#F7F3EA] border border-[#272732] p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
             {showUpi && <div className="md:col-span-4 flex flex-col items-center justify-center bg-white p-4 rounded-xl border-2 border-[#FFB547]">
@@ -734,7 +742,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
   };
 
   const selectedTask=options.find(item=>item[0]===task);
-  const formattedResponsesSummary = (selectedTask?selectedTask[1]+' / '+selectedTask[2]+' · ':'')+customFields
+  const formattedResponsesSummary = (selectedPlan?selectedPlan[0]+' · ₹'+selectedPlan[2]+' | ':'')+(selectedTask?selectedTask[1]+' / '+selectedTask[2]+' · ':'')+customFields
     .map((f) => {
       const val = sanitizeString(customValues[f.id] || 'N/A', 400);
       return `${f.labelEn}: ${val}`;
@@ -880,7 +888,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                 {lang === 'en' ? 'TOTAL' : 'कुल शुल्क'}
               </div>
               <div className="font-mono-tabular text-2xl sm:text-3xl font-extrabold text-[#FFB547]">
-                ₹{service.priceInr}
+                {fee}
               </div>
               <div className="font-mono-tabular text-[11px] text-[#D8D3C8] flex items-center sm:justify-end gap-1 mt-0.5">
                 <Clock className="w-3 h-3 text-[#FF5C35]" />
@@ -1018,6 +1026,14 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
             </div>
 
             <div id="request-start" role="group" aria-label={en?'Service questions':'काम की जानकारी'} tabIndex={-1} style={{margin:0}}/>
+            {tariff?.choices&&<fieldset className="order-options">
+              <legend>{en?'Select an option':'विकल्प चुनें'}</legend>
+              {tariff.choices.map(([a,b,amount],i)=><label key={a}>
+                <input type="radio" name="plan" checked={i===plan} onChange={()=>setPlan(i)}/>
+                {en?a:b} · ₹{amount}
+              </label>)}
+            </fieldset>}
+            {deferred&&<p className="doc-policy">{feeMessage(service.id,en)}</p>}
             {options.length>0&&<fieldset className="order-options">
               <legend>{en?'What do you need?':'आपको कौन सी सहायता चाहिए?'}</legend>
               {options.map(([id,label,hi])=><label key={id}><input type="radio" name="task" value={id} checked={task===id}
@@ -1085,6 +1101,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
             )}
 
             <div id="order-docs" role="group" aria-label={en?'Files and notes':'फ़ाइलें और संदेश'} tabIndex={-1} style={{margin:0}}/>
+            <Preparation id={service.id} en={en}/>
             {!docRequirements.length?<p className="doc-policy">{en?"No files to upload at this step.":"इस कदम पर फ़ाइल जोड़ने की ज़रूरत नहीं है।"}</p>:<div key={task} className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b-2 border-[#101014] pb-3">
                 <div>
@@ -1389,7 +1406,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                 })}
               </div>
 
-              {!options.length && service.id!=='srv-citizen-form-support' && (
+              {!tariff?.portal && !options.length && service.id!=='srv-citizen-form-support' && (
               <div className="p-5 bg-[#EFE9DC] border border-[#DCD4C6] space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
@@ -1742,20 +1759,21 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
               <p>{en?'Staff use files through application completion. Removal afterwards is manual.':'आवेदन पूरा होने तक कर्मचारी फ़ाइलें इस्तेमाल करेंगे। इसके बाद इन्हें कर्मचारी हटाते हैं।'}</p>
               <label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> {en?'Optional — Keep my supporting documents for future orders until I withdraw permission in order tracking.':'छोड़ सकते हैं — ट्रैकिंग में अनुमति वापस लेने तक मेरे सहायक दस्तावेज़ आगे के ऑर्डर के लिए रखें।'}</label>
             </div>}
-            {canSubmitOnline&&<CheckoutOffer key={userProfile?.uid} en={en} price={service.priceInr} first={!orders.some(o=>o.customerId===userProfile?.uid)} onChange={setOffer} onPending={setCheckingOffer} disabled={isSubmitting}/>}
+            {selectedPlan&&<p className="doc-policy">{en?selectedPlan[0]:selectedPlan[1]} · ₹{selectedPlan[2]}</p>}
+            {!deferred&&canSubmitOnline&&<CheckoutOffer key={userProfile?.uid} en={en} price={service.priceInr} first={!orders.some(o=>o.customerId===userProfile?.uid)} onChange={setOffer} onPending={setCheckingOffer} disabled={isSubmitting}/>}
             <div data-testid="upi-payment-summary-card" className="rounded-2xl border border-[#272732] bg-[#101014] p-5 text-white sm:p-7">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
                 <h3 className="font-display text-xl font-extrabold">
                   {lang === 'en' ? 'Total' : 'कुल शुल्क'}
                 </h3>
-                <span className="font-mono-tabular text-2xl font-extrabold">₹{service.priceInr-(offer?.off||0)}</span>
+                <span className="font-mono-tabular text-2xl font-extrabold">{deferred?fee:'₹'+(service.priceInr-(offer?.off||0))}</span>
               </div>
               <p className="mt-2 text-sm text-[#D8D3C8]">
-                {lang === 'en'
+                {deferred?feeMessage(service.id,en):lang === 'en'
                   ? 'Submit your order first. Payment options appear after the centre receives your order and gives you an Order ID.'
                   : 'पहले ऑर्डर भेजें। सेंटर को ऑर्डर मिलने और ऑर्डर आईडी बनने के बाद भुगतान विकल्प दिखेंगे।'}
               </p>
-              <fieldset disabled={isSubmitting} className="mt-4">
+              {!deferred&&<fieldset disabled={isSubmitting} className="mt-4">
                 <legend className="mb-2 text-xs font-bold text-[#FFB547]">
                   {lang === 'en' ? 'Preferred payment method' : 'पसंदीदा भुगतान माध्यम'}
                 </legend>
@@ -1771,7 +1789,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                     </label>
                   ))}
                 </div>
-              </fieldset>
+              </fieldset>}
             </div>
             {!canSubmitOnline && (
               <p className="text-sm text-[#4A463E]">
