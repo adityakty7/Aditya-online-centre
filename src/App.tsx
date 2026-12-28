@@ -1,4 +1,5 @@
-import {ownRecords} from './utils/orderCare';
+import {canCustomerCancelOrder,canCustomerSubmitUtr,validateUpiUtr} from './utils/rules';
+import {ownRecords,selectedRecord} from './utils/orderCare';
 import { publicService, needsQuote, rates } from '../api/_pricing.js';
 import { biharServices, withBiharServices } from './data/biharServices';
 import {business,referralCode,type Offer} from './utils/business';
@@ -790,15 +791,12 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
     return () => unsubscribe();
   }, [authReady, fbUser, isLiveAdmin]);
 
-  const inspectedId = (currentView==='admin'||currentView==='track-order'||currentView==='dashboard') ?
-    orders.find(o=>o.orderNumber===selectedOrderNumber||o.id===selectedOrderNumber)?.id : undefined
-  // 4. Load Subcollection Files & History for Active Order when Authenticated
+  const inspectingAdmin=currentView==='admin' && isLiveAdmin;
+  const targetOrder = (inspectingAdmin || currentView==='track-order')
+    ? selectedRecord(orders,selectedOrderNumber,fbUser?.uid,inspectingAdmin) : undefined;
+  const inspectedId=targetOrder?.id;
   React.useEffect(() => {
-    if (!authReady || !fbUser || !inspectedId || !selectedOrderNumber) return;
-    const targetOrder = orders.find(
-      (o) => o.orderNumber === selectedOrderNumber || o.id === selectedOrderNumber
-    );
-    if (!targetOrder) return;
+    if (!authReady || !fbUser || !targetOrder || !inspectedId) return;
 
     const filesQuery = isLiveAdmin
       ? collection(db, 'orders', targetOrder.id, 'files')
@@ -880,7 +878,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
       unsubFiles();
       unsubHistory();
     };
-  }, [authReady, fbUser, isLiveAdmin, selectedOrderNumber, inspectedId]);
+  }, [authReady, fbUser, isLiveAdmin, inspectingAdmin, inspectedId]);
 
   // Handlers
   // Account entry points go to the dashboard. Checkout, tracking and staff
@@ -1176,7 +1174,14 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
     const cleanUtr = sanitizeString(utr, 60);
     const orderRef = doc(db, 'orders', order.id);
     try {
-      const batch = writeBatch(db);
+      await runTransaction(db, async batch=>{
+      const live=(await batch.get(orderRef)).data();
+      if(!live || live.customerId!==customer.uid || live.priceInr!==order.priceInr ||
+         live.paymentMode==='Pay at Shop Counter' || !(live.priceInr>0) ||
+         !validateUpiUtr(cleanUtr).valid || !canCustomerSubmitUtr(live.status,live.paymentStatus) ||
+         live.paymentStatus!==order.paymentStatus || (live.paymentUtr||'')!==(order.paymentUtr||'')){
+        throw Error('Payment state changed');
+      }
       batch.update(orderRef, {
         paymentUtr: cleanUtr,
         paymentStatus: 'Pending Verification',
@@ -1213,7 +1218,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
         createdAt: serverTimestamp(),
       });
 
-      await batch.commit();
+      });
     } catch {
       throw new Error(lang === 'en'
         ? 'We could not submit your transaction reference. Please try again without paying again.'
@@ -1276,9 +1281,11 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
     if (fbUser && fbUser.emailVerified) {
       const orderRef = doc(db, 'orders', order.id);
       try {
-        await updateDoc(orderRef, {
-          status: 'Cancelled',
-          updatedAt: serverTimestamp(),
+        await runTransaction(db, async tx=>{
+          const live=(await tx.get(orderRef)).data();
+          if(!live || live.customerId!==fbUser.uid || live.status!==order.status ||
+             !canCustomerCancelOrder(live.status,live.paymentStatus)) throw Error('Refresh this order');
+          tx.update(orderRef,{status:'Cancelled',updatedAt:serverTimestamp()});
         });
       } catch (err) {
         handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`);
@@ -1317,8 +1324,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
 
     if(updates.status==='Needs Customer Information' && !updates.missingInfoRequest && !order.missingInfoRequest)throw Error('Describe the missing information')
     if(needsVerification(nextStatus,updates.priceInr??order.priceInr,updates.paymentStatus??order.paymentStatus)){
-      window.alert(lang==='en'?'Verify payment before starting or delivering paid work.':'काम शुरू करने या फ़ाइल देने से पहले भुगतान सत्यापित करें।');
-      return;
+      throw new Error(lang==='en'?'Verify payment before starting or delivering paid work.':'काम शुरू करने या फ़ाइल देने से पहले भुगतान सत्यापित करें।');
     }
 
     if (fbUser && isLiveAdmin) {
@@ -1392,8 +1398,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
     }
   ) => {
     if(needsVerification('Delivered',order.priceInr,order.paymentStatus)){
-      window.alert(lang==='en'?'Verify payment before uploading the final file.':'अंतिम फ़ाइल से पहले भुगतान सत्यापित करें।');
-      return;
+      throw new Error(lang==='en'?'Verify payment before uploading the final file.':'अंतिम फ़ाइल से पहले भुगतान सत्यापित करें।');
     }
     const fileId = `deliv-${Date.now()}`;
     const nowIso = new Date().toISOString();
@@ -1906,7 +1911,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
 
         {checkoutReady && ((currentView === 'order-form' && !quickOrders.has(serviceId)) ||
           (currentView === 'order-confirmation' && confirmedOrder)) && (
-          <OrderFlowViews key={selectedService?.id} orders={orders}
+          <OrderFlowViews key={selectedService?.id} orders={ownRecords(orders,fbUser?.emailVerified?fbUser.uid:undefined)}
             mode={currentView}
             lang={lang}
             service={selectedService}

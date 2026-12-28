@@ -1,3 +1,4 @@
+import {paymentNote,showPayment} from '../utils/orderCare';
 import {question, questionHint, intakeFields} from '../utils/orderQuestions';
 import {autoUpload,uploadProblem} from '../utils/autoUpload';
 import { taskFor } from '../utils/serviceFinder';
@@ -369,7 +370,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
   // MODE: ORDER CONFIRMATION CERTIFICATE
   // ============================================================================
   if (mode === 'order-confirmation' && confirmedOrder) {
-    const confirmUpiUri = settings.isUpiConfigured && confirmedOrder.status!=='Cancelled' && confirmedOrder.paymentStatus==='Unpaid' && confirmedOrder.paymentMode !== 'Pay at Shop Counter' ? buildDynamicUpiUri({
+    const confirmUpiUri = settings.isUpiConfigured && showPayment(confirmedOrder) ? buildDynamicUpiUri({
       upiId: settings.upiId,
       payeeName: settings.payeeName,
       amountInr: confirmedOrder.priceInr,
@@ -496,9 +497,9 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                   : 'भुगतान और ऑर्डर सहायता'}
               </h2>
               <p className="text-xs sm:text-sm text-[#D8D3C8] leading-relaxed">
-                {lang === 'en'
+                {paymentNote(confirmedOrder,en)||(lang === 'en'
                   ? (showUpi ? 'Pay the exact fee with UPI and submit your transaction reference on the tracking page.' : 'Contact the centre with your order number for payment instructions.')
-                  : (showUpi ? 'UPI से तय शुल्क दें और ट्रैकिंग पेज पर अपना ट्रांजेक्शन नंबर जमा करें।' : 'भुगतान की जानकारी के लिए अपना ऑर्डर नंबर लेकर सेंटर से संपर्क करें।')}
+                  : (showUpi ? 'UPI से तय शुल्क दें और ट्रैकिंग पेज पर अपना ट्रांजेक्शन नंबर जमा करें।' : 'भुगतान की जानकारी के लिए अपना ऑर्डर नंबर लेकर सेंटर से संपर्क करें।'))}
               </p>
               {showUpi && <p className="text-sm text-[#F7F3EA] break-all">
                 {settings.payeeName} · {settings.upiId}

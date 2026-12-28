@@ -968,6 +968,7 @@ test('6 Functional Upgrades: Exam Radar, Student Utility Lab, Live Draft Preview
   });
   assert.equal(waDispatch.startsWith('https://wa.me/916206800799?text='), true);
   assert.match(decodeURIComponent(waDispatch), /AOC-20261018-D101/);
+  assert.doesNotMatch(decodeURIComponent(waDispatch), /Ramesh|9876543210|Resume|Dynamic UPI/);
 
   // 5. Shop Visit Token / Appointment Booker
   assert.equal(SHOP_TIME_SLOTS.length, 3);
@@ -1399,4 +1400,40 @@ test('Service and reference search in both languages',()=>{
   const o={orderNumber:'AOC-42',serviceTitleHi:'निवास प्रमाण पत्र',serviceTitleEn:'Residence'};
   for(const q of [' aoc-42 ','निवास','RESI']) assert.ok(matchesOrder(o,q));
   assert.equal(matchesOrder(o,'PAN'),false);
+});
+
+import {selectedRecord,showPayment,paymentNote} from './orderCare';
+test('Tracking and attachment selection agree across case, spaces and account changes',()=>{
+  const row={customerId:'customer',orderNumber:'AOC-123-A',id:'doc1'};
+  const other={customerId:'other',orderNumber:'AOC-123-B',id:'doc2'};
+  const rows=[other,row];
+  assert.equal(selectedRecord(rows,'  aoc-123-a ','customer'),row);
+  assert.equal(selectedRecord(rows,'','customer'),row);
+  assert.equal(selectedRecord(rows,'doc2','customer'),undefined);
+  assert.equal(selectedRecord(rows,'doc2','staff',true),other);
+  assert.equal(selectedRecord(rows,'AOC-123-A'),undefined);
+  assert.equal(selectedRecord(rows,'AOC-1','customer'),undefined);
+});
+test('Payment and cancellation lock when paid or awaiting verification',()=>{
+  for(const status of ['Submitted','Under Review','Awaiting Payment','Payment Verification']){
+    for(const payment of ['Verified','Pending Verification']){
+      assert.equal(canCustomerCancelOrder(status,payment),false);
+      assert.equal(canCustomerSubmitUtr(status,payment),false);
+    }
+  }
+  assert.ok(canCustomerSubmitUtr('Awaiting Payment','Rejected'));
+  assert.equal(canCustomerSubmitUtr('Submitted','unknown'),false);
+});
+test('QR only appears when an online payment is due',()=>{
+  const order={status:'Submitted',paymentStatus:'Unpaid',priceInr:150} as const;
+  assert.equal(showPayment(order),true);
+  for(const status of ['Cancelled','Completed','Delivered','Needs Customer Information','Payment Verification'] as const){
+    assert.equal(showPayment({...order,status}),false);
+  }
+  for(const paymentStatus of ['Pending Verification','Verified','Rejected'] as const)
+    assert.equal(showPayment({...order,paymentStatus}),false);
+  assert.equal(showPayment({...order,priceInr:0}),false);
+  assert.equal(showPayment({...order,paymentMode:'Pay at Shop Counter'}),false);
+  assert.match(paymentNote({...order,paymentStatus:'Pending Verification'},true),/Do not pay again/);
+  assert.match(paymentNote({...order,status:'Cancelled'},false),/भुगतान न करें/);
 });

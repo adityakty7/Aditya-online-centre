@@ -160,7 +160,8 @@ export function isDuplicateSubmission(
   return lastSignature === currentSignature && nowMs - lastTimestampMs < windowMs;
 }
 
-export function canCustomerCancelOrder(status: string): boolean {
+export function canCustomerCancelOrder(status: string, paymentStatus='Unpaid'): boolean {
+  if (paymentStatus !== 'Unpaid' && paymentStatus !== 'Rejected') return false;
   return (
     status === 'Submitted' ||
     status === 'Under Review' ||
@@ -169,7 +170,7 @@ export function canCustomerCancelOrder(status: string): boolean {
 }
 
 export function canCustomerSubmitUtr(status: string, paymentStatus: string): boolean {
-  if (paymentStatus === 'Verified') return false;
+  if (paymentStatus !== 'Unpaid' && paymentStatus !== 'Rejected') return false;
   return (
     status === 'Submitted' ||
     status === 'Under Review' ||
@@ -2371,17 +2372,11 @@ export function buildOrderWhatsAppDispatchUrl(params: {
 }): string {
   const digits = String(params.whatsappNumber || '6206800799').replace(/\D/g, '');
   const fullPhone = digits.length === 10 ? `91${digits}` : digits || '916206800799';
-  const tariff = Number(params.amountInr ?? params.totalTariffInr) || 0;
+  // A WhatsApp deep link can be retained in browser history. Share only the reference.
   const lines = [
-    `Hello Aditya Online Center (Kateya),`,
-    `I have submitted an online service order:`,
-    `• Order ID: ${params.orderNumber || 'PENDING-ID'}`,
-    `• Customer Name: ${params.customerName || 'Customer'}${params.customerPhone ? ` (${params.customerPhone})` : ''}`,
-    `• Selected Service: ${params.serviceTitle || 'Digital Service'}`,
-    `• Total Price: ₹${tariff}`,
-    `• Payment Mode: ${params.paymentMode || 'UPI QR / Manual Verification'}`,
-    ...(params.hasVoiceNote ? [`• Voice Instructions: Attached in Portal`] : []),
-    `Please verify my dossier and confirm processing.`,
+    'Hello Aditya Online Centre,',
+    'Please help me with my order.',
+    `Order ID: ${params.orderNumber || 'PENDING-ID'}`,
   ];
   return `https://wa.me/${fullPhone}?text=${encodeURIComponent(lines.join('\n'))}`;
 }

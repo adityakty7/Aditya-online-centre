@@ -1,4 +1,4 @@
-import {attention,guidance,matchesOrder} from '../utils/orderCare';
+import {attention,guidance,matchesOrder,selectedRecord,paymentNote,showPayment} from '../utils/orderCare';
 import {autoUpload,uploadProblem} from '../utils/autoUpload';
 import {business,type Offer} from '../utils/business'
 import {Rewards} from './Rewards';
@@ -196,15 +196,21 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
     }
   }, [userProfile]);
 
-  const activeOrder = React.useMemo(() => {
-    const orderNumber = selectedOrderNumber.trim().toUpperCase();
-    if (orderNumber) {
-      return orders.find((order) => order.orderNumber.toUpperCase() === orderNumber) ||
-        (!verifiedCustomerId && DEMO_SAMPLE_ORDERS.find((order) => order.orderNumber === orderNumber)) ||
-        null;
-    }
-    return orders[0] || null;
-  }, [orders, selectedOrderNumber, verifiedCustomerId]);
+  const activeOrder = verifiedCustomerId
+    ? selectedRecord(orders,selectedOrderNumber,verifiedCustomerId)
+    : DEMO_SAMPLE_ORDERS.find(o=>o.orderNumber===selectedOrderNumber.trim().toUpperCase());
+  const [saving,setSaving]=React.useState(false);
+  const actionLock=React.useRef(false);
+  const orderVersion=React.useRef(0);
+  React.useEffect(()=>{orderVersion.current++;},[activeOrder?.id]);
+
+
+
+
+
+
+
+
 
   const [upload,attach]=React.useState<File>()
   const [sending,send]=React.useState(false)
@@ -256,7 +262,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
 
   const handleUpiSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (processing || !activeOrder || !canPayOrder) return;
+    if(processing||actionLock.current||!activeOrder||!canPayOrder||!canCustomerSubmitUtr(activeOrder.status,activeOrder.paymentStatus))return;
     setFeedbackMsg(null);
     const check = validateUpiUtr(utrInput);
     if (!check.valid) {
@@ -266,12 +272,15 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
       });
       return;
     }
+    actionLock.current=true;setSaving(true);
+    const version=orderVersion.current;
     try {
       await onSubmitUpiPayment(
         activeOrder,
         utrInput.trim(),
         receiptUpload || undefined
       );
+      if(version!==orderVersion.current)return;
       setUtrInput('');
       setReceiptUpload(null);
       setFeedbackMsg({
@@ -282,12 +291,13 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
             : 'UPI ट्रांजेक्शन नंबर दर्ज हो गया है। एडमिन द्वारा जांच किए जाने तक भुगतान सत्यापन लंबित रहेगा।',
       });
     } catch (err) {
+      if(version!==orderVersion.current)return;
       setFeedbackMsg({
         type: 'error',
         text:
           err instanceof Error ? err.message : 'Payment submission failed.',
       });
-    }
+    } finally {actionLock.current=false;setSaving(false)}
   };
 
   const handleInfoReplySubmit = async (e: React.FormEvent) => {
@@ -305,8 +315,11 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
       });
       return;
     }
+    if(sending||processing||actionLock.current)return;
+    const version=orderVersion.current;
+    actionLock.current=true;
     try {
-      if(sending||processing)return
+
       send(true)
       let replacement
       if(upload){
@@ -316,6 +329,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
         replacement={fileName:sanitizeString(upload.name,140),sizeBytes:upload.size,mimeType:upload.type,dataUrl}
       }
       await onSubmitCustomerInfoReply(activeOrder, cleanReply,replacement);
+      if(version!==orderVersion.current)return;
       attach(undefined)
       setInfoReplyInput('');
       setFeedbackMsg({
@@ -326,11 +340,12 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
             : 'जानकारी भेज दी गई है।',
       });
     } catch (err) {
+      if(version!==orderVersion.current)return;
       setFeedbackMsg({
         type: 'error',
-        text: 'Could not send. Check the file and order status.',
+        text: lang==='en'?'Could not send. Check the file and order status.':'भेज नहीं सके। फ़ाइल और ऑर्डर की स्थिति जाँचें।',
       });
-    }finally{send(false)}
+    }finally{actionLock.current=false;send(false)}
   };
 
   // ============================================================================
@@ -807,12 +822,20 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                     </div>
                   </div>
 
-                  {canCustomerCancelOrder(activeOrder.status) && (
+                  {verifiedCustomerId&&canCustomerCancelOrder(activeOrder.status,activeOrder.paymentStatus)&& (
                     <button
-                      type="button"
+                      type="button" disabled={saving||sending||processing}
                       onClick={async () => {
                         if(!window.confirm(en?'Cancel order '+activeOrder.orderNumber+'?':'ऑर्डर '+activeOrder.orderNumber+' रद्द करें?')) return;
-                        await onCancelOrder(activeOrder);
+                        if(actionLock.current)return;
+                        const version=orderVersion.current;
+                        actionLock.current=true;setSaving(true);
+                        try{await onCancelOrder(activeOrder)}
+                        catch{
+                          if(version===orderVersion.current)setFeedbackMsg({type:'error',text:en?'Could not cancel. Refresh and check the order.':'रद्द नहीं हुआ। रीफ़्रेश करके स्थिति देखें।'});
+                          return;
+                        }finally{actionLock.current=false;setSaving(false)}
+                        if(version!==orderVersion.current)return;
                         setFeedbackMsg({
                           type: 'success',
                           text:
@@ -915,7 +938,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                       className="w-full px-3.5 py-2 bg-[#FFFDF9] border border-amber-400 text-sm text-[#101014]"
                     />
                     <button
-                      type="submit" disabled={processing}
+                      type="submit" disabled={processing||saving||sending}
                       className="min-h-[44px] px-5 py-2 bg-amber-900 hover:bg-black text-white text-xs font-mono-tabular font-bold uppercase tracking-wider transition-colors flex items-center gap-2"
                     >
                       <Send className="w-3.5 h-3.5" />
@@ -961,8 +984,8 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                     <button disabled={retrying} onClick={()=>{if(confirm('Continue at ₹'+activeOrder.priceInr+' without discount?')){sessionStorage.removeItem(retryKey);refresh()}}}>{en?'Continue at full price':'बिना छूट आगे बढ़ें'}</button></div>}
                   {/* Pay only for a confirmed, unpaid order owned by this account. */}
                   {canPayOrder &&
-                    activeOrder.paymentStatus !== 'Pending Verification' &&
-                    canCustomerSubmitUtr(activeOrder.status, activeOrder.paymentStatus) && (() => {
+                  showPayment(activeOrder) && (() => {
+
                     const trackUpiUri = buildDynamicUpiUri({
                       upiId: settings.upiId,
                       payeeName:
@@ -1074,6 +1097,8 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                       </div>
                     </div>
                   </div>
+                ) : activeOrder.paymentStatus==='Pending Verification'||activeOrder.status==='Cancelled'||(!canPayOrder&&paymentNote(activeOrder,en)) ? (
+                  <p role="status">{paymentNote(activeOrder,en)}</p>
                 ) : !canPayOrder ? (
                   <p className="border border-[#DCD4C6] bg-[#F7F3EA] p-4 text-sm text-[#4A463E]">
                     {isDemoOrder
@@ -1091,6 +1116,7 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                   </div>
                 ) : (
                   <form onSubmit={handleUpiSubmit} className="space-y-4 pt-2">
+                    {activeOrder.paymentStatus==='Rejected'&&<p role="alert">{paymentNote(activeOrder,en)}</p>}
                     <div>
                       <label
                         htmlFor="upi-utr-input"
@@ -1126,16 +1152,16 @@ export const CustomerPortalViews: React.FC<CustomerPortalViewsProps> = ({
                         <input
                           type="file"
                           accept=".pdf,.jpg,.jpeg,.png"
-                          disabled={processing} onChange={e=>prepareUpload(e,true)}
+                          disabled={processing||saving||sending} onChange={e=>prepareUpload(e,true)}
                           className="sr-only"
                         />
                       </label>
 
                       <button
-                        type="submit" disabled={processing}
+                        type="submit" disabled={processing||saving||sending}
                         className="min-h-[42px] px-5 py-2 bg-[#FF5C35] hover:bg-[#E54922] text-white text-xs font-bold transition-colors whitespace-nowrap"
                       >
-                        {lang === 'en'
+                        {saving?(en?'Submitting…':'भेज रहे हैं…'):lang === 'en'
                           ? 'Submit UTR for Verification'
                           : 'सत्यापन के लिए UTR जमा करें'}
                       </button>
