@@ -36,6 +36,7 @@ export async function account(token) {
   return {
     authTime: claims.auth_time,
     uid: user.localId,
+    verifiedEmail: user.email,
     owner: user.email === 'adityakty77@gmail.com',
   };
 }

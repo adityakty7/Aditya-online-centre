@@ -48,6 +48,17 @@ export default async function handler(req, res) {
     rejectBurst(res);
     return;
   }
+  if (b.action === 'orderEmail') {
+    if (process.env.VERCEL_ENV !== 'production' || !process.env.AOC_GMAIL_APP_PASSWORD)
+      return res.status(200).json({state:'inactive'});
+    try {
+      const {orderEmail} = await import('./_orderEmail.js');
+      const state = await orderEmail(db, actor, b);
+      return res.status(200).json({state});
+    } catch {
+      return res.status(503).json({state:'unavailable'});
+    }
+  }
   if (b.action === 'backups') {
     if (!actor?.owner || (b.enable === true && Date.now() / 1000 - actor.authTime > 300))
       return res.status(403).end();

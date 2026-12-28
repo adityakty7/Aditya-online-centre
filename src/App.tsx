@@ -1098,6 +1098,8 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
       if (auth.currentUser?.uid !== customer.uid) return;
 
       // Confirmation is independent of pricing and must never turn a saved order into a failed order.
+      // An email failure must not trigger order resubmission or block checkout.
+      void business('orderEmail',{id:orderNumber,lang}).catch(()=>{});
       if (payload.whatsappReceipt) {
         setReceipt({id:orderNumber,state:'pending'});
         const send = async () => {

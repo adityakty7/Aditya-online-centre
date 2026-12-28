@@ -92,6 +92,7 @@ export async function business<T>(action: string, data: object = {}): Promise<T>
     method: 'POST',
     headers,
     body: JSON.stringify({ ...data, action }),
+    keepalive: action === 'orderEmail',
     cache: 'no-store',
     signal: AbortSignal.timeout(18000),
   });
