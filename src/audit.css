@@ -53,3 +53,39 @@
   #root:empty::before, .route-loading::before { animation: route-spin .8s linear infinite; }
 }
 @keyframes route-spin { to { transform: rotate(1turn); } }
+
+/* Keep the native top layer and its scrolling area usable at 200% zoom. */
+dialog[data-aoc-modal] {
+  margin:0; border:0; width:100%; max-width:none; height:100%; height:100dvh;
+  max-height:none; overflow-y:auto; overscroll-behavior:contain;
+}
+dialog[data-aoc-modal]::backdrop { background:transparent }
+body:has(dialog[open]) { overflow:hidden }
+#main-content {scroll-margin-top:5rem}
+#main-content:focus {outline:none}
+.paper-shell :is(a,button,input,textarea,select,summary,[tabindex]):focus-visible {
+  outline:3px solid #1659a9!important;outline-offset:3px;
+  box-shadow:0 0 0 4px white!important;
+  scroll-margin-block:6rem 8rem;
+}
+.paper-shell label:has(input[type=file]:focus-visible){
+  outline:3px solid #1659a9;outline-offset:3px;
+}
+[data-order-entry] :is(button,input,select,textarea)[aria-invalid=true] {
+  outline:2px solid #a61919;outline-offset:2px;
+}
+@media (max-width: 767px) {
+  .paper-shell :is(input:not([type=checkbox],[type=radio],[type=range],[type=hidden]),select,textarea):not(.sr-only) {
+    font-size:max(16px,1rem);
+  }
+  .paper-shell dialog[data-aoc-modal] button {min-height:44px}
+}
+html.a11y-large-text .paper-shell:not([data-view=admin]) :is(p,li,label,button,summary,input,textarea,select):not(.sr-only) {
+  overflow-wrap:anywhere;
+}
+html.a11y-large-text .paper-shell :is([data-order-entry],.biz.panel,dialog[data-aoc-modal]) :is(.text-xs,.text-sm,label,button):not(.sr-only){
+  font-size:1rem; line-height:1.55;white-space:normal;
+}
+@media (forced-colors:active){
+  .paper-shell :focus-visible {outline:3px solid Highlight!important}
+}

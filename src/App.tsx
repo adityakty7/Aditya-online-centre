@@ -1,3 +1,4 @@
+import {ModalSurface} from './components/ModalSurface';
 import {canCustomerCancelOrder,canCustomerSubmitUtr,validateUpiUtr} from './utils/rules';
 import {ownRecords,selectedRecord} from './utils/orderCare';
 import { publicService, needsQuote, rates } from '../api/_pricing.js';
@@ -155,7 +156,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
 
   React.useEffect(() => {
     if (typeof document !== 'undefined') {
-      document.documentElement.lang = lang;
+
       document.documentElement.setAttribute('lang', lang);
     }
     try {
@@ -283,6 +284,16 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
   const localDetail = currentView === 'service-detail' && quickOrders.has(serviceId);
   const selectedService=displayedServices.find(item=>item.isActive&&item.id===serviceId)??null;
   const historyKey=React.useRef('');
+  const previousView=React.useRef(currentView);
+  React.useEffect(()=>{
+    if(previousView.current===currentView)return;
+    previousView.current=currentView;
+    if(location.hash || document.querySelector('dialog[open]'))return;
+    const main=document.getElementById('main-content');
+    if(main && (document.activeElement===document.body || !main.contains(document.activeElement))){
+      main.focus({preventScroll:true});
+    }
+  },[currentView]);
   React.useEffect(()=>{
     function restore() {
       const route=readRoute(location.search,location.pathname);
@@ -1790,7 +1801,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
       <a
         href="#main-content"
         data-testid="skip-to-main-link"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[#FF5C35] focus:text-white focus:font-bold focus:text-xs focus:shadow-[0_12px_28px_rgba(255,92,53,0.45)] focus:outline-2 focus:outline-offset-2 focus:outline-[#FFB547]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[#9f310d] focus:text-white focus:font-bold focus:text-base focus:shadow-[0_12px_28px_rgba(255,92,53,0.45)] focus:outline-2 focus:outline-offset-2 focus:outline-[#FFB547]"
       >
         {lang === 'en' ? 'Skip to main content' : 'मुख्य सामग्री पर जाएं'}
       </a>
@@ -1814,7 +1825,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
         onOpenBackupModal={() => setBackupModalOpen(true)}
       />
 
-      <main id="main-content" className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1">
         <React.Suspense fallback={<p role="status" className="route-state route-loading">{lang==='en'?'Loading…':'लोड हो रहा है…'}</p>}>
         {((needsService && !selectedService)||((needsService||currentView==='services')&&catalogState!=='ready'&&
           !useSnapshot && !localDetail)) ?
@@ -2054,7 +2065,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
 
       {/* Google sign-in and account details */}
       {authModalOpen && (
-        <div
+        <ModalSurface dismiss={()=>setAuthModalOpen(false)}
           role="dialog"
           aria-modal="true"
           aria-labelledby="auth-modal-title"
@@ -2081,7 +2092,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
               </div>
               <button
                 type="button"
-                aria-label="Close account modal"
+              aria-label={lang==='en'?'Close account':'खाता विंडो बंद करें'}
                 onClick={() => setAuthModalOpen(false)}
                 className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[#4A463E] hover:bg-[#F0EAE0]"
               >
@@ -2185,19 +2196,19 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
               </div>
             )}
           </div>
-        </div>
+        </ModalSurface>
       )}
 
       {/* Server-Authorized Firebase Admin Login Modal */}
       {staffPinModalOpen && (
-        <div
+        <ModalSurface dismiss={()=>setStaffPinModalOpen(false)}
           role="dialog"
           aria-modal="true"
           aria-labelledby="staff-pin-modal-title"
           data-testid="staff-pin-modal"
           className="fixed inset-0 z-50 bg-[#07080C]/85 backdrop-blur-md flex items-center justify-center p-4"
         >
-          <div className="bg-[#121721] border border-white/15 rounded-2xl max-w-md w-full p-6 space-y-5 text-white shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+          <div className="my-auto bg-[#121721] border border-white/15 rounded-2xl max-w-md w-full p-6 space-y-5 text-white shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
             <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
               <div className="flex items-center gap-2.5">
                 <BrandLogo variant="badge" lang={lang} showSubtitle={false} priority />
@@ -2219,7 +2230,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
               </div>
               <button
                 type="button"
-                aria-label="Close staff admin modal"
+              aria-label={lang==='en'?'Close admin login':'एडमिन लॉगिन बंद करें'}
                 onClick={() => setStaffPinModalOpen(false)}
                 className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[#B8B2A6] hover:text-white hover:bg-white/10"
               >
@@ -2257,7 +2268,7 @@ export default function App({ path, seed }: { path?: string; seed?: DigitalServi
               </button>
             </div>
           </div>
-        </div>
+        </ModalSurface>
       )}
 
       {/* Project Source Code & Google Drive Cloud Backup Modal */}

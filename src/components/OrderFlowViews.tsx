@@ -296,7 +296,13 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
   const [consent,setConsent]=React.useState(false);
   const revision=React.useRef(0);
   const [reading,setReading]=React.useState(0);
+  const stepHeading=React.useRef<HTMLHeadingElement>(null);
+  const previousStep=React.useRef(step);
   React.useLayoutEffect(()=>{
+    if(previousStep.current!==step){
+      previousStep.current=step;
+      stepHeading.current?.focus({preventScroll:true});
+    }
     window.scrollTo({top:0,behavior:'instant'});
   },[step,mode]);
   const customFields: ServiceCustomField[] = React.useMemo(() => {
@@ -770,6 +776,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
           ? 'Could not submit order. Please check your inputs.'
           : 'ऑर्डर जमा करने में समस्या हुई। कृपया पुनः प्रयास करें।'
       );
+      requestAnimationFrame(()=>document.getElementById('order-error')?.focus());
     }
   };
 
@@ -891,7 +898,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
       <section className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
         {errorMsg && (
           <div
-            role="alert"
+            role="alert" id="order-error" tabIndex={-1}
             className="mb-8 p-4 bg-red-50 border-l-4 border-red-600 text-sm text-red-900 flex items-start gap-2.5"
           >
             <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
@@ -905,7 +912,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
             className="space-y-12"
             noValidate
           >
-            {previewPhoto && <dialog ref={node=>{if(node&&!node.open)node.showModal()}} onClose={()=>setPreviewPhoto('')} className="max-w-[95vw] rounded-xl p-3 m-auto">
+            {previewPhoto && <dialog aria-label={en?'Selected photo':'चुनी हुई फोटो'} ref={node=>{if(node&&!node.open)node.showModal()}} onClose={()=>setPreviewPhoto('')} className="max-w-[95vw] rounded-xl p-3 m-auto">
               <button className="font-bold min-h-[44px]" type="button" onClick={()=>setPreviewPhoto('')}>{en?'Close photo':'फोटो बंद करें'}</button>
               <img src={previewPhoto} className="max-h-[70vh] max-w-full object-contain" alt={en?'Selected photo':'चुनी हुई फोटो'}/>
             </dialog>}
@@ -919,7 +926,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
             </nav>
             <div className="space-y-6">
               <div className="flex items-baseline justify-between border-b-2 border-[#101014] pb-3">
-                <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#101014] flex items-center gap-2.5">
+                <h2 ref={stepHeading} tabIndex={-1} className="font-display text-lg sm:text-xl font-extrabold text-[#101014] flex items-center gap-2.5">
                   <span className="font-mono-tabular text-xs font-bold text-[#AD3519]">
                     01
                   </span>
@@ -1010,7 +1017,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
               </div>
             </div>
 
-            <div id="request-start" tabIndex={-1} style={{margin:0}}/>
+            <div id="request-start" role="group" aria-label={en?'Service questions':'काम की जानकारी'} tabIndex={-1} style={{margin:0}}/>
             {options.length>0&&<fieldset className="order-options">
               <legend>{en?'What do you need?':'आपको कौन सी सहायता चाहिए?'}</legend>
               {options.map(([id,label,hi])=><label key={id}><input type="radio" name="task" value={id} checked={task===id}
@@ -1043,6 +1050,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                     const props = {
                       id: inputId, required: field.required, ...feedback(inputId),
                       value: customValues[field.id] || '',
+                      'aria-describedby':[hint?inputId+'-hint':'',invalid(inputId)?inputId+'-error':''].filter(Boolean).join(' ')||undefined,
                       onChange: (e: React.ChangeEvent<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>) => {
                         const value = e.currentTarget.value;
                         setCustomValues(prev => ({...prev, [field.id]:value}));
@@ -1057,7 +1065,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                           {question(field,en)}{' '}
                           {field.required ? '*' : en ? '(optional)' : '(छोड़ सकते हैं)'}
                         </label>
-                        {hint && <p className="text-sm text-slate-600 mb-2">{hint}</p>}
+                        {hint && <p id={inputId+'-hint'} className="text-sm text-slate-600 mb-2">{hint}</p>}
                         {hasOptions ? (
                           <select {...props} className="order-answer">
                             <option value="">{en ? 'Choose an answer' : 'जवाब चुनें'}</option>
@@ -1076,7 +1084,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
               </div>
             )}
 
-            <div id="order-docs" tabIndex={-1} style={{margin:0}}/>
+            <div id="order-docs" role="group" aria-label={en?'Files and notes':'फ़ाइलें और संदेश'} tabIndex={-1} style={{margin:0}}/>
             {!docRequirements.length?<p className="doc-policy">{en?"No files to upload at this step.":"इस कदम पर फ़ाइल जोड़ने की ज़रूरत नहीं है।"}</p>:<div key={task} className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b-2 border-[#101014] pb-3">
                 <div>
@@ -1280,14 +1288,14 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
 
                       {req.allowedFormats.some(format=>format!=='docx') && <label className="inline-flex relative min-h-[44px] items-center rounded-xl border border-orange-300 px-4 mt-2 text-sm font-bold text-slate-900 bg-white cursor-pointer focus-within:ring-2">
                         {en?'Take a photo':'कैमरे से फोटो लें'}
-                        <input type="file" accept="image/*" capture="environment" disabled={reading>0} className="absolute inset-0 opacity-0 w-full cursor-pointer" onChange={e=>{const photo=e.target.files?.[0];if(photo)handleSlotFileChange(req,photo);e.target.value=''}}/>
+                        <input aria-label={(en?'Take a photo for ':'फोटो लें — ')+cleanTitle} type="file" accept="image/*" capture="environment" disabled={reading>0} className="absolute inset-0 opacity-0 w-full cursor-pointer" onChange={e=>{const photo=e.target.files?.[0];if(photo)handleSlotFileChange(req,photo);e.target.value=''}}/>
                       </label>}
                       {message('attach-'+req.docId)}
                       <ReduceFile req={req} en={en} attach={file=>handleSlotFileChange(req,file)}/>
                       {canSubmitOnline&&<ReuseFile orders={orders} docId={req.docId} en={en} attach={file=>handleSlotFileChange(req,file)}/>}
                       {/* Slot Error Message */}
                       {slotError && (
-                        <div className="mt-3 p-3 bg-red-50 border border-red-200 text-xs text-red-800 flex items-center gap-2">
+                        <div role="alert" className="mt-3 p-3 bg-red-50 border border-red-200 text-xs text-red-800 flex items-center gap-2">
                           <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
                           <span>{slotError}</span>
                         </div>
@@ -1347,7 +1355,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                                   </button>
                                   <button
                                     type="button"
-                                    aria-label={`Remove ${up.fileName}`}
+                          aria-label={(en?'Remove ':'हटाएँ — ')+up.fileName}
                                     onClick={() =>
                                       handleRemoveSlotFile(req.docId, up.id)
                                     }
@@ -1433,7 +1441,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
                         </div>
                         <button
                           type="button"
-                          aria-label={`Remove ${up.fileName}`}
+                          aria-label={(en?'Remove ':'हटाएँ — ')+up.fileName}
                           onClick={() =>
                             setAdditionalUploads((prev) =>
                               prev.filter((item) => item.id !== up.id)
@@ -1589,7 +1597,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
               <div className="text-xs font-mono-tabular">
                 {tried && errors.size > 0 ? (
                   <p role="alert" className="font-bold text-red-800">
-                    {en ? `Check the highlighted items (${errors.size}).` : `लाल निशान वाली ${errors.size} जगह जाँचें।`}
+                  {en ? `Please complete ${errors.size} missing or invalid items.` : `कृपया ${errors.size} अधूरी या गलत जानकारी ठीक करें।`}
                   </p>
                 ) : completeness.valid ? (
                   <span className="text-emerald-800 font-bold flex items-center gap-1.5">
@@ -1627,7 +1635,7 @@ export const OrderFlowViews: React.FC<OrderFlowViewsProps> = ({
           <div className="space-y-8">
             <div className="border-t-2 border-b border-[#101014] divide-y divide-[#DCD4C6]">
               <div className="py-4 flex items-center justify-between">
-                <h2 className="font-display text-xl font-extrabold text-[#101014]">
+                <h2 ref={stepHeading} tabIndex={-1} className="font-display text-xl font-extrabold text-[#101014]">
                   {lang === 'en'
                     ? 'Check Your Order Before Sending'
                     : 'सबमिट करने से पहले अपने ऑर्डर की जांच करें'}

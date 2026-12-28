@@ -69,7 +69,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff2}'],
-          globIgnores: ['**/popular-*.webp','**/pdf.worker*','**/pdf-*.js','**/AdminDashboardView-*.js','**/ProjectBackupModal-*.js','**/downloads/**','**/*.png','**/*-vietnamese-*.woff2','**/*-latin-ext-*.woff2'],
+          globIgnores: ['**/assets/services/**/*.webp','**/assets/paper-studio/**/*.webp','**/LiveDraftPreviewModal-*.js','**/ExamRadarSection-*.js','**/popular-*.webp','**/pdf.worker*','**/pdf-*.js','**/AdminDashboardView-*.js','**/ProjectBackupModal-*.js','**/downloads/**','**/*.png','**/*-vietnamese-*.woff2','**/*-latin-ext-*.woff2'],
           // Keep the offline document under a separate cache key. All public
           // homepage URLs then request the current Vercel release when online.
           navigateFallback: null,
@@ -81,6 +81,13 @@ export default defineConfig(() => {
           })],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           runtimeCaching: [
+          // Only public illustrations. Never cache order, invoice or API responses here.
+          {
+            urlPattern: ({url,sameOrigin})=>sameOrigin &&
+              /^\/assets\/(services|paper-studio)\/(?!popular-)[a-z0-9_/-]+\.webp$/i.test(url.pathname),
+            handler:'StaleWhileRevalidate',
+            options:{cacheName:'aoc-public-art-v1',expiration:{maxEntries:40,maxAgeSeconds:604800},cacheableResponse:{statuses:[200]}},
+          },
             // Fetch below-fold illustrations only when the visitor approaches the cards.
             {
               urlPattern: ({ url, sameOrigin }) => sameOrigin &&

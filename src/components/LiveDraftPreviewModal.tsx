@@ -1,3 +1,4 @@
+import {ModalSurface} from './ModalSurface';
 import React from 'react';
 import { DigitalService, Language } from '../types';
 import {
@@ -73,7 +74,7 @@ export const LiveDraftPreviewModal: React.FC<LiveDraftPreviewModalProps> = ({
     ) || services[0];
 
   return (
-    <div
+    <ModalSurface dismiss={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="live-draft-preview-modal-title"
@@ -105,7 +106,7 @@ export const LiveDraftPreviewModal: React.FC<LiveDraftPreviewModalProps> = ({
           <button
             type="button"
             data-testid="close-live-preview-modal-btn"
-            aria-label="Close Live Draft Preview"
+            aria-label={lang==='en'?'Close draft preview':'ड्राफ़्ट बंद करें'}
             onClick={onClose}
             className="min-h-[40px] min-w-[40px] rounded-xl bg-white/[0.08] hover:bg-[#FF5C35] text-white flex items-center justify-center transition-colors shrink-0"
           >
@@ -437,6 +438,6 @@ export const LiveDraftPreviewModal: React.FC<LiveDraftPreviewModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </ModalSurface>
   );
 };

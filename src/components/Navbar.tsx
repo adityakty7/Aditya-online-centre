@@ -119,7 +119,7 @@ export function Navbar({
         <nav className="paper-primary" aria-label={en ? 'Main navigation' : 'मुख्य मेन्यू'}>{navigation}</nav>
         <div className="paper-header-actions">
           <button className="paper-language" onClick={() => onToggleLang(en ? 'hi' : 'en')} aria-label={en ? 'हिन्दी में देखें' : 'View in English'}>{en ? 'हिन्दी' : 'English'}</button>
-          <button className="paper-account" onClick={onOpenAuthModal} aria-label={profile || (en ? 'Account' : 'खाता')}><UserRound size={18}/><span>{profile || (userEmail ? (en ? 'Account' : 'खाता') : (en ? 'Sign in' : 'लॉगिन'))}</span></button>
+          <button className="paper-account" onClick={onOpenAuthModal} aria-label={profile ? (en?'Account · ':'खाता · ')+profile : userEmail ? (en?'Account':'खाता') : (en?'Sign in':'लॉगिन')}><UserRound size={18}/><span>{profile || (userEmail ? (en ? 'Account' : 'खाता') : (en ? 'Sign in' : 'लॉगिन'))}</span></button>
           <button className="paper-menu-trigger" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="paper-menu" aria-label={en ? 'Navigation and settings' : 'मेन्यू और सेटिंग्स'}>{open ? <X size={20}/> : <Menu size={20}/>}</button>
         </div>
       </div>

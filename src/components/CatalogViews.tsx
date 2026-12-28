@@ -42,8 +42,8 @@ import {
   cleanDocumentLabel,
   getServiceDocumentRequirements,
 } from '../utils/rules';
-import { ExamRadarSection } from './ExamRadarSection';
-import { LiveDraftPreviewModal } from './LiveDraftPreviewModal';
+const ExamRadarSection=React.lazy(()=>import('./ExamRadarSection').then(m=>({default:m.ExamRadarSection})));
+const LiveDraftPreviewModal=React.lazy(()=>import('./LiveDraftPreviewModal').then(m=>({default:m.LiveDraftPreviewModal})));
 import { Service3DVisualStage } from './Service3DVisualStage';
 import {
   Search,
@@ -749,18 +749,26 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
     }).sort((a, b) => priority(a.key) - priority(b.key));
   }, [categories, activeServices]);
 
-  const score=(s:DigitalService)=>{
-    const label=categoriesToDisplay.find(c=>c.key===browseCategory(s));
-    // A ticket or an electricity connection is not a passport application.
-    const group = s.category === 'passport_utilities' && /^(passport|पासपोर्ट)$/i.test(searchQuery.trim())
-      ? '' : [label?.labelEn, label?.labelHi].join(' ');
-    return rankMatch(searchQuery,s.id,[s.titleEn,s.titleHi],[s.descEn,s.descHi],group);
-  };
   const selectedGroup = popularGroups.get(selectedCategory);
-  const filteredServices = React.useMemo(() => orderCatalogServices(activeServices).filter(srv=>
-    (selectedCategory==='all'||browseCategory(srv)===selectedCategory||selectedGroup?.categories.includes(browseCategory(srv))||
-      (selectedCategory==='online_forms'&&isOnlineForm(srv))) && score(srv)>0
-  ).sort((a,b)=>score(b)-score(a)), [activeServices,selectedCategory,selectedGroup,searchQuery,categoriesToDisplay]);
+  const ranked = React.useMemo(()=>{
+    const scores=new Map<DigitalService,number>();
+    if(mode!=='services')return {items:[],scores};
+    const labels=new Map(categoriesToDisplay.map(c=>[c.key,c]));
+    const items=orderCatalogServices(activeServices).filter(s=>{
+      const key=browseCategory(s);
+      if(!(selectedCategory==='all'||key===selectedCategory||selectedGroup?.categories.includes(key)||
+           (selectedCategory==='online_forms'&&isOnlineForm(s))))return false;
+      const label=labels.get(key);
+      const group=s.category==='passport_utilities' && /^(passport|पासपोर्ट)$/i.test(searchQuery.trim())
+        ? '' : [label?.labelEn,label?.labelHi].join(' ');
+      const rank=rankMatch(searchQuery,s.id,[s.titleEn,s.titleHi],[s.descEn,s.descHi],group);
+      scores.set(s,rank);
+      return rank>0;
+    });
+    if(searchQuery.trim())items.sort((a,b)=>scores.get(b)!-scores.get(a)!);
+    return {items,scores};
+  },[mode,activeServices,selectedCategory,selectedGroup,searchQuery,categoriesToDisplay]);
+  const filteredServices=ranked.items;
   const en = lang === 'en';
   const [copied,setCopied]=React.useState(false);
 
@@ -1186,7 +1194,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
           <div id={'panel-' + key} hidden={tool !== key}>{tool === key && <>
             {key === 'fees' && <InteractiveBundleEstimator lang={lang} services={activeServices.filter(s=>!needsQuote(s.id))} onStartOrder={onStartOrder}/>}
             {key === 'compare' && <BeforeAfterTransformationStudio lang={lang} services={activeServices} onStartOrder={onStartOrder} onInspectService={onInspectService}/>}
-            {key === 'radar' && <ExamRadarSection lang={lang} items={examRadarItems} services={activeServices} onBookSlot={onStartOrder}/>}
+            {key === 'radar' && <React.Suspense fallback={<p role="status">{en?'Loading notices…':'सूचनाएँ लोड हो रही हैं…'}</p>}><ExamRadarSection lang={lang} items={examRadarItems} services={activeServices} onBookSlot={onStartOrder}/></React.Suspense>}
           </>}</div>
         </div>)}
       </section>
@@ -1219,7 +1227,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
   const ranks=new Map<string,number>();
   const record=(key:string,rank:number)=>ranks.set(key,Math.max(ranks.get(key)??0,rank));
   if(query){
-    for(const srv of filteredServices)record(browseCategory(srv),score(srv));
+    for(const srv of filteredServices)record(browseCategory(srv),ranked.scores.get(srv)??0);
     for(const item of visibleEnquiries)record(item.category,enquiryScore(item));
   }
   const best=(key:string)=>ranks.get(key)??0;
@@ -1316,6 +1324,7 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
           const estimate = en ? srv.estimatedTimeEn : srv.estimatedTimeHi;
           const requiredCount = getServiceDocumentRequirements(srv, documentLibrary).filter(document => document.required).length;
           const draft = id === 'srv-marriage-biodata' || id === 'srv-hindi-english-typing';
+          const actionTitle=rates[srv.id]?.portal ? (en?'Official portal':'आधिकारिक पोर्टल') : rates[srv.id]?.choices ? (en?'Choose option':'विकल्प चुनें') : quickOrders.has(srv.id) ? 'WhatsApp' : checkoutReady ? (en?'Apply':'आवेदन करें') : (en?'Request service':'सेवा के लिए संपर्क');
           return <article key={srv.id} data-testid={'service-card-' + srv.id} data-category={browseCategory(srv)} className="paper-service paper-orderable-card"
             onClick={event=>{
               if ((event.target as Element).closest('button,a,input') || window.getSelection()?.toString()) return;
@@ -1331,9 +1340,9 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
                 {en ? `${requiredCount} ${requiredCount === 1 ? 'document' : 'documents'} required` : `${requiredCount} आवश्यक दस्तावेज़`}
               </p>}
               <p className="paper-card-description">{en ? srv.descEn : srv.descHi}</p>
-              <div className="paper-service-actions"><button className="paper-btn primary" onClick={() => rates[srv.id]?.choices ? onInspectService(srv) : onStartOrder(srv)}>{rates[srv.id]?.portal ? (en?'Official portal':'आधिकारिक पोर्टल') : rates[srv.id]?.choices ? (en?'Choose option':'विकल्प चुनें') : quickOrders.has(srv.id) ? 'WhatsApp' : checkoutReady ? (en ? 'Apply' : 'आवेदन करें') : (en ? 'Request service' : 'सेवा के लिए संपर्क') }</button><a className="paper-details-link" href={routeUrl('service-detail',srv.id,'all',lang)} aria-label={(en?'Service details for ':'सेवा विवरण ')+title} onClick={e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();onInspectService(srv)}}}>{en ? 'Service details' : 'सेवा विवरण'}</a></div>
+              <div className="paper-service-actions"><button aria-label={actionTitle+' · '+title} className="paper-btn primary" onClick={() => rates[srv.id]?.choices ? onInspectService(srv) : onStartOrder(srv)}>{actionTitle}</button><a className="paper-details-link" href={routeUrl('service-detail',srv.id,'all',lang)} aria-label={(en?'Service details for ':'सेवा विवरण ')+title} onClick={e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();onInspectService(srv)}}}>{en ? 'Service details' : 'सेवा विवरण'}</a></div>
             <div className="paper-service-links"><a href={serviceOrderUrl(srv, en)} data-testid={'whatsapp-order-' + srv.id} title={rates[srv.id]?.portal ? 'Official portal' : 'WhatsApp'} aria-label={(rates[srv.id]?.portal ? 'Official portal · ' : 'WhatsApp · ') + title}>{rates[srv.id]?.portal ? <ArrowRight size={19}/> : <MessageCircle size={19}/>}</a>
-            {draft && <button onClick={() => { setLivePreviewTemplateId(id === 'srv-marriage-biodata' ? 'marriage-biodata' : 'bank-unfreeze'); setLivePreviewOpen(true); }}>{en ? 'Preview a draft' : 'ड्राफ़्ट देखें'}</button>}</div>
+            {draft && <button aria-haspopup="dialog" aria-label={(en?'Preview a draft':'ड्राफ़्ट देखें')+' · '+title} onClick={() => { setLivePreviewTemplateId(id === 'srv-marriage-biodata' ? 'marriage-biodata' : 'bank-unfreeze'); setLivePreviewOpen(true); }}>{en ? 'Preview a draft' : 'ड्राफ़्ट देखें'}</button>}</div>
             </div></article>;
         })}
           {requests.map(item => <EnquiryCard key={item.id} item={item} en={en}/>)}
@@ -1346,7 +1355,9 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
       apply={()=>{setPreviewId('');onStartOrder(preview);}}/>}
     <SearchShortcut en={en}/>
     {(!query || !officialForms.some(f=>f.name.some(name=>name.toLowerCase().startsWith(query)))) && <GovernmentForms items={officialForms} en={en}/>}
-    <LiveDraftPreviewModal isOpen={livePreviewOpen} initialTemplateId={livePreviewTemplateId} lang={lang} services={activeServices} onClose={() => setLivePreviewOpen(false)} onOrderService={onStartOrder}/>
+      {livePreviewOpen&&<React.Suspense fallback={<p role="status">{en?'Loading draft…':'ड्राफ़्ट लोड हो रहा है…'}</p>}>
+        <LiveDraftPreviewModal isOpen={livePreviewOpen} initialTemplateId={livePreviewTemplateId} lang={lang} services={activeServices} onClose={() => setLivePreviewOpen(false)} onOrderService={onStartOrder}/>
+      </React.Suspense>}
   </section>;
 };
 
