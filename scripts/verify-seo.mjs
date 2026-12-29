@@ -6,7 +6,7 @@ const indexed = new Map(JSON.parse(fs.readFileSync('src/data/indexedIds.json', '
 const count = indexed.size;
 assert.ok(count > 0);
 const guides = urls.filter(url => new URL(url).pathname.startsWith('/guides/'));
-assert.ok(guides.length >= 8);
+assert.ok(guides.length >= 16);
 assert.equal(urls.length, 2 * (count + guides.length + 5));
 // Check the actual rendered artwork, including service pages opened from search.
 const icons = new Map();
@@ -61,6 +61,8 @@ function verifyPopular(html, home) {
 }
 
 const unique = new Set(urls);
+const linkedGuides = new Set();
+const guideQuestions = new Set();
 let longTitles = 0;
 const titles = new Set(),
   descriptions = new Set();
@@ -127,6 +129,17 @@ for (const url of urls) {
   if (p.includes('/guides/')) {
     const article = graph.find(o => o['@type'] === 'Article');
     assert.equal(article.url, url);
+    assert.equal(article.headline, one(/<h1>(.*?)<\/h1>/g).replaceAll('&amp;', '&').replaceAll('&#x27;', "'"));
+    const qa = [...html.matchAll(/<details><summary>([^<]+)<\/summary><p>([^<]+)<\/p><\/details>/g)];
+    assert.ok(qa.length >= 2, 'Missing guide answers: ' + p);
+    for (const [, q, a] of qa) {
+      assert.ok(q.length > 8 && a.length > 35, p);
+      assert.equal(/[\u0900-\u097f]/.test(q), lang === 'hi', p);
+      assert.ok(!guideQuestions.has(q), 'Repeated question: ' + q);
+      guideQuestions.add(q);
+    }
+    const alternate = lang === 'hi' ? p.slice(3) : '/hi' + p;
+    assert.ok(html.includes('href="' + alternate + '" lang="'), 'Missing language switch: ' + p);
     assert.equal(article.inLanguage, lang + '-IN');
     assert(graph.some(o => o['@type'] === 'BreadcrumbList'));
     assert(!html.includes('type="module"'));
@@ -141,6 +154,11 @@ for (const url of urls) {
     if (serviceData.offers) {
       assert.equal(serviceData.offers.priceCurrency, 'INR');
       assert(serviceData.offers.price > 0 && serviceData.offers.url === url);
+    }
+    for (const [, link] of html.matchAll(/<a [^>]*href="(\/(?:hi\/)?guides\/[^"]+)"/g)) {
+      assert.ok(unique.has(origin + link), 'Missing guide: ' + link);
+      assert.equal(link.startsWith('/hi/'), lang === 'hi');
+      linkedGuides.add(origin + link);
     }
     verifyIcons(html, 1, p);
     service++;
@@ -166,6 +184,9 @@ for (const url of urls) {
 }
 assert.equal(new Set(icons.values()).size, count, 'Duplicate service artwork');
 assert.equal(titles.size, urls.length);
+for (const url of urls.filter(url => url.includes('/guides/'))) {
+  assert.ok(linkedGuides.has(url), 'No service links to ' + url);
+}
 assert.equal(descriptions.size, urls.length);
 assert.equal(service, count * 2);
 for (const lang of ['en', 'hi']) {
@@ -183,6 +204,7 @@ console.log({
   service,
   urls: unique.size,
   guidePages: guides.length * 2,
+  guideQuestions: guideQuestions.size,
   uniqueServiceIcons: icons.size,
   popularServices: popularTargets.size,
   privateShell: 'noindex',
