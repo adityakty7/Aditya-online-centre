@@ -1,6 +1,6 @@
 import type { DigitalService } from '../types';
 import { enquiries, type Enquiry } from '../data/studioServices';
-import { cleanQuery, rankMatch } from './serviceSearch';
+import { cleanQuery, intentId, rankMatch } from './serviceSearch';
 import { choices } from './orderOptions';
 
 export type Match = { service: DigitalService; task?: string } | { enquiry: Enquiry };
@@ -52,6 +52,20 @@ export function findServices(input: string, catalogue: DigitalService[]): Match[
     has(name + ' mobile phone email biometric number naya nayi नया नई new मोबाइल नंबर ईमेल बायोमेट्रिक')
   )
     return [];
+  // Specific page titles and local phrases can be more precise than a broad
+  // topic (e.g. "divyang certificate"). Retain task-specific checkout choices.
+  const matchId = intentId(query);
+  if (matchId) {
+    const direct = active.find(s => s.id === matchId);
+    // A disabled service must not fall through to another certificate or enquiry.
+    if (!direct) return [];
+    const task = topic?.[1].find(([key, intent]) =>
+      direct.id === 'srv-' + key && intent && has(intent),
+    )?.[2];
+    return [{ service: direct, task }];
+  }
+  if (has('divyang divyangta viklang दिव्यांग विकलांगता यूडीआईडी') &&
+      has('certificate praman card प्रमाणपत्र कार्ड')) return lookup([['disability-udid']]);
   if (has('document दस्तावेज़') && has('pack पैक')) return lookup([['document-ready-pack']]);
   if (topic) {
     const option = topic[1].find(([, intent]) => intent && has(intent));

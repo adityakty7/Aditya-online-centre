@@ -1,3 +1,5 @@
+import { searchPhrases, serviceIntent } from '../data/serviceIntents';
+import { metadata } from './routes';
 import {rates, needsQuote} from '../../api/_pricing.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -139,4 +141,35 @@ test('Both search modes cover the new services and online forms exclude unrelate
     assert.ok(forms.has('srv-' + id), id);
   for (const id of ['travel-ticket', 'modern-resume', 'shop-design', 'google-business-profile', 'bihar-jamabandi'])
     assert.ok(!forms.has('srv-' + id), id);
+});
+
+test('Local phrases and bilingual search titles match the intended active service', () => {
+  for (const service of catalogue) {
+    const phrases = searchPhrases(service.id);
+    if (!phrases.length) continue; // New admin listings can use the default copy.
+    for (const q of phrases) {
+      assert.equal(hits(q)[0]?.[0], service.id, q);
+      assert.ok(rankMatch(q, service.id, [service.titleEn, service.titleHi]) >= 95, q);
+    }
+    for (const lang of ['en', 'hi'] as const) {
+      const en = lang === 'en';
+      const intent = serviceIntent(service.id, en ? service.titleEn : service.titleHi, en ? 0 : 1);
+      if (!intent) continue; // A renamed service must fall back to live copy.
+      const page = metadata('service-detail', lang, service);
+      assert.ok(page.title.startsWith(intent.title) && page.title.length <= 60, page.title);
+      assert.ok(page.tags.description.startsWith(intent.summary), service.id);
+      assert.ok(page.tags.description.length <= 162 && !page.tags.description.endsWith('…'), service.id);
+      assert.equal(page.tags['og:title'], page.title);
+      assert.equal(page.tags['og:description'], page.tags.description);
+    }
+  }
+  assert.deepEqual(hits('pan card reprint'), [['srv-pan-correction-reprint', 'reprint']]);
+  assert.deepEqual(hits('pan card me sudhar'), [['srv-pan-correction-reprint', 'correction']]);
+  assert.deepEqual(hits('divyang certificate'), [['srv-disability-udid', undefined]]);
+  assert.deepEqual(hits('divyang certificate', []), []);
+  assert.deepEqual(hits('divyang certificate banwana hai'), [['srv-disability-udid', undefined]]);
+  const withoutUdid = catalogue.filter(s => s.id !== 'srv-disability-udid');
+  assert.deepEqual(hits('divyang certificate', withoutUdid), []);
+  assert.deepEqual(hits('divyang certificate banwana hai', withoutUdid), []);
+  assert.equal(serviceIntent('srv-disability-udid', 'Renamed listing', 0), undefined);
 });

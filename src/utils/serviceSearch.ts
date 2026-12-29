@@ -1,3 +1,4 @@
+import { intentIds, searchPhrases } from '../data/serviceIntents';
 import { normalizeServiceId } from './rules';
 
 const aliases:Record<string,string[]>={
@@ -34,6 +35,15 @@ const aliases:Record<string,string[]>={
  'death-certificate':['death','death certificate','mrityu','मृत्यु प्रमाणपत्र']
 };
 export const cleanQuery=(s:string)=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim().replace(/प्रमाण पत्र/g,'प्रमाणपत्र');
+// Only match complete curated requests, so common words like "ka" don't
+// introduce unrelated results. Retain the existing ranking for partial queries.
+const phrases = new Map<string, string>();
+for (const id of intentIds) {
+  for (const phrase of searchPhrases(id)) phrases.set(cleanQuery(phrase), id);
+}
+export function intentId(normalized: string) {
+  return phrases.get(normalized);
+}
 const words=(text:string,q:string)=>(' '+text+' ').includes(' '+q+' ');
 // Allow one small typing error on longer Roman spellings, never on PAN/RC/IDs.
 function near(a:string,b:string) {
@@ -52,7 +62,9 @@ export function rankMatch(input:string,id:string,titles:string[],details:string[
  if(!q)return 1;
  const labels=titles.map(cleanQuery);
  const keys=(aliases[normalizeServiceId(id)]||[]).map(cleanQuery);
- if(keys.includes(q)||labels.includes(q))return 100;
+ if(labels.includes(q))return 100;
+ if(intentId(q)===normalizeServiceId(id))return 95;
+ if(keys.includes(q))return 90;
  if(labels.some(t=>words(t,q))||keys.some(t=>words(t,q)))return 80;
  if(words(cleanQuery(category),q))return 65;
  if(q.length>=4&&labels.some(t=>t.split(' ').some(w=>w.startsWith(q))))return 55;
