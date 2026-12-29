@@ -11,7 +11,83 @@
     "api/business.js": { "includeFiles": "{api/_guard.js,api/_firebase.js,api/_business.js,api/_backups.js,firebase-applet-config.json}" }
   },
   "redirects": [
-    { "source": "/", "has": [{ "type": "query", "key": "view", "value": "(admin|track-order|dashboard|order-form|order-confirmation)" }], "destination": "/app-shell", "permanent": false }
+    {
+      "source": "/",
+      "has": [
+        {"type": "query", "key": "view", "value": "(admin|track-order|dashboard|order-form|order-confirmation)"}
+      ],
+      "destination": "/app-shell",
+      "permanent": false
+    },
+    {
+      "source": "/hi(/)?",
+      "has": [
+        {"type": "query", "key": "view", "value": "(admin|track-order|dashboard|order-form|order-confirmation)"}
+      ],
+      "destination": "/hi/app-shell",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {"type": "host", "value": "aditya-online-centre.vercel.app"}
+      ],
+      "missing": [
+        {"type": "query", "key": "view"},
+        {"type": "query", "key": "code"},
+        {"type": "query", "key": "state"},
+        {"type": "query", "key": "oobCode"}
+      ],
+      "destination": "https://aditya-online-centre-jk87.vercel.app/",
+      "permanent": true
+    },
+    {
+      "source": "/:page((?:hi/)?(?:services(?:/[a-z0-9-]+)?|guides/[a-z0-9-]+|contact|privacy|terms)|hi)(/)?",
+      "has": [
+        {"type": "host", "value": "aditya-online-centre.vercel.app"}
+      ],
+      "missing": [
+        {"type": "query", "key": "view"},
+        {"type": "query", "key": "code"},
+        {"type": "query", "key": "state"},
+        {"type": "query", "key": "oobCode"}
+      ],
+      "destination": "https://aditya-online-centre-jk87.vercel.app/:page",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {"type": "host", "value": "adityaonlinecentre.dpdns.org"}
+      ],
+      "missing": [
+        {"type": "query", "key": "view"},
+        {"type": "query", "key": "code"},
+        {"type": "query", "key": "state"},
+        {"type": "query", "key": "oobCode"}
+      ],
+      "destination": "https://aditya-online-centre-jk87.vercel.app/",
+      "permanent": true
+    },
+    {
+      "source": "/:page((?:hi/)?(?:services(?:/[a-z0-9-]+)?|guides/[a-z0-9-]+|contact|privacy|terms)|hi)(/)?",
+      "has": [
+        {"type": "host", "value": "adityaonlinecentre.dpdns.org"}
+      ],
+      "missing": [
+        {"type": "query", "key": "view"},
+        {"type": "query", "key": "code"},
+        {"type": "query", "key": "state"},
+        {"type": "query", "key": "oobCode"}
+      ],
+      "destination": "https://aditya-online-centre-jk87.vercel.app/:page",
+      "permanent": true
+    },
+    {
+      "source": "/:page((?:hi/)?(?:services(?:/[a-z0-9-]+)?|guides/[a-z0-9-]+|contact|privacy|terms)|hi)/",
+      "destination": "/:page",
+      "permanent": true
+    }
   ],
   "rewrites": [
     { "source": "/tools", "destination": "/app-shell" },
@@ -19,6 +95,18 @@
     { "source": "/downloads/paper-studio", "destination": "/app-shell" }
   ],
   "headers": [
+    {
+      "source": "/:page((?:hi/)?(?:services(?:/[a-z0-9-]+)?|guides/[a-z0-9-]+|contact|privacy|terms)|hi)(/)?",
+      "has": [
+        {"type": "query", "key": "view", "value": "(admin|track-order|dashboard|order-form|order-confirmation)"}
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
     {
       "source": "/(.*)",
       "headers": [

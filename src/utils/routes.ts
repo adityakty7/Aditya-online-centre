@@ -59,7 +59,7 @@ export function routeUrl(view: AppView, id = '', category = 'all', lang: Languag
   }
   const params = new URLSearchParams({ view });
   if ((view === 'service-detail' || view === 'order-form') && id) params.set('service', id);
-  return '/?' + params;
+  return (lang === 'hi' ? '/hi?' : '/?') + params;
 }
 
 const copy: Partial<Record<AppView, [string, string]>> = {
@@ -92,8 +92,13 @@ export function metadata(view: AppView, lang: Language, service: DigitalService 
   const publicPage = base.has(view) || !!(detail?.isActive && paths.has(detail.id));
   const name = article ? article.title : detail ? (en ? detail.titleEn : detail.titleHi) || detail.titleEn : views[view][en ? 0 : 1];
   const site = en ? centre.businessName : centre.businessNameHi;
-  const localizedName = detail && name.length <= 32 ? name + (en ? ' in Kateya' : ' | कटेया') : name;
-  const title = localizedName.length > 52 ? localizedName : localizedName + ' | ' + site;
+  // Keep the complete service intent. The display name, H1 and schema stay unchanged.
+  const subject = detail?.id === 'srv-shop-design' && !en && name.length > 60
+    ? 'विज़िटिंग कार्ड, दुकान का बैनर और डिजिटल रेट कार्ड डिज़ाइन'
+    : name;
+  const local = detail && subject.length <= 32 ? subject + (en ? ' in Kateya' : ' | कटेया') : subject;
+  const title = [local + ' | ' + site, subject + ' | ' + site, local + ' | AOC']
+    .find(candidate => candidate.length <= 60) ?? subject;
   const summary = article ? article.summary : detail ? (en ? detail.descEn : detail.descHi) || detail.descEn : copy[view]?.[en ? 0 : 1];
   const fee = detail && !needsQuote(detail.id) && Number.isFinite(detail.priceInr) && detail.priceInr > 0 ? detail.priceInr : null;
   const prefix = fee === null ? '' : en ? 'Total ₹' + fee + ' in Kateya, Gopalganj. ' : 'कटेया, गोपालगंज में कुल शुल्क ₹' + fee + '। ';

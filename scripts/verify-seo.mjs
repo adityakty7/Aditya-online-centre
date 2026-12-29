@@ -61,6 +61,7 @@ function verifyPopular(html, home) {
 }
 
 const unique = new Set(urls);
+let longTitles = 0;
 const titles = new Set(),
   descriptions = new Set();
 let service = 0,
@@ -113,7 +114,10 @@ for (const url of urls) {
       assert(html.includes('href="' + href + '"'), 'Missing guide link ' + href);
     }
   }
-  titles.add(one(/<title>(.*?)<\/title>/g));
+  const title = one(/<title>(.*?)<\/title>/g);
+  if (title.replace(/&(?:amp|lt|gt|quot|#39);/g, '_').length > 60) longTitles++;
+  assert.ok(title.trim().length > 0, 'Empty title on ' + p);
+  titles.add(title);
   descriptions.add(one(/name="description" content="(.*?)"/g));
   const graph = JSON.parse(one(/type="application\/ld\+json">(.*?)<\/script>/g))['@graph'];
   const business = graph.find(o => o['@type'] === 'LocalBusiness');
@@ -164,10 +168,16 @@ assert.equal(new Set(icons.values()).size, count, 'Duplicate service artwork');
 assert.equal(titles.size, urls.length);
 assert.equal(descriptions.size, urls.length);
 assert.equal(service, count * 2);
-assert(read('app-shell.html').includes('noindex,nofollow'));
-assert(!read('app-shell.html').includes('application/ld+json'));
+for (const lang of ['en', 'hi']) {
+  const shell = read((lang === 'hi' ? 'hi/' : '') + 'app-shell.html');
+  assert(shell.includes('<html lang="' + lang + '">'));
+  assert(shell.includes('noindex,nofollow'));
+  assert(!shell.includes('application/ld+json'));
+  assert(!shell.includes('rel="canonical"'));
+}
 console.log({
   titles: titles.size,
+  longTitles,
   descriptions: descriptions.size,
   hi,
   service,

@@ -1260,6 +1260,22 @@ test('Public links round-trip, invalid routes never select a default service',()
   assert.equal(readRoute('?view=services&category=pan').category,'pan');
 });
 
+test('Hindi private links keep language, service and noindex through the shell redirect', () => {
+  for (const key of ['admin', 'dashboard', 'order-form', 'order-confirmation', 'track-order'] as const) {
+    const url = new URL(routeUrl(key, 'srv-modern-resume', 'all', 'hi'), 'https://example.org');
+    assert.equal(url.pathname, '/hi');
+    const route = readRoute(url.search, '/hi/app-shell');
+    assert.deepEqual(route, readRoute(url.search, '/hi'));
+    assert.equal(route.lang, 'hi');
+    assert.equal(route.view, key === 'order-confirmation' ? 'track-order' : key);
+    if (key === 'order-form') assert.equal(route.serviceId, 'srv-modern-resume');
+    const data = metadata(route.view, 'hi', null);
+    assert.equal(data.tags.robots, 'noindex,nofollow');
+    assert.deepEqual(data.links, {});
+    assert.equal(data.graph.length, 0);
+  }
+});
+
 test('Local spelling, Devanagari and exact service searches outrank description matches',()=>{
   for(const [q,id] of [['आय प्रमाण पत्र','srv-bihar-income-certificate'],['niwas','srv-bihar-residence-certificate'],['aadhar','srv-aadhaar-pan-update'],['पैन','srv-pan-new-provider'],['website','website']]){
     assert.ok(rankMatch(q,id,[])>rankMatch(q,'other',[],[q]));

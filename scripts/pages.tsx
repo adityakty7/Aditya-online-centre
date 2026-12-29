@@ -19,13 +19,13 @@ const template = readFileSync('dist/index.html', 'utf8')
   .replace(/<meta data-seo[^>]*>/g, '');
 if (!template.includes('<!--page-head-->') || !template.includes('<div id="root"></div>'))
   throw Error('Unexpected app shell');
-writeFileSync(
-  'dist/app-shell.html',
-  template.replace(
-    '<!--page-head-->',
-    '<title>Aditya Online Centre</title><meta data-seo name="robots" content="noindex,nofollow">',
-  ),
+const shell = template.replace(
+  '<!--page-head-->',
+  '<title>Aditya Online Centre</title><meta data-seo name="robots" content="noindex,nofollow">',
 );
+writeFileSync('dist/app-shell.html', shell);
+mkdirSync('dist/hi', { recursive: true });
+writeFileSync('dist/hi/app-shell.html', shell.replace('<html lang="en">', '<html lang="hi">'));
 const rows: DigitalService[] = JSON.parse(readFileSync('scripts/public-catalogue.json', 'utf8'));
 const services = withBiharServices(rows).map((row) => ({ ...INITIAL_SERVICES.find((s) => s.id === row.id), ...row }));
 const urls = Array.from(
