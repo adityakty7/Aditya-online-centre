@@ -1,3 +1,4 @@
+import { serviceIntent } from '../data/serviceIntents';
 import { needsQuote } from '../../api/_pricing.js';
 import type { AppView, DigitalService, Language } from '../types';
 import { normalizeServiceId } from './rules';
@@ -92,17 +93,17 @@ export function metadata(view: AppView, lang: Language, service: DigitalService 
   const publicPage = base.has(view) || !!(detail?.isActive && paths.has(detail.id));
   const name = article ? article.title : detail ? (en ? detail.titleEn : detail.titleHi) || detail.titleEn : views[view][en ? 0 : 1];
   const site = en ? centre.businessName : centre.businessNameHi;
-  // Keep the complete service intent. The display name, H1 and schema stay unchanged.
-  const subject = detail?.id === 'srv-shop-design' && !en && name.length > 60
-    ? 'विज़िटिंग कार्ड, दुकान का बैनर और डिजिटल रेट कार्ड डिज़ाइन'
-    : name;
+  const intent = detail && publicPage ? serviceIntent(detail.id, name, en ? 0 : 1) : undefined;
+  const subject = intent?.title ?? name;
   const local = detail && subject.length <= 32 ? subject + (en ? ' in Kateya' : ' | कटेया') : subject;
   const title = [local + ' | ' + site, subject + ' | ' + site, local + ' | AOC']
     .find(candidate => candidate.length <= 60) ?? subject;
-  const summary = article ? article.summary : detail ? (en ? detail.descEn : detail.descHi) || detail.descEn : copy[view]?.[en ? 0 : 1];
+  const summary = article ? article.summary : detail ? intent?.summary || (en ? detail.descEn : detail.descHi) || detail.descEn : copy[view]?.[en ? 0 : 1];
   const fee = detail && !needsQuote(detail.id) && Number.isFinite(detail.priceInr) && detail.priceInr > 0 ? detail.priceInr : null;
   const prefix = fee === null ? '' : en ? 'Total ₹' + fee + ' in Kateya, Gopalganj. ' : 'कटेया, गोपालगंज में कुल शुल्क ₹' + fee + '। ';
-  const text = prefix + (summary || name).replace(/\s+/g, ' ').trim();
+  const body = (summary || name).replace(/\s+/g, ' ').trim();
+  // Lead with the task. Do not let a truncated snippet change the meaning of a price.
+  const text = intent && body.length + prefix.length <= 162 ? (body + ' ' + prefix).trim() : prefix + body;
   const description = text.length > 162 ? text.slice(0, 159).replace(/\s+\S*$/, '') + '…' : text;
   const url = (l: Language) => origin + (article ? (l === 'hi' ? '/hi' : '') + '/guides/' + article.slug : routeUrl(view, detail?.id, 'all', l));
   const canonical = url(lang);
