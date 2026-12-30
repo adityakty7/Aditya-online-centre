@@ -2,6 +2,9 @@ import type { DigitalService } from '../types';
 import { normalizeServiceId } from './rules';
 
 const serviceArt: Record<string, string> = {
+  'srv-disability-udid': 'certificate',
+  'srv-ayushman-pmjay': 'pension',
+  'srv-bihar-land-lpc': 'land',
   'srv-nbpdcl-electricity': 'household',
   'srv-digilocker-apaar': 'digital',
   'srv-govt-job-form': 'exam',
@@ -31,10 +34,12 @@ const iconFamilies: Record<string, string> = {
 };
 export function artworkForService(service: Pick<DigitalService, 'id' | 'category' | 'titleEn'>) {
   const title = service.titleEn.toLowerCase();
-  const name = serviceArt[normalizeServiceId(service.id)] ??
+  const id = normalizeServiceId(service.id);
+  const name = serviceArt[id] ??
+    (id.startsWith('srv-bihar-') && id.endsWith('-certificate') ? 'certificate' : undefined) ??
     (title.includes('document ready pack') ? 'pdf-photo' :
       /epfo|pramaan/.test(title) ? 'pension' :
-      /rti|grievance/.test(title) ? 'typing' :
+      /\brti\b|grievance/.test(title) ? 'typing' :
       title.includes('passport') ? 'passport' :
       categoryArt[service.category] ?? 'certificate');
   return {
@@ -93,6 +98,7 @@ export function fallbackCover({ currentTarget: image }: { currentTarget: HTMLIma
     image.style.display = 'none';
     return;
   }
+  image.removeAttribute('srcset');
   image.src = fallback;
   image.style.objectFit = 'contain';
 }

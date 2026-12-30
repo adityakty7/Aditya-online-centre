@@ -29,7 +29,7 @@ export function CompareWork({ en, browse }: Pick<HomeProps, 'en' | 'browse'>) {
     <div className="comparison" data-sample={current[0]}>
       <img width="560" height="560" loading="lazy" src={'/assets/paper-studio/' + current[0] + '.webp'} alt={en ? current[1] + " after formatting at Aditya Online Centre, Kateya" : "कटेया केंद्र पर तैयार नमूना — " + current[2]}/>
       <div className="rough" style={{clipPath:'inset(0 ' + (100-percent) + '% 0 0)'}}>
-        {index === 2 ? <img loading="lazy" src="/assets/paper-studio/photos.webp" alt={en ? "Passport photo before editing" : "संपादन से पहले की पासपोर्ट फ़ोटो"}/> :
+        {index === 2 ? <img width="560" height="560" loading="lazy" src="/assets/paper-studio/photos.webp" alt={en ? "Passport photo before editing" : "संपादन से पहले की पासपोर्ट फ़ोटो"}/> :
           <div>{[
             'RESUME\n\nName __________\nEducation ______________\nSkills ____________\nExperience ______________',
             'BIODATA\n\nName ___________\nEducation ___________\nOccupation ___________\nFamily ________________',
@@ -67,7 +67,9 @@ export function Development({ en, browse }: Pick<HomeProps, 'en' | 'browse'>) {
         }}>
         {concepts.map((sample,i)=><div key={sample.image}>
           <div className="project-title"><span>0{i+1} / 0{concepts.length}</span>{sample.label}</div>
-          <div className="project-display"><img loading="lazy" width="1152" height="768" src={'/assets/paper-studio/' + sample.image + '.webp'} alt={sample.alt}/></div>
+          <div className="project-display"><img loading="lazy" decoding="async" width="1152" height="768"
+            srcSet={`/assets/tiles/${sample.image}-480.webp 480w, /assets/tiles/${sample.image}-768.webp 768w, /assets/paper-studio/${sample.image}.webp 1152w`}
+            sizes="auto, (max-width: 900px) 92vw, 560px" src={'/assets/paper-studio/' + sample.image + '.webp'} alt={sample.alt}/></div>
         </div>)}
       </div>
       <figcaption>{concepts.map((sample,i)=>
@@ -107,7 +109,8 @@ export function CentreStory({ en, services, navigate, catalogReady }: Pick<HomeP
         : `पूछताछ के ${counts.enquiries} अतिरिक्त विकल्प`}</p>}
     </section>
     <section className="paper-section founder">
-      <img src={centre.ownerPhotoUrl} width="640" height="640" loading="lazy" alt={en ? centre.ownerNameEn + ", founder of Aditya Online Centre in Kateya, Bihar" : centre.ownerNameHi + ", आदित्य ऑनलाइन सेंटर, कटेया, बिहार के संस्थापक"}/>
+      <img decoding="async" srcSet={`/assets/tiles/founder-360.webp 360w, ${centre.ownerPhotoUrl} 640w`}
+        sizes="auto, (max-width: 600px) 90vw, 360px" src={centre.ownerPhotoUrl} width="640" height="640" loading="lazy" alt={en ? centre.ownerNameEn + ", founder of Aditya Online Centre in Kateya, Bihar" : centre.ownerNameHi + ", आदित्य ऑनलाइन सेंटर, कटेया, बिहार के संस्थापक"}/>
       <div><p>{en ? 'Founder · Kateya, Bihar' : 'संस्थापक · कटेया, बिहार'}</p>
         <h2>{en ? centre.ownerNameEn : centre.ownerNameHi}</h2>
         <p>{en ? 'I help students, families and local businesses with online applications, documents and websites. Bring your paperwork to our Kateya centre or start online from your phone.' : 'मैं विद्यार्थियों, परिवारों और स्थानीय व्यवसायों की ऑनलाइन आवेदन, दस्तावेज़ और वेबसाइट बनाने में मदद करता हूँ। आप कटेया केंद्र पर आ सकते हैं या अपने फ़ोन से शुरुआत कर सकते हैं।'}</p>

@@ -205,7 +205,9 @@ export function renderGuide(g: Guide, lang: Language, services: DigitalService[]
         <p className="kicker"><a href={home}>{en ? 'Home' : 'होम'}</a> / {en ? 'Practical guides' : 'आसान गाइड'}</p>
         <h1>{g.title[i]}</h1>
         <p className="intro">{content.intro[i]}</p>
-        <img className="cover" width="720" height="480" src={'/assets/services/'+g.image+'-cover.webp'} alt={g.title[i]}/>
+        <img className="cover" width="720" height="480" decoding="async" fetchPriority="high"
+          srcSet={`/assets/tiles/${g.image}-cover-360.webp 360w, /assets/services/${g.image}-cover.webp 720w`}
+          sizes="(max-width: 36rem) calc(100vw - 2.5rem), (max-width: 50rem) 36vw, 17.1rem" src={'/assets/services/'+g.image+'-cover.webp'} alt=""/>
         <h2>{en ? 'Steps to follow' : 'इन चरणों का पालन करें'}</h2>
         <ol>{g.steps.map(step => <li key={step[0]}>{step[i]}</li>)}</ol>
         <aside><h2>{en ? 'A practical example' : 'एक उदाहरण'}</h2><p>{content.example[i]}</p></aside>

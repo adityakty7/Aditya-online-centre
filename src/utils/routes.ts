@@ -1,3 +1,4 @@
+import { catalogTile } from './catalogTile';
 import { serviceIntent } from '../data/serviceIntents';
 import { needsQuote } from '../../api/_pricing.js';
 import type { AppView, DigitalService, Language } from '../types';
@@ -108,6 +109,9 @@ export function metadata(view: AppView, lang: Language, service: DigitalService 
   const url = (l: Language) => origin + (article ? (l === 'hi' ? '/hi' : '') + '/guides/' + article.slug : routeUrl(view, detail?.id, 'all', l));
   const canonical = url(lang);
   const image = origin + (article ? article.cover : detail ? artworkForService(detail).cover : '/aditya-share-03.jpg');
+  // The service illustration rendered on the page can differ from its wider social card.
+  const tile = detail && catalogTile(detail.id);
+  const primary = tile ? origin + tile : image;
   const imageAlt = article || detail ? name : site + (en ? ' — Kateya, Gopalganj, Bihar' : ' — कटेया, गोपालगंज, बिहार');
   const shareTitle = !article && view === 'home' ? site + ' | ' + name : title;
   const tags: Record<string, string> = {
@@ -127,11 +131,9 @@ export function metadata(view: AppView, lang: Language, service: DigitalService 
       'og:site_name': site,
       'og:image': image,
       'og:image:alt': imageAlt,
-      ...(!detail && !article && {
-        'og:image:type': 'image/jpeg',
-        'og:image:width': '1200',
-        'og:image:height': '630',
-      }),
+      'og:image:type': detail || article ? 'image/webp' : 'image/jpeg',
+      'og:image:width': detail || article ? '720' : '1200',
+      'og:image:height': detail || article ? '480' : '630',
       'twitter:card': 'summary_large_image',
       'twitter:image:alt': imageAlt,
       'twitter:title': shareTitle,
@@ -141,6 +143,12 @@ export function metadata(view: AppView, lang: Language, service: DigitalService 
     Object.assign(links, { canonical, 'en-IN': url('en'), 'hi-IN': url('hi'), 'x-default': url('en') });
     const business = { '@id': origin + '/#centre' },
       website = { '@id': origin + '/#website' };
+    const imageId = canonical + '#primary-image';
+    if (detail || article) graph.push({
+      '@type': 'ImageObject', '@id': imageId, contentUrl: primary, url: primary,
+      width: tile ? 310 : 720, height: tile ? 310 : 480, encodingFormat: 'image/webp',
+      name, inLanguage: lang + '-IN',
+    });
     graph.push(
       {
         ...business,
@@ -191,6 +199,7 @@ export function metadata(view: AppView, lang: Language, service: DigitalService 
         inLanguage: lang + '-IN',
         isPartOf: website,
         ...(detail || article ? {
+          primaryImageOfPage: { '@id': imageId },
           mainEntity: { '@id': canonical + (article ? '#article' : '#service') },
           breadcrumb: { '@id': canonical + '#breadcrumb' },
         } : {}),
@@ -212,7 +221,7 @@ export function metadata(view: AppView, lang: Language, service: DigitalService 
           name,
           url: canonical,
           description,
-          image,
+          image: primary,
           serviceType: name,
           provider: business,
           ...(fee !== null && { offers: {

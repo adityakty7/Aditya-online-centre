@@ -25,3 +25,18 @@ for (const sheet of ['catalog-icons','catalog-bihar','catalog-digital','catalog-
 await slice('explore',3,2,[0,1,2,3,4,5],320,2);
 await slice('service-art',3,2,[0],320,2);
 await slice('identity-development',2,2,[2,3],448,2);
+
+// Keep the original URLs as fallbacks and avoid upscaling or shipping larger variants.
+async function smaller(input, output, width) {
+  const source = sharp(input);
+  const { width: original } = await source.metadata();
+  if (!original || original <= width) throw Error('Invalid source width for ' + input);
+  await source.resize({ width }).webp({ quality: 80 }).toFile(out + '/' + output + '.webp');
+}
+for (const name of ['digital-shop', 'centre-site']) {
+  for (const width of [480, 768])
+    await smaller('public/assets/paper-studio/' + name + '.webp', name + '-' + width, width);
+}
+for (const name of ['certificate','identity','scholarship','resume','land','pension','household','voter','pdf-photo','exam','vehicle'])
+  await smaller('public/assets/services/' + name + '-cover.webp', name + '-cover-360', 360);
+await smaller('public/assets/owner/aditya-kumar-blazer.jpg', 'founder-360', 360);

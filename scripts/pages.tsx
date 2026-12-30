@@ -34,6 +34,17 @@ const urls = Array.from(
 );
 if (urls.length !== 2 * (services.length + guides.length + 5)) throw Error('Public page count mismatch');
 const seen = new Set<string>();
+// Include only local, publicly rendered artwork. Never inventory uploads or arbitrary URLs.
+const pageImages = new Map<string, string[]>();
+function recordArtwork(url: string, html: string) {
+  const files = new Set<string>();
+  for (const [, src] of html.matchAll(/<img\b[^>]*?\ssrc="([^"]+)"/g)) {
+    if (/^\/assets\/(?:tiles\/catalog-[a-z]+-\d+\.webp|services\/(?:popular-[a-z-]+|[a-z-]+-cover)\.webp|paper-studio\/(?:digital-shop|centre-site|resume|biodata|photos|forms)\.webp|owner\/aditya-kumar-blazer\.jpg)$/.test(src)) {
+      files.add(origin + src);
+    }
+  }
+  pageImages.set(url, [...files]);
+}
 for (const url of urls) {
   const path = url.pathname;
   const { view, serviceId, lang } = readRoute('', path);
@@ -89,6 +100,7 @@ for (const url of urls) {
     const guideHtml = '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/favicon.svg">' +
       head + '<style>' + guideStyle + '</style></head><body>' + renderGuide(guide, lang, services) + '</body></html>';
+    recordArtwork(url.href, guideHtml);
     writeFileSync(dest, guideHtml);
     continue;
   }
@@ -167,6 +179,16 @@ for (const url of urls) {
     .replace('<div id="root"></div>', () => content);
   const dest = 'dist' + (path === '/' ? '/index' : path) + '.html';
   mkdirSync(dirname(dest), { recursive: true });
+  recordArtwork(url.href, html);
   writeFileSync(dest, html);
 }
 console.log(seen.size, 'public HTML pages built');
+
+// Enrich the existing sitemap after pre-rendering, with no change to page URLs.
+const sitemap = readFileSync('dist/sitemap.xml', 'utf8')
+  .replace('<urlset ', '<urlset xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" ')
+  .replace(/<loc>([^<]+)<\/loc>/g, (loc, url) => loc +
+    (pageImages.get(url) || []).map(src =>
+      '<image:image><image:loc>' + escape(src) + '</image:loc></image:image>'
+    ).join(''));
+writeFileSync('dist/sitemap.xml', sitemap);

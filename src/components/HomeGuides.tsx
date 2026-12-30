@@ -39,8 +39,10 @@ export function HomeGuides({ en, browse }: Pick<HomeProps, 'en' | 'browse'>) {
         event.preventDefault();
         setGuide(item);
       }}>
-        <img loading="lazy" src={'/assets/services/' + item.image + '-cover.webp'} alt={en ? 'Guide illustration — ' + item.title[i] : 'गाइड का चित्र — ' + item.title[i]}
-          width="720" height="480" onError={fallbackCover}/>
+        <img loading="lazy" decoding="async" alt="" width="720" height="480"
+          srcSet={`/assets/tiles/${item.image}-cover-360.webp 360w, /assets/services/${item.image}-cover.webp 720w`}
+          sizes="auto, (max-width: 420px) 78vw, 320px"
+          src={'/assets/services/' + item.image + '-cover.webp'} onError={fallbackCover}/>
         <span>{item.title[i]}<ArrowUpRight/></span>
       </a>)}</div>
     {visible > 0 && visible < 1 && <div className="guide-controls">

@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const read = (p) => fs.readFileSync('dist/' + p, 'utf8');
+import sharp from 'sharp';
+const xml = read('sitemap.xml');
+assert(xml.includes('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"'));
+const listed = new Map([...xml.matchAll(/<url><loc>([^<]+)<\/loc>(.*?)<\/url>/g)].map(([, page, body]) =>
+  [page, [...body.matchAll(/<image:loc>([^<]+)<\/image:loc>/g)].map(m => m[1])]));
+const imageFiles = new Set();
+const checked = new Map();
+async function dimensions(src) {
+  assert.match(src, /^\/[a-zA-Z0-9._/-]+$/);
+  assert(!src.includes('..'));
+  if (!checked.has(src)) checked.set(src, await sharp('dist' + src).metadata());
+  return checked.get(src);
+}
 const urls = [...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
 const indexed = new Map(JSON.parse(fs.readFileSync('src/data/indexedIds.json', 'utf8')));
 const count = indexed.size;
@@ -86,7 +99,20 @@ for (const url of urls) {
   assert(one(/name="robots" content="(.*?)"/g).startsWith('index,'));
   one(/<h1\b/g);
   const preview = one(/property="og:image" content="(.*?)"/g);
-  assert(fs.existsSync('dist' + new URL(preview).pathname));
+  const file = await dimensions(new URL(preview).pathname);
+  for (const key of ['width','height']) assert.equal(one(new RegExp('property="og:image:' + key + '" content="(.*?)"', 'g')), String(file[key]), p);
+  assert.equal(one(/property="og:image:type" content="(.*?)"/g), 'image/' + file.format);
+  assert.ok(one(/property="og:image:alt" content="(.*?)"/g).trim());
+  const images = listed.get(url);
+  assert.ok(images && new Set(images).size === images.length, p);
+  const rendered = new Set([...html.matchAll(/<img\b[^>]*?\ssrc="([^"]+)"/g)].map(m => m[1]));
+  for (const src of images) {
+    const parsed = new URL(src);
+    assert.equal(parsed.origin, origin);
+    assert.match(parsed.pathname, /^\/assets\/(services|tiles|paper-studio|owner)\//);
+    assert.ok(rendered.has(parsed.pathname), src);
+    imageFiles.add(src);
+  }
   assert.equal(one(/name="twitter:image" content="(.*?)"/g), preview);
   assert.equal(one(/name="twitter:card" content="(.*?)"/g), 'summary_large_image');
   if (p === '/' || p === '/hi') {
@@ -98,7 +124,17 @@ for (const url of urls) {
     assert.match(tag, /\balt="/, 'Missing alt on ' + p);
     const src = /\bsrc="([^"]+)"/.exec(tag)?.[1];
     if (src?.startsWith('/assets/')) assert(fs.existsSync('dist' + src), src);
-    if (src?.endsWith('-cover.webp') || src?.startsWith('/assets/paper-studio/')) {
+    assert.match(tag, /\bwidth="[1-9]\d*"/, p);
+    assert.match(tag, /\bheight="[1-9]\d*"/, p);
+    const candidates = /\bsrcset="([^"]+)"/i.exec(tag)?.[1];
+    if (candidates) {
+      assert.match(tag, /\bsizes="/, p);
+      for (const entry of candidates.split(',')) {
+        const [asset, width] = entry.trim().split(/\s+/);
+        assert.equal((await dimensions(asset)).width + 'w', width, asset);
+      }
+    }
+    if (src?.startsWith('/assets/paper-studio/')) {
       assert.match(tag, /\balt="[^"]+"/, 'Missing description for ' + src);
     }
   }
@@ -122,6 +158,15 @@ for (const url of urls) {
   titles.add(title);
   descriptions.add(one(/name="description" content="(.*?)"/g));
   const graph = JSON.parse(one(/type="application\/ld\+json">(.*?)<\/script>/g))['@graph'];
+  if (p.includes('/services/') || p.includes('/guides/')) {
+    const primary = graph.find(o => o['@type'] === 'ImageObject');
+    assert.ok(primary && images.includes(primary.contentUrl), p);
+    assert.ok(graph.some(o => o.primaryImageOfPage?.['@id'] === primary['@id']), p);
+    const info = await dimensions(new URL(primary.contentUrl).pathname);
+    assert.equal(primary.width, info.width);
+    assert.equal(primary.height, info.height);
+    if (p.endsWith('/services/disability-udid')) assert.ok(preview.endsWith('/certificate-cover.webp'));
+  }
   const business = graph.find(o => o['@type'] === 'LocalBusiness');
   assert.equal(business.address.addressLocality, 'Kateya');
   assert.equal(business.openingHoursSpecification.dayOfWeek.length, 6);
@@ -196,7 +241,12 @@ for (const lang of ['en', 'hi']) {
   assert(!shell.includes('application/ld+json'));
   assert(!shell.includes('rel="canonical"'));
 }
+for (const [path, meta] of checked) {
+  if (!path.startsWith('/assets/tiles/') || !/-\d{3}\.webp$/.test(path)) continue;
+  console.log('Image variant', path, meta.width, fs.statSync('dist' + path).size);
+}
 console.log({
+  indexedArtwork: imageFiles.size,
   titles: titles.size,
   longTitles,
   descriptions: descriptions.size,
