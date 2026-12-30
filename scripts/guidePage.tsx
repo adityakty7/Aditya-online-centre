@@ -190,11 +190,31 @@ const questions: Record<string, [Pair, Pair][]> = {
   ],
 };
 
+const nextReads: Record<string, string[]> = {
+  'bihar-income-certificate': ['bihar-caste-certificate', 'bihar-residence-proof', 'scholarship-documents'],
+  'aadhaar-mobile-update': ['pan-correction', 'pf-withdrawal', 'bihar-farmer-id'],
+  'scholarship-documents': ['bihar-income-certificate', 'bihar-caste-certificate', 'online-form-photo-pdf'],
+  'pan-correction': ['aadhaar-mobile-update', 'online-form-photo-pdf', 'exam-application-checklist'],
+  'first-resume': ['exam-application-checklist', 'online-form-photo-pdf', 'pf-withdrawal'],
+  'bihar-farmer-id': ['bihar-bhu-lagan', 'aadhaar-mobile-update', 'bihar-income-certificate'],
+  'bihar-bhu-lagan': ['bihar-farmer-id', 'bihar-residence-proof', 'online-form-photo-pdf'],
+  'pf-withdrawal': ['aadhaar-mobile-update', 'pan-correction', 'first-resume'],
+  'disability-certificate-udid': ['bihar-residence-proof', 'online-form-photo-pdf', 'scholarship-documents'],
+  'bihar-caste-certificate': ['bihar-income-certificate', 'bihar-residence-proof', 'exam-application-checklist'],
+  'bihar-residence-proof': ['bihar-ration-card-family', 'voter-form-6-or-8', 'bihar-caste-certificate'],
+  'bihar-ration-card-family': ['bihar-residence-proof', 'bihar-income-certificate', 'online-form-photo-pdf'],
+  'voter-form-6-or-8': ['bihar-residence-proof', 'online-form-photo-pdf', 'driving-licence-renewal-or-duplicate'],
+  'online-form-photo-pdf': ['exam-application-checklist', 'scholarship-documents', 'first-resume'],
+  'exam-application-checklist': ['first-resume', 'online-form-photo-pdf', 'bihar-caste-certificate'],
+  'driving-licence-renewal-or-duplicate': ['bihar-residence-proof', 'online-form-photo-pdf', 'voter-form-6-or-8'],
+};
+
 export function renderGuide(g: Guide, lang: Language, services: DigitalService[]) {
   const en = lang === 'en', i = en ? 0 : 1;
   const home = en ? '/' : '/hi';
   const related = g.services.flatMap(id => services.filter(s => s.id === id && s.isActive));
   const content = advice[g.slug];
+  const more = (nextReads[g.slug] || []).flatMap(slug => guides.filter(other => other.slug === slug && other !== g));
   return renderToStaticMarkup(<>
     <header><nav aria-label={en ? 'Navigation' : 'नेविगेशन'}>
       <a className="brand" href={home}><img src="/centre.webp" width="34" height="34" alt=""/>{en ? centre.businessName : centre.businessNameHi}</a>
@@ -202,9 +222,14 @@ export function renderGuide(g: Guide, lang: Language, services: DigitalService[]
     </nav></header>
     <main>
       <article>
-        <p className="kicker"><a href={home}>{en ? 'Home' : 'होम'}</a> / {en ? 'Practical guides' : 'आसान गाइड'}</p>
+        <nav className="kicker" aria-label={en ? 'Breadcrumb' : 'आप यहाँ हैं'}>
+          <a href={home}>{en ? 'Home' : 'होम'}</a><span aria-hidden="true">/</span>
+          <span aria-current="page">{en ? 'Practical guide' : 'आसान गाइड'}</span>
+        </nav>
         <h1>{g.title[i]}</h1>
         <p className="intro">{content.intro[i]}</p>
+        {related.length > 0 && g.slug !== 'aadhaar-mobile-update' &&
+          <p><a className="jump" href="#service-help">{en ? 'See services and fees for this guide' : 'इस गाइड से जुड़ी सेवाएँ और शुल्क देखें'} ↓</a></p>}
         <img className="cover" width="720" height="480" decoding="async" fetchPriority="high"
           srcSet={`/assets/tiles/${g.image}-cover-360.webp 360w, /assets/services/${g.image}-cover.webp 720w`}
           sizes="(max-width: 36rem) calc(100vw - 2.5rem), (max-width: 50rem) 36vw, 17.1rem" src={'/assets/services/'+g.image+'-cover.webp'} alt=""/>
@@ -225,7 +250,7 @@ export function renderGuide(g: Guide, lang: Language, services: DigitalService[]
           <a href={g.url} rel="noreferrer">{new URL(g.url).hostname} ↗</a>
         </p>}
       </article>
-      <section>
+      <section id="service-help" tabIndex={-1}>
         <h2>{en ? 'Help in Kateya, Gopalganj' : 'कटेया, गोपालगंज में सहायता'}</h2>
         <p>{en ? centre.addressEn : centre.addressHi}<br/>{en ? centre.workingDaysEn : centre.workingDaysHi}</p>
         <p>{en ? 'Confirm the total for your application before paying.' : 'भुगतान से पहले अपने आवेदन का कुल शुल्क तय करें।'}</p>
@@ -233,12 +258,13 @@ export function renderGuide(g: Guide, lang: Language, services: DigitalService[]
         {g.slug === 'aadhaar-mobile-update' && <p>{en
           ? 'For a mobile number change, use UIDAI. The service below covers address and PAN assistance only.'
           : 'मोबाइल नंबर बदलने के लिए यूआईडीएआई का विकल्प चुनें। नीचे दी गई सेवा केवल पते और पैन की सहायता के लिए है।'}</p>}
-        {related.map(s => <p key={s.id}><a href={routeUrl('service-detail',s.id,'all',lang)}>{en?s.titleEn:s.titleHi} · {totalLabel(s,en)}</a></p>)}
+        {related.map(s => <p key={s.id}><a className="guide-service" href={routeUrl('service-detail',s.id,'all',lang)}>
+          <span>{en ? s.titleEn : s.titleHi}</span><strong>{totalLabel(s,en)} →</strong>
+        </a></p>)}
         <a className="cta" href={routeUrl('contact','','all',lang)}>{en ? 'Contact the centre' : 'सेंटर से संपर्क करें'} →</a>
       </section>
       <section><h2>{en ? 'More guides' : 'अन्य गाइड'}</h2>
-        <ul>{guides.filter(other => other !== g)
-          .sort((a, b) => Number(b.key === g.key) - Number(a.key === g.key))
+        <ul>{more
           .map(other => <li key={other.slug}><a href={guidePath(other,en)}>{other.title[i]}</a></li>)}</ul>
       </section>
     </main>
@@ -265,6 +291,10 @@ h1{font-size:clamp(2rem,5vw,3rem);margin:.45em 0}
 h2{font-size:1.45rem}
 .intro{font-size:1.15em}
 .kicker,li::marker{color:#953908;font-weight:700}
+.kicker{padding:0;justify-content:flex-start;gap:.65rem}
+.kicker a,.jump{display:inline-flex;align-items:center;min-height:44px}
+.guide-service{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;padding:.8rem 1rem;border-radius:.8rem;border:1px solid #b78b64;background:#fff}
+.guide-service strong{color:#15233a}
 .cover{float:right;width:36%;height:auto;margin:0 0 1rem 1.5rem;border-radius:1rem}
 li{margin-bottom:.8rem}
 ul,ol{padding-left:1.5rem}

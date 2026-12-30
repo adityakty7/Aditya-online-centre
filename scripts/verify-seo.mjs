@@ -74,6 +74,46 @@ function verifyPopular(html, home) {
 }
 
 const unique = new Set(urls);
+const edges = new Map();
+const fragments = new Map();
+const anchors = [];
+let relatedCount = 0;
+function checkNavigation(url, html) {
+  const { origin, pathname } = new URL(url);
+  const targets = new Set();
+  edges.set(url, targets);
+  fragments.set(url, new Set([...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1])));
+  for (const [, raw] of html.matchAll(/<a\b[^>]*?\shref="([^"]+)"/g)) {
+    const dest = new URL(raw.replaceAll('&amp;', '&'), url);
+    if (dest.origin !== origin) continue;
+    const page = origin + dest.pathname;
+    if (dest.pathname === '/sitemap') {
+      assert(fs.existsSync('dist/sitemap.html'));
+      continue;
+    }
+    if (['/downloads/paper-studio','/tools','/hi/tools'].includes(dest.pathname)) continue;
+    assert(unique.has(page), 'Broken link ' + url + ' -> ' + raw);
+    if (dest.hash) anchors.push([page, dest.hash.slice(1), pathname]);
+    if (!dest.searchParams.has('view') && url !== page) targets.add(page);
+  }
+  if (pathname.includes('/services/') || pathname.includes('/guides/')) {
+    const hi = pathname.startsWith('/hi/');
+    assert(targets.has(origin + (hi ? pathname.slice(3) : '/hi' + pathname)), 'Missing language link ' + url);
+    assert(html.includes('aria-current="page"'), 'Missing breadcrumb ' + url);
+    if (pathname.includes('/services/')) {
+      const block = html.match(/<nav[^>]+data-related-services="true"[^>]*>(.*?)<\/nav>/s)?.[1] || '';
+      const links = [...block.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
+      assert(links.length <= 4 && links.length === new Set(links).size);
+      for (const link of links) {
+        assert(link !== pathname && link.startsWith(hi ? '/hi/services/' : '/services/'), link);
+      }
+      relatedCount += links.length;
+    } else {
+      const related = [...targets].filter(t => t.startsWith(origin + (hi ? '/hi/guides/' : '/guides/')));
+      assert.equal(related.length, 3, 'Related guides on ' + url);
+    }
+  }
+}
 const linkedGuides = new Set();
 const guideQuestions = new Set();
 let longTitles = 0;
@@ -88,6 +128,7 @@ for (const url of urls) {
   assert(!/^\/(?:hi\/)?(admin|dashboard|order-form|track-order)(?:\/|$)/.test(p));
   if (lang === 'hi') hi++;
   const html = read((p === '/' ? 'index' : p.slice(1)) + '.html');
+  checkNavigation(url, html);
   const one = (re) => {
     const matches = Array.from(html.matchAll(re));
     assert.equal(matches.length, 1, re + ' ' + p);
@@ -229,6 +270,21 @@ for (const url of urls) {
 }
 assert.equal(new Set(icons.values()).size, count, 'Duplicate service artwork');
 assert.equal(titles.size, urls.length);
+for (const [url, id, from] of anchors)
+  assert(fragments.get(url)?.has(id), 'Missing fragment ' + url + '#' + id + ' from ' + from);
+for (const hindi of [false, true]) {
+  const root = new URL(urls[0]).origin + (hindi ? '/hi' : '/');
+  const sameLanguage = url => /^\/hi(?:\/|$)/.test(new URL(url).pathname) === hindi;
+  const distance = new Map([[root, 0]]);
+  for (const [page, depth] of distance) {
+    for (const link of edges.get(page)) {
+      if (sameLanguage(link) && !distance.has(link)) distance.set(link, depth + 1);
+    }
+  }
+  const missing = urls.filter(u => sameLanguage(u) && !distance.has(u));
+  assert.deepEqual(missing, [], 'Unreachable pages from ' + root);
+  console.log('Reachable', root, distance.size, 'max clicks', Math.max(...distance.values()));
+}
 for (const url of urls.filter(url => url.includes('/guides/'))) {
   assert.ok(linkedGuides.has(url), 'No service links to ' + url);
 }
@@ -246,6 +302,7 @@ for (const [path, meta] of checked) {
   console.log('Image variant', path, meta.width, fs.statSync('dist' + path).size);
 }
 console.log({
+  relatedCount,
   indexedArtwork: imageFiles.size,
   titles: titles.size,
   longTitles,

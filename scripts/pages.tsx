@@ -1,3 +1,4 @@
+import { relatedServices } from '../src/utils/relatedServices';
 import { guides, guidePath } from '../src/data/guides';
 import { advice, renderGuide, guideStyle } from './guidePage';
 // Pre-render the same public React views for visitors, crawlers and link previews.
@@ -120,9 +121,7 @@ for (const url of urls) {
   const seed = service
     ? [
         service,
-        ...services
-          .filter((s) => s.category === service.category && s.id !== service.id)
-          .slice(0, 4)
+        ...relatedServices(service, services)
           .map(({ id, category, titleEn, titleHi, isActive }) => ({
             id,
             category,

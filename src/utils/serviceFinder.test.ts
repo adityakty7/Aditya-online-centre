@@ -1,3 +1,4 @@
+import { relatedServices } from './relatedServices';
 import { searchPhrases, serviceIntent } from '../data/serviceIntents';
 import { metadata } from './routes';
 import {rates, needsQuote} from '../../api/_pricing.js';
@@ -172,4 +173,19 @@ test('Local phrases and bilingual search titles match the intended active servic
   assert.deepEqual(hits('divyang certificate', withoutUdid), []);
   assert.deepEqual(hits('divyang certificate banwana hai', withoutUdid), []);
   assert.equal(serviceIntent('srv-disability-udid', 'Renamed listing', 0), undefined);
+});
+
+test('Suggestions preserve task order, omit inactive listings and agree with the first-paint data', () => {
+  const bySlug = (slug: string) => catalogue.find(s => s.id === 'srv-' + slug)!;
+  const caste = bySlug('bihar-caste-certificate');
+  const income = bySlug('bihar-income-certificate');
+  const residence = bySlug('bihar-residence-certificate');
+  const fixtures = [residence, caste, income, { ...bySlug('bihar-ncl-certificate'), isActive: false }];
+  assert.deepEqual(relatedServices(caste, fixtures), [income, residence]);
+  for (const current of catalogue) {
+    const result = relatedServices(current, catalogue);
+    assert(!result.includes(current));
+    assert.equal(new Set(result.map(s => s.id)).size, result.length);
+    assert.deepEqual(relatedServices(current, [current, ...result]), result);
+  }
 });

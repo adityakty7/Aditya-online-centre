@@ -309,3 +309,14 @@
   .glass-mobile-dock :is(button,a) { min-width:0; min-height:3.25rem; text-align:center; }
   .glass-mobile-dock span { overflow-wrap:anywhere; }
 }
+
+/* Compact breadcrumb and full-width touch targets, including at high text zoom. */
+.service-trail { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; font-size:.94rem; }
+.service-trail a,.service-language { display:inline-flex; align-items:center; min-height:44px; text-decoration:underline; text-underline-offset:.22em; }
+.service-trail a { color:#fff; }
+.service-trail [aria-current] { color:#ffdcac; }
+.service-suggestions { display:grid; gap:.6rem; margin-top:1rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); }
+.service-suggestions a { display:flex; align-items:center; justify-content:space-between; gap:.65rem; min-height:48px; border:1px solid var(--rule,#d0c7b7); border-radius:.85rem; padding:.8rem 1rem; line-height:1.5; overflow-wrap:anywhere; }
+.service-suggestions a::after { content:'→'; color:inherit; }
+.service-suggestions a:hover { border-color:#ed6a32; }
+:is(.service-suggestions,.service-trail) a:focus-visible,.service-language:focus-visible { outline:3px solid currentColor; outline-offset:3px; }

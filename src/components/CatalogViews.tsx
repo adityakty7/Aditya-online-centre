@@ -1,3 +1,4 @@
+import { relatedServices } from '../utils/relatedServices';
 import {orderAction,feeMessage,Preparation} from './Preparation';
 import { label as totalLabel, needsQuote, rates } from '../../api/_pricing.js';
 import { guides, guidePath } from '../data/guides';
@@ -55,7 +56,6 @@ import {
   ChevronDown,
   SlidersHorizontal,
   Settings2,
-  ArrowLeft,
   MessageCircle,
 } from 'lucide-react';
 
@@ -771,6 +771,8 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
 
   const [selection, setSelection] = React.useState({ id: '', index: 0 });
   if (mode === 'service-detail' && selectedService) {
+    const suggestions = relatedServices(selectedService, activeServices);
+    const pageLink = routeUrl('service-detail', selectedService.id, 'all', en ? 'hi' : 'en');
     const rule = rates[selectedService.id];
     const index = selection.id === selectedService.id ? selection.index : 0;
     const option = rule?.choices?.[index];
@@ -806,17 +808,15 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10">
             {/* Top Navigation & Editorial Index */}
             <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-white/15">
-              <a
-                href={routeUrl('services','','all',lang)}
-                onClick={e=>{if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();onNavigate('services')}}}
-                className="min-h-[44px] px-4 py-2 rounded-xl border border-white/20 hover:border-[#FF5C35] bg-white/[0.06] backdrop-blur-xl text-xs font-mono-tabular uppercase tracking-wider text-[#F7F3EA] flex items-center gap-2 transition-all"
-              >
-                <ArrowLeft className="w-3.5 h-3.5 text-[#FF5C35]" />
-                <span>
-                  {lang === 'en' ? 'All services' : 'सभी सेवाएँ'}
+              <nav className="service-trail" aria-label={en ? 'Breadcrumb' : 'आप यहाँ हैं'}>
+                <a href={routeUrl('home','','all',lang)}>{en ? 'Home' : 'होम'}</a>
+                <span aria-hidden="true">/</span>
+                <a href={routeUrl('services','','all',lang)}>{en ? 'All services' : 'सभी सेवाएँ'}</a>
+                <span aria-hidden="true">/</span>
+                <span aria-current="page" aria-label={en ? selectedService.titleEn : selectedService.titleHi}>
+                  {en ? 'Details' : 'विवरण'}
                 </span>
-              </a>
-
+              </nav>
               <button type="button" className="copy-service" onClick={async()=>{
                 try {await navigator.clipboard.writeText(location.href);setCopied(true);setTimeout(()=>setCopied(false),2000);}
                 catch { window.prompt(en?'Copy link':'लिंक कॉपी करें',location.href); }
@@ -1134,6 +1134,11 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
             </aside>
           </div>
         </section>
+        {!pageLink.includes('?') && <div className="paper-wrap pt-5">
+          <a className="service-language" lang={en ? 'hi' : 'en'} hrefLang={en ? 'hi-IN' : 'en-IN'} href={pageLink}>
+            {en ? 'इस सेवा की जानकारी हिन्दी में पढ़ें' : 'Read about this service in English'}
+          </a>
+        </div>}
         {guides.filter(g => g.services.includes(selectedService.id)).map(g =>
           <aside className="paper-wrap py-4" key={g.slug}>
             <a className="underline underline-offset-4" href={guidePath(g, en)}>
@@ -1141,11 +1146,11 @@ export const CatalogViews: React.FC<CatalogViewsProps> = ({
             </a>
           </aside>
         )}
-        {activeServices.some(s=>s.id!==selectedService.id && s.category===selectedService.category) && (
-          <nav className="paper-wrap py-8" aria-label={en?'Related services':'संबंधित सेवाएँ'}>
+        {suggestions.length > 0 && (
+          <nav className="paper-wrap py-8" data-related-services="true" aria-label={en?'Related services':'संबंधित सेवाएँ'}>
             <h2 className="text-xl font-bold">{en?'Related services':'संबंधित सेवाएँ'}</h2>
-            <div className="flex flex-wrap gap-x-6 gap-y-2 mt-3">
-              {activeServices.filter(s=>s.id!==selectedService.id && s.category===selectedService.category).slice(0,4).map(s=>
+            <div className="service-suggestions">
+              {suggestions.map(s=>
                 <a key={s.id} className="underline underline-offset-4 py-2" href={routeUrl('service-detail',s.id,'all',lang)}
                   onClick={e=>{if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();onInspectService(s)}}}>
                   {en?s.titleEn:s.titleHi}
